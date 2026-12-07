@@ -1,0 +1,23 @@
+# 正式前端
+
+React + TypeScript + Next.js；位于独立 `frontend/app/`，原型保持不变。当前为开发及独立审查阶段，尚未完成真实后端联调，不允许提前提实现 PR 或发布。
+
+## 本地运行
+
+Node 22.12 以上，当前使用 Node 22.23.2。在此目录执行 `npm ci`、`npm run dev`，访问 `http://127.0.0.1:3000`。`npm run test` 执行前端行为回归，`npm run typecheck` 检查类型，`npm run build` 构建，`npm start` 启动已构建工程。
+
+复制 `.env.example` 为 `.env.local` 后设置真实 `API_ORIGIN`（业务API服务器的 origin，不带 `/api/v1`）与 `SITE_ORIGIN`（浏览器访问的站点 origin）。示例地址不是实际已运行服务。缺少API配置时明确返回503，不启用演示／mock兜底。业务服务和账号初始化由后端工作区提供。
+
+## 代理与部署前置条件
+
+- 浏览器始终访问同源 `/api/v1`，前端代理按白名单转发 Cookie、CSRF、If-Match、幂等键及文件Range；文件流不全量缓冲。所有响应private/no-store，避免跨身份缓存。
+- 生产写请求必须设置 `SITE_ORIGIN`；其值用于校验浏览器Origin，因此支持TLS在外部反向代理终止，不依赖内网request.url猜测公网站点。
+- Next的通用Request不能安全获知原始连接IP。若前面有可信入口，设置 `TRUSTED_CLIENT_IP_HEADER=x-real-ip`：入口必须覆盖该头且禁止绕过入口直连Next；业务服务器只信任来自本前端代理的X-Forwarded-For。未配置不转发调用者可伪造的XFF，正式上线前必须验证原始IP限流链路，不能默认为准确。
+- Cookie须由后端设置适当HttpOnly、Secure、SameSite与Path，不设置后端内部Domain；业务服务器识别可信转发Host/Proto及站点Origin，CSRF令牌与来源都要验证，前端校验不替代业务端授权。
+- `media:ID`由Markdown解析为受控file地址并附带内容上下文，tagIds使用重复查询参数；服务端核验真实引用。RSS与sitemap由后端产生XML，前端只转发。没有本地业务API、数据库或计划／备份任务实现。
+
+## 数据与会话
+
+管理页只在会话验证后挂载，登录失效时卸载以清界面数据；异常恢复文本按需求暂存在独立 `my-blog:editing:` 空间，重登后提示恢复。主动退出及成功修改管理员密码清理暂存，密码与会话令牌不进入浏览器存储。具体编辑器恢复行为由对应模块回归覆盖。
+
+Markdown原始HTML禁用、链接安全协议过滤，图片弹窗关闭恢复焦点。Client Component仍会被Next服务端预渲染；公开页必须由服务端先读取允许公开的内容并将正文渲染进HTML，锁定内容只输出元信息，浏览器解锁后按需获取正文。不能据此宣称服务端密码／媒体权限已验收。

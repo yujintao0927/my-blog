@@ -44,7 +44,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   if (response.status === 204) return {data: undefined as T};
   const json = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401 && path.startsWith('/admin/')) {
+    if (response.status === 401 && path.startsWith('/admin/') && path !== '/admin/session') {
       csrfToken = undefined;
       window.dispatchEvent(new Event('blog:session-expired'));
     }

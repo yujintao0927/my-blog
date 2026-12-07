@@ -14,10 +14,19 @@ export function mediaUrl(value: string, contentId?: string) {
   return safeUrl(value, true) ?? '';
 }
 export function headingId(text: string) {return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-');}
-export function Markdown({text, contentId}: {text: string; contentId?: string}) {
-  const [photo, setPhoto] = useState<{src: string; alt: string}>();
+function MarkdownImage({src, alt}: {src?: string | Blob; alt?: string}) {
+  const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  function closePhoto() {setPhoto(undefined); trigger.current?.focus();}
+  function closePhoto() {setOpen(false); trigger.current?.focus();}
+  if (typeof src !== 'string' || !src) return <span>图片地址不可用</span>;
+  return <span><button type="button" ref={trigger} className="markdown-image" aria-label={`放大图片：${alt || '正文图片'}`} onClick={() => setOpen(true)}>
+    <img src={src} alt={alt ?? ''} loading="lazy" onError={event => {event.currentTarget.alt = '图片暂不可用';}} /></button>
+    {open && <dialog ref={node => {if (node && !node.open) node.showModal();}} className="dialog" onClose={closePhoto} onCancel={closePhoto}>
+      <button type="button" autoFocus onClick={closePhoto}>关闭图片</button><img src={src} alt={alt ?? ''} />
+    </dialog>}
+  </span>;
+}
+export function Markdown({text, contentId}: {text: string; contentId?: string}) {
   const anchors = new Map<string, number>();
   function titleId(text: string) {
     const base = headingId(text) || 'section';
@@ -29,14 +38,10 @@ export function Markdown({text, contentId}: {text: string; contentId?: string}) 
     <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, {detect: false}]]}
       urlTransform={(url, key) => key === 'src' && url.startsWith('#') ? '' : mediaUrl(url, contentId)} components={{
         a: ({href, children}) => href ? <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
-        img: ({src, alt}) => typeof src === 'string' && src ? <button type="button" className="markdown-image" aria-label={`放大图片：${alt || '正文图片'}`} onClick={event => {trigger.current = event.currentTarget; setPhoto({src, alt: alt ?? ''});}}>
-          <img src={src} alt={alt ?? ''} loading="lazy" onError={event => {event.currentTarget.alt = '图片暂不可用';}} /></button> : <span>图片地址不可用</span>,
+        img: MarkdownImage,
         h1: ({children}) => <h2 id={titleId(String(children))}>{children}</h2>,
         h2: ({children}) => <h2 id={titleId(String(children))}>{children}</h2>,
         h3: ({children}) => <h3 id={titleId(String(children))}>{children}</h3>,
       }}>{text}</ReactMarkdown>
-    {photo && <dialog ref={node => {if (node && !node.open) node.showModal();}} className="dialog" onClose={closePhoto} onCancel={closePhoto}>
-      <button type="button" autoFocus onClick={closePhoto}>关闭图片</button><img src={photo.src} alt={photo.alt} />
-    </dialog>}
   </div>;
 }

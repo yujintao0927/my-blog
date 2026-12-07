@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { api, errorMessage, setCsrfToken } from '@/lib/api';
+import { api, setCsrfToken } from '@/lib/api';
 import { clearLocalDrafts } from '@/lib/drafts';
 import type { Session } from '@/lib/types';
+import { AdminAuthContext } from './admin-auth';
 import { Loading, Notice } from './ui';
 
 const entries = [
@@ -16,25 +17,26 @@ export function AdminShell({children}: {children: React.ReactNode}) {
   const pathname = usePathname();
   const router = useRouter();
   const [session, setSession] = useState<Session | null>();
-  const [everAuthenticated, setEverAuthenticated] = useState(false);
+  const [expired, setExpired] = useState(false);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  const loginPage = pathname === '/admin/login';
   useEffect(() => {
     let active = true;
-    api<Session>('/admin/session').then(result => {
-      if (active) {setSession(result.data); setEverAuthenticated(true);}
-    }).catch(reason => {if (active) {setSession(null); if (reason?.status !== 401) setError(reason);}});
-    const expired = () => {setSession(null); setCsrfToken();};
-    window.addEventListener('blog:session-expired', expired);
-    return () => {active = false; window.removeEventListener('blog:session-expired', expired);};
+    api<Session>('/admin/session').then(result => {if (active) setSession(result.data);})
+      .catch(reason => {if (active) {setSession(null); if (reason?.status !== 401) setError(reason);}});
+    const onExpired = () => {setSession(null); setExpired(true); setCsrfToken();};
+    window.addEventListener('blog:session-expired', onExpired);
+    return () => {active = false; window.removeEventListener('blog:session-expired', onExpired);};
   }, []);
-  async function login(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(undefined);
-    const form = new FormData(event.currentTarget);
+  useEffect(() => {
+    if (session === null && !loginPage) router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
+  }, [session, loginPage, pathname, router]);
+  async function login(username: string, password: string) {
+    setBusy(true); setError(undefined);
     try {
-      const response = await api<Session>('/admin/session', {method: 'POST', body: {username: form.get('username'), password: form.get('password')}});
-      setSession(response.data); setEverAuthenticated(true);
-      if (pathname === '/admin/login') router.replace('/admin/contents');
+      const response = await api<Session>('/admin/session', {method: 'POST', body: {username, password}});
+      setSession(response.data); setExpired(false);
     } catch (reason) {setError(reason);} finally {setBusy(false);}
   }
   async function logout() {
@@ -42,27 +44,18 @@ export function AdminShell({children}: {children: React.ReactNode}) {
     setBusy(true); setError(undefined);
     try {
       await api('/admin/session', {method: 'DELETE'});
-      clearLocalDrafts(); setCsrfToken(); setSession(null); setEverAuthenticated(false);
+      clearLocalDrafts(); setCsrfToken(); setSession(null); setExpired(false);
       router.replace('/admin/login'); router.refresh();
     } catch (reason) {setError(reason);} finally {setBusy(false);}
   }
   if (session === undefined) return <main id="main-content" className="app-page"><Loading /></main>;
-  return <div className="admin-shell">
-    <aside className="admin-sidebar"><Link href="/">回到桌面</Link><nav aria-label="管理导航">
+  return <AdminAuthContext.Provider value={{session, busy, error, expired, login}}><div className="admin-shell">
+    <aside className="admin-sidebar"><Link href="/">回到桌面</Link>{session && <><nav aria-label="管理导航">
       {entries.map(([slug, title]) => <Link key={slug} href={`/admin/${slug}`} aria-current={pathname.startsWith(`/admin/${slug}`) ? 'page' : undefined}>{title}</Link>)}
-    </nav>{session && <><p className="muted">{session.administrator.username}</p><button onClick={logout} disabled={busy}>退出后台</button></>}</aside>
+    </nav><p className="muted">{session.administrator.username}</p><button type="button" onClick={logout} disabled={busy}>退出后台</button></>}</aside>
     <main id="main-content" className="admin-main">
-      {!session && <section className="form-stack"><h1>{everAuthenticated ? '登录已过期' : '登录后台'}</h1>
-        <p>{everAuthenticated ? '请重新登录后继续编辑；当前浏览器的未保存文本仍保留。' : '仅供博主管理内容。登录状态默认保留 7 天。'}</p>
-        <form onSubmit={login} className="form-stack">
-          <label>用户名<input name="username" autoComplete="username" required /></label>
-          <label>密码<input name="password" type="password" autoComplete="current-password" required /></label>
-          <button className="primary" disabled={busy}>{busy ? '正在登录…' : '登录'}</button>
-        </form><p className="muted">忘记密码请使用服务器管理命令重置，不提供邮件找回。</p>
-        {error !== undefined && <Notice error={error} />}
-      </section>}
-      {session && error !== undefined && <Notice>{errorMessage(error)}</Notice>}
-      {(session || everAuthenticated) && <div hidden={!session} key="protected-content">{children}</div>}
+      {session && error !== undefined && !loginPage && <Notice error={error} />}
+      {loginPage ? children : session ? children : <Loading />}
     </main>
-  </div>;
+  </div></AdminAuthContext.Provider>;
 }

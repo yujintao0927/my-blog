@@ -259,3 +259,120 @@ Route (app)
 ○  (Static)   prerendered as static content
 ƒ  (Dynamic)  server-rendered on demand
 ```
+
+## 功能测试证据增补（8bf883b 之后）
+
+本轮基线8bf883b，新增缺少revision禁止传输的回归，并加强公开确认的CSRF/幂等键、资料完整字段、restore-check当前密码/无If-Match及restore使用POST的断言。变更仅限管理测试、profile可选输入与本记录，没有改父区共享文件或其他子分支。
+
+资料回归使用一条无日期教育经历和一条有日期工作经历排序，实际复现两条React受控/非受控输入警告。先加不允许console.error的断言，观察到测试失败（error called 2 times），再将可选经历输入统一使用空字符串显示；既不改PATCH可选字段语义，也不吞掉警告，最终verbose输出无stderr。
+
+本期30项功能测试位于 `src/features/admin/admin.test.tsx`，不是父级26项基础测试。覆盖：useWrite版本/CSRF/幂等/409冻结/不完整媒体禁止确认，分类标签非分页，站点contentIds，资料字段与经历排序，媒体限制及引用删除，restore-check密码/短期令牌/到期/二次确认/当前数据版本/202实际失败，导出显式范围及鉴权失败，安全日志过滤及账号清理。
+
+仍未覆盖的管理风险测试：上传队列成功/网络失败/处理轮询的完整UI链路（已有策略校验与失败媒体禁止复用测试）；Taxonomy创建/改名/IN_USE删除的完整组件链路；恢复实际成功及轮询网络中断重试；下载成功二进制与服务端安全文件名；所有表单的真实API鉴权/CSRF/限流及全视口/读屏。共享site/profile同fixture到实际Home/About消费者验证由父区拥有，当前未收到完成SHA，继续明确列为未完成。未使用前端请求桩证明后端权限或真实恢复正确。
+
+只读核查editor当前b52d13b已有 save-controller.test.ts 和 editor.test.tsx，本记录不冒领其运行结果；editor作者须提供自己的逐项原始输出。public当前reader/home/cards均调用publicDate，但跨三个实际消费者的同一时区日期断言仍须其作者/父区提供证据。本工作区未修改它们。
+
+实际目录 `D:/orca/workspaces/my-blog/frontend-admin/frontend/app`，以下命令均exit 0。
+
+`npm test -- src/features/admin/admin.test.tsx --reporter=verbose`：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run src/features/admin/admin.test.tsx --reporter=verbose
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-admin/frontend/app
+
+ ✓ src/features/admin/admin.test.tsx > admin mutations > requires a specific 409 code and actual reasons for every media ID 2ms
+ ✓ src/features/admin/admin.test.tsx > admin mutations > shows actual IDs and reasons and retries only on explicit confirmation with frozen form and If-Match 84ms
+ ✓ src/features/admin/admin.test.tsx > admin mutations > refuses writes without a revision before contacting the transport 15ms
+ ✓ src/features/admin/admin.test.tsx > admin mutations > does not offer a public media retry for multipart data 15ms
+ ✓ src/features/admin/admin.test.tsx > admin mutations > preserves conflict errors and input, never reports success or retries 15ms
+ ✓ src/features/admin/admin.test.tsx > admin mutations > offers confirmation for a safe string reason from the agreed fields.media shape 16ms
+ ✓ src/features/admin/admin.test.tsx > admin mutations > blocks the entire confirmation UI for incomplete media evidence 0 15ms
+ ✓ src/features/admin/admin.test.tsx > admin mutations > blocks the entire confirmation UI for incomplete media evidence 1 15ms
+ ✓ src/features/admin/admin.test.tsx > admin mutations > blocks the entire confirmation UI for incomplete media evidence 2 15ms
+ ✓ src/features/admin/admin.test.tsx > admin mutations > blocks the entire confirmation UI for incomplete media evidence 3 15ms
+ ✓ src/features/admin/admin.test.tsx > media restrictions and referenced delete > requires policy, rejects video, size and unsupported MIME 2ms
+ ✓ src/features/admin/admin.test.tsx > media restrictions and referenced delete > requires reference acknowledgement and exact ID for delete 28ms
+ ✓ src/features/admin/admin.test.tsx > media restrictions and referenced delete > shows failed processing and prevents copying unready media 31ms
+ ✓ src/features/admin/admin.test.tsx > profile and site payloads > saves independent visibility and complete reordered optional experiences 59ms
+ ✓ src/features/admin/admin.test.tsx > profile and site payloads > site uses contentIds and ordered contract fields, excludes timeZone, defaults read counts off 25ms
+ ✓ src/features/admin/admin.test.tsx > maintenance boundaries > export requires an explicit scope and sends only documented scope and media fields 20ms
+ ✓ src/features/admin/admin.test.tsx > maintenance boundaries > expired export is not downloadable and reports authenticated download failures 18ms
+ ✓ src/features/admin/admin.test.tsx > maintenance boundaries > rejects expired tokens before any restore request 1ms
+ ✓ src/features/admin/admin.test.tsx > maintenance boundaries > requires password check then scope acknowledgement and final confirmation; submits If-Match and polls failed 202 28ms
+ ✓ src/features/admin/admin.test.tsx > maintenance boundaries > disables second confirmation when server token expires 1017ms
+ ✓ src/features/admin/admin.test.tsx > maintenance boundaries > never retries an ambiguous dangerous write 30ms
+ ✓ src/features/admin/admin.test.tsx > maintenance boundaries > pending export is not successful or downloadable; shows failed poll and missing media 2021ms
+ ✓ src/features/admin/admin.test.tsx > organization and mixed series > loads category and tag collections without pagination query parameters 11ms
+ ✓ src/features/admin/admin.test.tsx > organization and mixed series > blocks a nonexistent series cover and keeps form input after a failed lookup 20ms
+ ✓ src/features/admin/admin.test.tsx > organization and mixed series > previews a ready image cover and requires explicit public reuse confirmation before saving series 33ms
+ ✓ src/features/admin/admin.test.tsx > organization and mixed series > preserves distinct complete featured and per-type pinned orders with revision 22ms
+ ✓ src/features/admin/admin.test.tsx > organization and mixed series > series reordering and removal save associations without mutating member content 47ms
+ ✓ src/features/admin/admin.test.tsx > account and audit > cleans drafts, clears CSRF and dispatches session expiration only after server revocation 1ms
+ ✓ src/features/admin/admin.test.tsx > account and audit > failed password change retains drafts and session 1ms
+ ✓ src/features/admin/admin.test.tsx > account and audit > does not render credential, body, or arbitrary safeDetails values 0ms
+
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+   Start at  23:58:36
+   Duration  6.32s (tests 65%, environment 25%, import 7%, transform 3%)
+```
+
+`npm test` 与 `npm run typecheck`：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-admin/frontend/app
+
+ Test Files  8 passed (8)
+      Tests  56 passed (56)
+   Start at  23:58:55
+   Duration  6.47s (environment 63%, tests 19%, import 17%, transform 1%)
+
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
+`npm run build`：
+
+```text
+> my-blog-frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 114ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 469ms
+  Running TypeScript ...
+  Finished TypeScript in 2.2s ...
+  Collecting page data using 16 workers ...
+  Generating static pages using 16 workers (0/12) ...
+  Generating static pages using 16 workers (3/12)
+  Generating static pages using 16 workers (6/12)
+  Generating static pages using 16 workers (9/12)
+✓ Generating static pages using 16 workers (12/12) in 308ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/account
+├ ○ /admin/audit
+├ ○ /admin/login
+├ ○ /admin/maintenance
+├ ○ /admin/media
+├ ○ /admin/organization
+├ ○ /admin/profile
+├ ○ /admin/series
+├ ○ /admin/settings
+├ ƒ /api/v1/[...path]
+├ ƒ /rss.xml
+└ ƒ /sitemap.xml
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```

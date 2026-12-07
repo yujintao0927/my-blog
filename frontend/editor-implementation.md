@@ -1,0 +1,148 @@
+# 创作与生命周期前端交付记录
+
+日期：2026-12-07；工作区：`D:/orca/workspaces/my-blog/frontend-editor`；分支：`yujintao0927/frontend-editor`。
+
+## 1. 基线、提交与范围
+
+- 初始前端基线：`76c8e05b280516711c222821e9ac80e65a160040`，主线文档基线：`7477de34150435339804fdffdd141d9970ea7489`。
+- 首个实现里程碑：`0756610acb3c4873258d8b27cc0e05a088856815`。
+- 按协调者明确授权合入共享基线 `1c6eb26b62d4cad185bca5539a4b0be83d2e9f2c`，合并提交 `3e096eac44841a61025771a523205dca146cc80a`；未自行编辑共享文件。复用共享 Markdown、认证壳、API、恢复前缀和严格媒体公开原因解析器。
+- **最终受审代码 SHA：`71a2f4d5649c297845b2136114e8b16123bf0275`**。本记录所在后续提交仅新增本 Markdown，不改变受审代码；记录提交 SHA 由 worker_done 附上。
+- 代码差异：`git diff 1c6eb26..71a2f4d`，17 个文件、1093 行新增，仅 `frontend/app/src/app/admin/contents/**`、`admin/schedules/**`、`admin/trash/**`、`features/editor/**`；本记录另属授权范围。
+- 不修改业务后端、原型、依赖、配置或共享认证/API/types/全局样式。Next 构建会自动补写 `next-env.d.ts`，已核对并还原该生成改动，不纳入交付。
+- 未创建 PR、未合并至协调分支/main、未部署。由协调者集成受审代码和记录。
+
+## 2. 已实现行为与关键决定
+
+- 内容列表：类型、状态、年份、分类、多标签交集、关键词和计划状态筛选，重复 `tagIds` 查询，分页/加载/空态/错误；后台分类和标签使用 `{items, revision}` 集合响应。关键词说明不承诺正文或摘要搜索。
+- 三类草稿创建和编辑：无标题短记录；可选封面、分类、标签、人工摘要和公开开关；项目名称、一句话、背景/职责/成果 Markdown、技术栈、时间、源码和演示链接；不使用 JSON 编辑器。
+- 所有管理页面为 Client Component，通过共享 AdminShell 认证后挂载；管理数据不在服务端页面提前请求。保存控制器在挂载后建立，SSR 不读取 window/localStorage，同内容 ID rerender 不重建控制器。
+- 编辑、预览与桌面对照；手机切换单栏。预览先 flush，再 POST 管理 preview，绑定已保存 revision，使用共享安全 Markdown；对照中的预览标明是上次服务器保存版，后续修改需刷新。没有公开预览或阅读计数请求；原始 HTML 不解释。外部视频沿共享 video 围栏/安全加载行为，不上传视频。
+- 保存暂停输入 3 秒触发；串行 PATCH `{workingCopy}`，If-Match 使用当前 revision，保存中输入合并为下一快照；局部/缺失响应字段与请求快照合并，嵌套 project 字段保留。自动保存不生成历史或覆盖 liveVersion。
+- 恢复稿仅保存白名单编辑字段、基线 revision 和唯一 snapshotId，键前缀复用 `DRAFT_PREFIX`。成功仅清理本控制器拥有且匹配的快照，另一标签页的新快照即使文字相同也不清；旧响应不覆盖新输入，不在卸载/退出后重新创建恢复稿。恢复由认证后用户显式选择，旧基线恢复后冻结，不自动覆盖远端。
+- 断网保留文字；online 或不确定结果重试先 GET 远端 revision；超时已提交则确认保存，不重复写；基线变化进入 409 冻结。提供确认后加载最新版、将当前文字另存新草稿，不做自动合并。另存创建响应未知时保留原恢复稿、停用重复新建并引导列表核对。
+- beforeunload 和普通内部链接捕获阶段提示未保存文字/恢复稿/未完成上传；唯一主动 router 离开编辑器的路径为已成功另存草稿后跳转。不保存密码/CSRF/凭据/文件；主动退出由共享壳清所有恢复稿，401 卸载编辑器但保留恢复稿待重登。
+- 粘贴图片、拖入和选择文件共用队列；上传和 processing 显示不确定进度条（共享 fetch API 不提供字节进度，因此不伪造百分比）；就绪后才插入 `media:ID`。失败可重试或取消，3 分钟超时变失败，上传使用稳定幂等键，视频在客户端拒绝。文件只驻内存，异常恢复需重选。
+- 发布先保存并等待上传/处理就绪，POST revision/可选 publishedAt/showUpdatedAt/confirmPublicMediaIds；显示“修改尚未发布，访客继续看到原版本”。所有状态取服务器返回/重读结果，失败保留编辑稿和旧线上状态；不乐观提升 liveVersion。真实 createdAt 单独显示，更新保留原 publication；北京时间输入显式转换 +08:00。
+- 访问设置独立表单；密码只驻内存，不进入自动保存或恢复稿。提供此前公开不可收回提醒；409 仅在共享解析器取得每个媒体的实际公开原因后允许显式确认，确认期间锁定请求快照。裸 mediaIds、空/畸形原因整体拒绝，不自动确认。
+- 首次 slug 建议可随编辑保存，已有发布地址只能通过独立 `/links` 修改并显示旧别名。撤下和移入回收站须确认，任何内容删除均不调用媒体删除接口。
+- 计划创建/修改/取消/失败重试，显示 pending/needs_confirmation/running/succeeded/failed/cancelled、失败原因、目标版本和尝试次数；202 只显示受理并要求刷新查询，浏览器没有发布计时器。
+- 历史列表、分页、查看、手动存版、恢复和 missingMedia 提示；上限 30 由服务器执行。恢复仅创建草稿/修改稿，无 publish 调用。回收站展示服务器 deletedAt/purgeAt，恢复为草稿，永久删除须输入 contentId 再次确认，媒体保留。
+- 生命周期请求带幂等键；不确定结果先核对，不盲重发；409 保留稿并要求核对，VERSION_CONFLICT 冻结保存；加载/空态/错误/分页共用 UI，401 由共享认证壳处理。
+
+## 3. 实际验证命令与原始输出
+
+以下均由本 worker 在 **`D:/orca/workspaces/my-blog/frontend-editor/frontend/app`** 实际执行，未借用其他工作区结果。最后测试与构建对应代码 `71a2f4d`；后续本记录不改变代码。请求替身仅在 `*.test.*` 中，通过 vi 注入；产品没有 mock 服务、假密码或成功兜底。
+
+`npm ci`，exit 0（先前调用的完整输出由运行时分两段返回）：
+
+```text
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+
+added 217 packages, and audited 218 packages in 27s
+
+112 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+```
+
+`npm run typecheck`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
+`npm test`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-editor/frontend/app
+
+
+ Test Files  9 passed (9)
+      Tests  56 passed (56)
+   Start at  23:49:22
+   Duration  4.91s (environment 70%, import 23%, tests 5%, transform 2%)
+```
+
+其中编辑线两个测试文件新增 **30 项**，覆盖 3 秒时机/合并输入、保存期间新输入快照不清、跨标签页快照不清、局部或缺 workingCopy、409 冻结、离线/重连 revision 核对、超时已提交/未提交两分支、401/卸载、修改稿保留 liveVersion/createdAt、旧基线恢复、SSR/首次挂载/同 ID rerender、集合 envelope、无标题短记录、密码不入暂存、上传失败/视频拒绝/处理就绪/超时、发布先保存和保留原日期、显式媒体确认、管理预览不计数、历史与回收站恢复无发布、离开提醒。
+
+`npm run build`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 52ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 568ms
+  Running TypeScript ...
+  Finished TypeScript in 2.6s ...
+  Collecting page data using 15 workers ...
+  Generating static pages using 15 workers (0/8) ...
+  Generating static pages using 15 workers (2/8)
+  Generating static pages using 15 workers (4/8)
+  Generating static pages using 15 workers (6/8)
+✓ Generating static pages using 15 workers (8/8) in 323ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/contents
+├ ƒ /admin/contents/[id]/edit
+├ ƒ /admin/contents/[id]/history
+├ ƒ /admin/contents/[id]/preview
+├ ○ /admin/contents/new
+├ ○ /admin/login
+├ ○ /admin/schedules
+├ ○ /admin/trash
+├ ƒ /api/v1/[...path]
+├ ƒ /rss.xml
+└ ƒ /sitemap.xml
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```
+
+`git diff --check 1c6eb26..71a2f4d`（仓库根目录），exit 0，stdout/stderr 均为空。
+
+调试期间曾发现并修复 JSX 闭合和测试类型错误；一项 disabled 测试由检查元素自身属性改为检查实际继承自 fieldset 的 `:disabled` 状态；一项测试请求桩缺少 links envelope 已补正确形状并消除 unhandled error。没有跳过、放宽有效检查或隐藏未处理错误；以上最后运行全部通过。
+
+## 4. API 第 10 节假设与未验证边界
+
+API PR 已合并但仍为技术草案，**不代表真实服务存在或可用**。只读核对了后端补充 `5032cba:backend/api/integration-shapes.md` 的媒体确认形状，没有合入后端提交。
+
+- 发布必填项、默认访问、字段长度和 URL 校验由服务器权威决定；短记录不加标题/封面必填，不强迫项目可选字段填满。项目的卡片名称映射与介绍公开投影仍由服务端实现，不把结构字段直接当公开数据。
+- 当前按草案建议提供未发布/已撤下内容的计划入口，已发布定时更新未自行扩展；改稿 needs_confirmation、计划互斥、重试执行时间、访问设置改变后的重新校验仍需最终契约和真实服务验证，不声称用户批准了全部待定事项。
+- PATCH 防御局部响应不代表改写契约；revision/CSRF/幂等窗口、媒体处理与访问权限、发布原子性、缓存移除、30 版淘汰、30 天清理、恢复 slug 冲突均需后端/联调证据。前端替身不能证明这些成立。
+- 发布日期现有共享类型为可选 string，未擅自加入 null 清空语义；输入留空省略字段，保留服务器原值，首次发布日期由服务器确定。已发布正文更新带旧 publication 作为后备，不修改真实 createdAt。
+- 本地恢复同步写入白名单文本快照以优先保障关闭前输入；未做大篇幅文章的真实性能基准，浏览器存储额度失败会明确提示。没有持久化二进制文件，也不承诺浏览器清理后的恢复。
+- 离开提醒覆盖 beforeunload 与普通内部 anchor。浏览器/宿主可能限制关闭提示；浏览器 SPA 后退和第三方程序强制导航未做全面拦截或浏览器验证，不承诺百分百阻止关闭。
+- 上传进度为诚实的不确定进度状态，没有字节百分比；真实上传策略、优化变体、服务端超时与幂等上传支持须联调。未做真实网络断开、超时或文件上传实验。
+- 本分支仅编辑线加共享基础，公开根页面及维护后台由其他线负责；本分支构建通过不表示整站集成已完成。未运行真实 API/端到端、全视口浏览器截图/键盘/读屏、媒体保护绕过或生产验收。
+
+## 5. 指定 reviewer 结论与集成条件
+
+指定 reviewer `orca_session_id:3de70218-21f6-4664-a658-62d7a51361e5` 在消息 `msg_45ec5e246707` 明确验收 **frontend-editor `71a2f4d`（基于共享 `1c6eb26`）通过子工作区代码审查，可作为集成候选**。其在本工作区独立复核 typecheck/test/build 均通过，未发现阻断项；这些独立复核不替代上方 worker 自己的运行记录。
+
+以下为 reviewer 要求原样保留的通过边界：
+
+> - 本通过仅限 editor 子工作区代码；public/admin 模块尚未合入此分支，整站集成未完成。
+> - 未联真实 API，未做浏览器/读屏/全视口视觉验收；服务端 revision/CSRF/幂等/发布原子性/媒体权限仍由后端/联调验证。
+> - 集成时不得把 categories/tags 回退成数组、不得接受裸 mediaIds、不得移除 SaveController 的冲突/超时/恢复测试。
+
+集成条件原文：
+
+> - editor 线无需自行提 PR；由 frontend 协调者把 `71a2f4d` 合入 frontend 集成分支。
+> - 最终集成 SHA 上我仍会跑全量 typecheck/test/build，并抽查编辑保存/409/401/断网恢复、发布前媒体未就绪、删除/撤下、历史恢复等关键状态；若集成修改 editor 代码或契约，需重新提交我复核。
+
+下一步：协调者集成代码 SHA 与本记录；在最终集成 SHA 完成指定 reviewer 的整体验证，通过后再创建实现 PR。真实 API、浏览器视觉与服务端保护验收保持单列，不借子工作区通过改写为已联调。

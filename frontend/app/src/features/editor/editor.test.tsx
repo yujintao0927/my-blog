@@ -221,3 +221,23 @@ it('copies recovered conflicting text into a new draft before navigating, withou
   expect(writes[0][1]?.body).toEqual({type: 'note', workingCopy: {bodyMarkdown: 'conflicting recovery'}});
   expect(localStorage.getItem('my-blog:editing:c1')).toBeNull();
 });
+it('blocks publication for an invalid date while still allowing valid body text to be saved', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  request.mockImplementation(async (path, options) => {
+    if (options?.method === 'PATCH') return {data: {revision: 'r2', workingCopy: {bodyMarkdown: 'valid body'}}} as never;
+    return {data: {items: [], revision: 'r1'}} as never;
+  });
+  render(<ContentEditor initial={content()} />);
+  const body = await screen.findByLabelText('正文（Markdown）');
+  const date = screen.getByLabelText(/发布日期（北京时间，可补录）/) as HTMLInputElement;
+  date.type = 'text';
+  fireEvent.change(date, {target: {value: '2026-02-30T10:15'}});
+  fireEvent.change(body, {target: {value: 'valid body'}});
+  fireEvent.click(screen.getByRole('button', {name: '立即发布'}));
+  expect(await screen.findByText(/请先修正发布日期的字段错误/)).toBeTruthy();
+  expect(request.mock.calls.some(([path]) => path.endsWith('/publish'))).toBe(false);
+  fireEvent.click(screen.getByRole('button', {name: '保存修改稿'}));
+  await waitFor(() => expect(request.mock.calls.some(([, options]) => options?.method === 'PATCH')).toBe(true));
+  const saved = request.mock.calls.find(([, options]) => options?.method === 'PATCH');
+  expect(saved?.[1]?.body).toEqual({workingCopy: {bodyMarkdown: 'valid body'}});
+});

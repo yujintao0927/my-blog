@@ -2,6 +2,8 @@
 
 日期：2026-12-07；工作区：`D:/orca/workspaces/my-blog/frontend-editor`；分支：`yujintao0927/frontend-editor`。
 
+当前状态（2026-12-08）：第 7 节追加日期、技术栈与组织字段修复，包含新的产品代码差异，须重新由 frontend reviewer 验收；此前 `71a2f4d` 的通过不自动覆盖本轮。
+
 ## 1. 基线、提交与范围
 
 - 初始前端基线：`76c8e05b280516711c222821e9ac80e65a160040`，主线文档基线：`7477de34150435339804fdffdd141d9970ea7489`。
@@ -202,3 +204,98 @@ API PR 已合并但仍为技术草案，**不代表真实服务存在或可用**
 本轮产品代码无变，未重复构建；产品构建原始证据仍为第 3 节对 `71a2f4d` 的成功运行。后续最终集成构建仍必须在集成 SHA 重跑。
 
 指定 frontend reviewer 又在 `msg_f854218b8cc6` 确认代码 `71a2f4d` 子工作区验收通过，并接受仅文档 `5a8f2f7`；不扩大至本轮新增测试或整站。他要求协调者集成后补同一 fixture 的 admin sitePayload → public Home 跨消费者测试，提交最终 SHA 与原始输出，再独立复跑后方可创建 frontend PR；该共享集成测试属于父会话范围，本线不修改其文件。
+
+## 7. 字段阻断项修复（2026-12-08，重新待审）
+
+本轮基线 `b52d13b18f47e2dd5f288d0cf2726edc5d5df4a3`，工作区和分支不变；待审 SHA 为本节所在提交，完整 SHA 随验收邮件提供。差异仅限 `features/editor/fields.tsx`、`content-editor.tsx`、`editor.test.tsx`、新增 `fields.test.tsx` 和本记录，不修改父工作区或共享文件。
+
+阻断项逐条结论：
+
+1. 当前分类/标签早已使用 `{items, revision}` 和 `.data?.items`，不是数组。此次补分类 loading、分类/标签空集提示；加载中、请求失败或无响应时，禁用对应分类/标签控件，保留已有 categoryId/tagIds，分类缺选项时显示当前 ID，不把缺失列表当作“无分类”。
+2. 已复现 `beijingDate` 非法输入异常从 onChange 冒泡。修复为局部日期输入和字段错误状态，转换与原生 badInput 均在事件边界处理，失败时不提交日期变更；错误有 role=alert、aria-invalid、aria-describedby。日期错误通知父编辑器，阻止发布/计划等生命周期动作并纳入离开提醒；有效正文仍可手动/自动保存，未完成日期不会被当作有效日期发布。
+3. 已复现 techStack 的 blur 把最后一次 change 覆盖为旧 props 值。移除 blur 回写，输入时生成过滤空项的数组；原始输入单独保留，允许连续输入逗号和后续技术项。外部 workingCopy 改变时同步字段，不以陈旧闭包覆盖最新输入。
+4. 组织列表失败采用“禁用关联编辑 + 明确提示”策略：原有关联保持，可保存其他内容，重试成功后再改分类/标签。回归验证其他字段保存仍带原始 categoryId/tagIds，没有清空或用未加载数据重建选择。服务端继续校验引用和 revision；不把保留已有 ID 解释为服务端确认其有效。
+
+先增加 `fields.test.tsx` 并实际观察红灯：6 项失败，且非法日期产生 1 个 unhandled error；技术栈最后一次调用为旧 `['old']` 而非新输入。原始红灯输出摘录（非完整日志，DOM 诊断输出较长）：
+
+```text
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+     Errors  1 error
+   Start at  23:59:31
+   Duration  2.07s (environment 61%, import 21%, tests 15%, transform 4%)
+
+Error: 请填写有效的北京时间。
+ ❯ beijingDate src/features/editor/contracts.ts:30:126
+ ❯ onChange src/features/editor/fields.tsx:33:161
+```
+
+修复后新增 7 项行为回归（字段 6 项、编辑器联动 1 项），编辑线合计 40 项。最终原始输出如下，均由本 worker 在 `D:/orca/workspaces/my-blog/frontend-editor/frontend/app` 实际执行。
+
+`npm run typecheck`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
+`npm test`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-editor/frontend/app
+
+
+ Test Files  10 passed (10)
+      Tests  66 passed (66)
+   Start at  00:01:27
+   Duration  5.00s (environment 71%, import 21%, tests 6%, transform 2%)
+```
+
+`npm run build`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 108ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 690ms
+  Running TypeScript ...
+  Finished TypeScript in 2.4s ...
+  Collecting page data using 15 workers ...
+  Generating static pages using 15 workers (0/8) ...
+  Generating static pages using 15 workers (2/8)
+  Generating static pages using 15 workers (4/8)
+  Generating static pages using 15 workers (6/8)
+✓ Generating static pages using 15 workers (8/8) in 211ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/contents
+├ ƒ /admin/contents/[id]/edit
+├ ƒ /admin/contents/[id]/history
+├ ƒ /admin/contents/[id]/preview
+├ ○ /admin/contents/new
+├ ○ /admin/login
+├ ○ /admin/schedules
+├ ○ /admin/trash
+├ ƒ /api/v1/[...path]
+├ ƒ /rss.xml
+└ ƒ /sitemap.xml
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```
+
+未覆盖项和风险继续沿第 4 节：真实 API、原生日期组件的跨浏览器/输入法交互、移动视觉/读屏和整站集成尚未验收；输入非法日期只在当前组件保留，不写成不合法的服务器字段或恢复稿。此次没有改变 API 第 10 节草案假设，服务器仍负责正式发布校验和权限。Next 生成的 next-env.d.ts 改动已单独核对并还原，不提交。
+
+develop 后端 reviewer 在 `msg_5dd3b2a74245` 明确其不验收 frontend；此后只向既有 frontend reviewer（终端 `term_67d8d6e9-7ae7-4d6a-8998-758daa609cbe`）和 frontend 协调者提交本轮材料。等待新产品差异明确验收通过前，不创建或合并 PR，不将旧验收扩大为本轮验收。

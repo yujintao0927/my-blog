@@ -39,6 +39,7 @@ function EditorSession({controller, view}: {controller: NonNullable<ReturnType<t
   const [message, setMessage] = useState('');
   const [unknownResult, setUnknownResult] = useState(false);
   const [copyUnknown, setCopyUnknown] = useState(false);
+  const [fieldsValid, setFieldsValid] = useState(true);
   const [pending, setPending] = useState<Pending>();
   const [savedPreview, setSavedPreview] = useState<Preview>();
   const [password, setPassword] = useState('');
@@ -56,7 +57,7 @@ function EditorSession({controller, view}: {controller: NonNullable<ReturnType<t
     controller.change({...current, bodyMarkdown: body.slice(0, position) + '\n' + text + '\n' + body.slice(position)});
   });
   const unfinished = !uploadsReady(queue.items);
-  useLeaveWarning(view.dirty || Boolean(view.recovery) || unfinished);
+  useLeaveWarning(view.dirty || Boolean(view.recovery) || unfinished || !fieldsValid);
   const blocked = busy || unknownResult || Boolean(pending) || Boolean(view.recovery) || status === 'expired' || deleted;
   const links = useResource<{canonicalSlug: string; aliases: string[]; revision: string}>(content.liveVersion || content.status === 'published' ? contentPath(content.id) + '/links' : null);
   async function refreshResult() {
@@ -69,6 +70,7 @@ function EditorSession({controller, view}: {controller: NonNullable<ReturnType<t
     setBusy(true); setError(undefined); setMessage(''); setPending(undefined);
     let writing = false;
     try {
+      if (!fieldsValid) throw new Error('请先修正发布日期的字段错误，再执行此操作。其他有效文字可继续保存。');
       if (!await controller.flush()) throw new Error('请先处理保存状态或恢复稿，再执行此操作。');
       if (unfinished) throw new Error('还有上传或处理未完成（含失败项），请等待就绪或取消失败上传，再执行此操作。');
       const current = controller.view.content;
@@ -134,7 +136,7 @@ function EditorSession({controller, view}: {controller: NonNullable<ReturnType<t
     {status === 'conflict' && <section className="editor-recovery"><h2>内容已在其他页面变化</h2><p>自动保存已暂停，不会自动合并。可继续整理本地文字后另存。</p><div className="actions"><button type="button" disabled={busy} onClick={() => {if (confirm('加载最新版将替换当前本地文字，确定继续？')) void refreshResult();}}>加载最新版（替换本地）</button><button type="button" disabled={busy || unfinished} onClick={() => void copyDraft()}>将当前文字另存新草稿</button></div></section>}
     {pending && <section className="editor-recovery" role="alert"><h2>确认媒体公开边界</h2><p>这些文件将公开或已经被公开引用，不能承诺逐篇密码保护；此前传播的副本无法收回。</p><ul>{pending.media.map(item => <li key={item.id}>{item.id}{item.reasons.length > 0 && `：${item.reasons.join('；')}`}</li>)}</ul><button type="button" disabled={busy} onClick={() => void act(pending.action, pending.body, pending.media.map(item => item.id))}>我已了解，确认这些媒体并重新提交</button><button type="button" onClick={() => setPending(undefined)}>取消</button></section>}
     {deleted ? <Link href="/admin/trash">打开回收站</Link> : <>
-    <fieldset disabled={blocked} className="editor-paper"><legend>编辑内容</legend><CopyFields type={content.type} copy={copy} change={next => controller.change(next)} everPublished={Boolean(content.liveVersion) || content.status === 'published'} />
+    <fieldset disabled={blocked} className="editor-paper"><legend>编辑内容</legend><CopyFields type={content.type} copy={copy} change={next => controller.change(next)} everPublished={Boolean(content.liveVersion) || content.status === 'published'} onValidityChange={setFieldsValid} />
       <div className="editor-toolbar" role="group" aria-label="编辑视图"><button type="button" aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>编辑</button><button type="button" aria-pressed={mode === 'preview'} onClick={() => {setMode('preview'); void act('preview');}}>预览</button><button className="split-button" type="button" aria-pressed={mode === 'split'} onClick={() => {setMode('split'); void act('preview');}}>左右对照</button></div>
       <div className={`editor-columns ${mode === 'split' ? 'split' : ''}`}>
         {mode !== 'preview' && <label className="editor-field">{content.type === 'project' ? '补充正文（Markdown，可不填）' : '正文（Markdown）'}<textarea ref={editor} className="editor-body" value={copy.bodyMarkdown ?? ''} onChange={event => controller.change({...copy, bodyMarkdown: event.target.value})} onPaste={event => {const files = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/')); if (files.length) {event.preventDefault(); queue.add(files);}}} onDragOver={event => event.preventDefault()} onDrop={event => {event.preventDefault(); queue.add(event.dataTransfer.files);}} /></label>}

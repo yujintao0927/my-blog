@@ -20,7 +20,7 @@
   -MavenArguments 'clean','verify'
 ```
 
-退出码0。完整原始输出：`2026-12-08-local-verify.log`（仅规范为UTF-8，未改结果），末尾包括：
+退出码0。未经文本改动的捕获原始输出压缩保存为 `2026-12-08-local-verify.raw.log.gz`；可直接阅读的 `2026-12-08-local-verify.log` 只规范UTF-8和行尾空白，未改测试内容或结果。原始Maven的空白INFO行触发git差异空白检查，故保留原件并单独规范展示副本，未绕过该检查。末尾包括：
 
 ```text
 [INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0

@@ -13,6 +13,9 @@ public final class Requests {
         if (value.startsWith("\"") && value.endsWith("\"") && value.length() > 1) {
             value = value.substring(1, value.length() - 1);
         }
+        try {
+            if (!value.matches("r[1-9][0-9]*") || Long.parseLong(value.substring(1)) == Long.MAX_VALUE) throw new NumberFormatException();
+        } catch (NumberFormatException ex) { throw new ApiException(400, "INVALID_REQUEST", "Invalid If-Match revision"); }
         return value;
     }
     public static int page(String value) { return positive(value, 1, Integer.MAX_VALUE); }

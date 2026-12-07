@@ -7,8 +7,15 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 @SpringBootApplication
+@org.springframework.scheduling.annotation.EnableScheduling
 public class BlogApplication {
- public static void main(String[] args) { SpringApplication.run(BlogApplication.class,args); }
+ public static void main(String[] args) {
+  SpringApplication application = new SpringApplication(BlogApplication.class);
+  boolean command = java.util.Arrays.stream(args).anyMatch(value -> value.startsWith("--blog.admin-command="));
+  if (command) application.setWebApplicationType(org.springframework.boot.WebApplicationType.NONE);
+  var context = application.run(args);
+  if (command) context.close();
+ }
  @Bean @ConditionalOnMissingBean(Clock.class)
  Clock clock() { return Clock.systemUTC(); }
  @Bean

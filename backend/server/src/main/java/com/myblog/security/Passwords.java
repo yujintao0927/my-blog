@@ -9,7 +9,8 @@ import com.myblog.core.ApiException;
 public class Passwords {
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
     public String hash(String raw) {
-        validate(raw);
+        int length = raw == null ? 0 : raw.getBytes(StandardCharsets.UTF_8).length;
+        if (length < 1 || length > 72) { throw new ApiException(422, "VALIDATION_FAILED", "Password must contain 1 to 72 UTF-8 bytes"); }
         return encoder.encode(raw);
     }
     public boolean matches(String raw, String hash) {

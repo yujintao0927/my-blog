@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Repository
+@org.springframework.context.annotation.DependsOn("schemaMigrations")
 public class DocumentStore {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
@@ -26,7 +27,9 @@ public class DocumentStore {
     public List<String> kinds() {
         return jdbc.queryForList("SELECT DISTINCT kind FROM blog_documents ORDER BY kind", String.class);
     }
+    @Transactional
     public Document create(String kind, String id, ObjectNode data) {
+        sharedBarrier();
         try {
             jdbc.update("INSERT INTO blog_documents(kind,id,version,payload) VALUES(?,?,1,?)", kind, id, data.toString());
         } catch (DuplicateKeyException ex) {
@@ -36,6 +39,7 @@ public class DocumentStore {
     }
     @Transactional
     public Document update(String kind, String id, String expectedRevision, ObjectNode data) {
+        sharedBarrier();
         long version = version(expectedRevision);
         int changed = jdbc.update("UPDATE blog_documents SET version=version+1,payload=? WHERE kind=? AND id=? AND version=?", data.toString(), kind, id, version);
         if (changed == 0) { conflict(kind, id); }
@@ -43,6 +47,7 @@ public class DocumentStore {
     }
     @Transactional
     public void delete(String kind, String id, String expectedRevision) {
+        sharedBarrier();
         long version = version(expectedRevision);
         if (jdbc.update("DELETE FROM blog_documents WHERE kind=? AND id=? AND version=?", kind, id, version) == 0) { conflict(kind, id); }
     }
@@ -50,8 +55,13 @@ public class DocumentStore {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("DocumentStore.lock requires a caller transaction");
         }
+        sharedBarrier();
         return query("SELECT id,version,payload FROM blog_documents WHERE kind=? AND id=? FOR UPDATE", kind, id).stream()
                 .findFirst().orElseThrow(() -> new ApiException(404, "NOT_FOUND", "Resource not found"));
+    }
+    public void sharedBarrier() {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Write barrier requires a caller transaction");
+        jdbc.queryForObject("SELECT id FROM blog_write_barrier WHERE id='main' FOR SHARE", String.class);
     }
     private List<Document> query(String sql, Object... args) {
         return jdbc.query(sql, (rs, row) -> {
@@ -74,7 +84,7 @@ public class DocumentStore {
             if (version == Long.MAX_VALUE) { throw new NumberFormatException(); }
             return version;
         } catch (NumberFormatException ex) {
-            throw new ApiException(409, "VERSION_CONFLICT", "Invalid or stale resource revision");
+            throw new ApiException(400, "INVALID_REQUEST", "Invalid resource revision");
         }
     }
 }

@@ -2,7 +2,7 @@
 
 日期：2026-12-07。公开子工作区实现完成；只作为集成候选，不代表整站、真实 API 或安全验收完成。未创建 PR、未合并主线、未部署。
 
-最新预审修订代码为 `55df9d8ce1e5aabf23eb4e42e39a025f3b979d07`，检查及逐项回复见第7节；第6节的通过结论仅属于先前 `60ac1a3`，不自动覆盖本次新增代码，等待指定 reviewer 明确验收。
+最新预审修订代码为 `55df9d8ce1e5aabf23eb4e42e39a025f3b979d07`，检查及逐项回复见第7节；指定reviewer已在消息 `msg_1f2ccc3b33c7` 明确通过本次public子工作区复核，取代先前 `60ac1a3`。最终集成仍须完成同fixture跨端测试并独立复核，不能据此放行整站PR。
 
 ## 1. 基线、提交与差异
 
@@ -273,3 +273,23 @@ Route (app)
 ### 仍未覆盖及风险
 
 第5节真实API、安全与视觉限制全部保留。本轮没有新跑真实HTTP/浏览器验收，也没有实现真实API。测试只验证前端请求/渲染/清除/分页行为，真实Cookie7天、服务端三字段搜索、媒体鉴权、缓存失效、排序与未发布404统一性仍待联调。SITE_ORIGIN必须由部署者提供真实站点源，未配置时绝对canonical保持失败关闭。父工作区最终集成测试及同一fixture的管理/公开配置闭环继续由父会话负责，本轮没有修改其共享文件。
+
+## 8. 资料/首页公开投影确认（2026-12-08）
+
+用户再次提出跨工作区形状风险后，已对照当前public About、父区admin `profilePayload` / `sitePayload`、共享`site-profile-contracts.ts`，以及后端固定记录 `5032cba:backend/api/integration-shapes.md`。这是已有明确技术约定，并非“可能后端会转换”的假设；它仍不等于已实现/联调的业务API。
+
+| 管理输入 | 后端公开投影职责 | 当前公开消费者 |
+| --- | --- | --- |
+| `fields.contacts`、`fields.socialLinks`: `{label,value,visible}[]`，另有分组`visibility` | 分组关闭时省略整个公开字段；分组开启时过滤不可见项，保留原顺序，移除visible，只输出`{label,value}[]` | About直接读label/value；只有safeUrl(value)接受时生成链接，否则按纯文本显示；不读url别名 |
+| `experiences`: `{type,startDate,endDate,organization,description,visible}[]` | 过滤不可见项，保持原字段及顺序，移除visible | About从type显示教育/实习/工作名称，并显示实际startDate/endDate；不读title或period别名 |
+| `fields.avatar`: 媒体ID | 根据公开用途解析为公共Media，不能暴露内部存储字段 | About读取公开Media.url并校验协议 |
+| 其他`fields`标量及`visibility` | 只把允许公开的标量放到公开profile顶层，整体隐藏字段直接省略 | About仅渲染公开顶层昵称/简介/所在地，不把管理fields当公开对象 |
+| `homeSections`: `{id,enabled,contentIds}[]` | 从当前已发布版本生成`{id,enabled,items:PublicCard[]}[]`，过滤草稿/撤下/回收站，保持公开项目相对顺序；禁用模块不能带内容数据 | Home使用id/enabled/items；不读type/kind/projectIds，也不把管理contentIds当公开响应 |
+
+模块标识统一为 `articles/notes/projects/featured`，管理与公开类型分开命名而共用同一份契约文件。联系人/经历业务字段没有改名，真正的转换是可见性过滤、去除管理标志与头像/内容ID的公共资源投影。
+
+核验时父区settings已使用共享AdminSite和contentIds，Taxonomy直接读取非分页`/admin/categories`、`/admin/tags`。public区About自60ac1a3起已经按上述共享字段消费；本次没有再写一套兼容别名或修改父区文件。
+
+父会话已收到消息 `msg_596b14e18843`（真实sitePayload→Home消费者的同fixture集成门禁）与 `msg_a8f2ccbed514`（同fixture追加profilePayload→About：公开/隐藏字段、联系人/社交链接、经历、顺序与安全href）。该集成测试必须使用管理保存输出驱动隔离的投影响应，再交真实公开组件断言；不能把独立手写的另一份公开对象或ID数组断言当成两端闭环。本public分支没有admin实现，不跨目录改其测试。父区是否已完成测试和最终SHA，由父会话交付原始输出并由指定reviewer验收。
+
+本节仅做源码/契约复核与交接，没有重复运行未变动的行为测试。代码仍为已复核的55df9d8；工作区中reviewer构建产生的next-env.d.ts自动变化恢复后不提交。最近一次推送被远端`remote rejected (failed)`拒绝，55df9d8及后继文档提交保留本地；不得把旧远端ef5a709当成本轮最新代码。

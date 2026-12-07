@@ -53,7 +53,7 @@ class ContentServiceTest {
         service = new ContentService(store, passwords, beans.getBeanProvider(AuthService.class),
             Clock.fixed(Instant.parse("2026-12-07T10:00:00Z"), ZoneOffset.UTC),
             new StaticListableBeanFactory().getBeanProvider(ContentMediaPolicy.class), tx,
-            "http://localhost:8080", beans.getBeanProvider(com.myblog.core.AuditSink.class));
+            "http://localhost:8080", beans.getBeanProvider(com.myblog.core.AuditSink.class), new org.springframework.jdbc.core.JdbcTemplate());
     }
 
     @Test void referencesIncludeCoverAndAllStructuredMarkdownButNotExternalUrls() throws Exception {

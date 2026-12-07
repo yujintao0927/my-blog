@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,12 +39,14 @@ public class ContentService implements ContentReader {
     private final ObjectProvider<AuditSink> audit;
     private final TransactionTemplate transaction;
     private final String origin;
+    private final JdbcTemplate jdbc;
 
     public ContentService(DocumentStore store, Passwords passwords, ObjectProvider<AuthService> auth, Clock clock,
                           ObjectProvider<ContentMediaPolicy> media, PlatformTransactionManager tx,
-                          @Value("${blog.public-origin:http://127.0.0.1:8080}") String origin, ObjectProvider<AuditSink> audit) {
+                          @Value("${blog.public-origin:http://127.0.0.1:8080}") String origin, ObjectProvider<AuditSink> audit, JdbcTemplate jdbc) {
         this.store = store; this.passwords = passwords; this.auth = auth; this.clock = clock;
         this.media = media; this.audit = audit; this.transaction = new TransactionTemplate(tx); this.origin = origin;
+        this.jdbc = jdbc;
     }
 
     @Transactional
@@ -509,8 +512,12 @@ public class ContentService implements ContentReader {
             ObjectNode row = Jsons.object().put("contentId", id).put("expiresAt", clock.instant().plusSeconds(1800).toString());
             if (old.isEmpty()) store.create("content-read", readId, row); else store.update("content-read", readId, old.get().revision(), row);
             ObjectNode data = doc.data().deepCopy().put("readCount", doc.data().path("readCount").asLong() + 1);
-            // Read totals participate in the shared document revision; stale writers must reload.
-            doc = store.update("content", id, doc.revision(), data);
+            // lock() already holds the content row and shared restore barrier in this transaction.
+            // Revision tracks editing/lifecycle changes; counts must not invalidate an editor's If-Match.
+            int changed = jdbc.update("UPDATE blog_documents SET payload=JSON_SET(payload,'$.readCount',?) WHERE kind='content' AND id=? AND version=?",
+                data.path("readCount").asLong(), id, doc.version());
+            if (changed != 1) throw new ApiException(409, "VERSION_CONFLICT", "内容已改变，请重新加载");
+            doc = new Document(id, doc.version(), data);
         }
         ObjectNode out = Jsons.object().put("counted", counted); if (showReadCount()) out.set("readCount", doc.data().path("readCount")); return out;
     }

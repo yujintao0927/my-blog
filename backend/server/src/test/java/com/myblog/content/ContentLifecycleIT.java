@@ -270,6 +270,30 @@ class ContentLifecycleIT extends com.myblog.core.MySqlIntegrationSupport {
         assertThat(saved.data().path("workingCopy").path("project").has("sourceUrl")).isFalse();
     }
 
+    @Test void concurrentReaderCountsAndEditorSavePreserveBothCountAndEditingRevision() throws Exception {
+        Document live = publish(create("note", "live before counting"));
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var readers = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (int i = 0; i < 8; i++) readers.add(executor.submit(() -> {
+                start.await();
+                return contents.read(live.id(), request(), new MockHttpServletResponse()).path("counted").asBoolean();
+            }));
+            var editor = executor.submit(() -> {
+                start.await();
+                return contents.save(live.id(), live.revision(), object("workingCopy", object("bodyMarkdown", "draft alongside views")));
+            });
+            start.countDown();
+            for (var reader : readers) assertThat(reader.get()).isTrue();
+            Document saved = editor.get();
+            Document current = contents.editableDocument(live.id());
+            assertThat(current.revision()).isEqualTo(saved.revision()).isEqualTo("r" + (live.version() + 1));
+            assertThat(current.data().path("readCount").asLong()).isEqualTo(8);
+            assertThat(current.data().path("workingCopy").path("bodyMarkdown").asText()).isEqualTo("draft alongside views");
+            assertThat(contents.body(live.id(), request()).path("bodyMarkdown").asText()).isEqualTo("live before counting");
+        }
+    }
+
     private boolean attemptPublish(Document doc) {
         try { publish(doc); return true; } catch (RuntimeException conflict) { return false; }
     }

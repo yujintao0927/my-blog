@@ -18,7 +18,7 @@
 
 解锁 kind 为 `content-unlock`，原始随机凭证只进 HttpOnly / SameSite=Strict Cookie，数据库只存 SHA-256 索引、contentId、passwordGeneration、固定 7 天 expiresAt。读请求不续期，跨篇、代次变更或到期均无效。恢复流程清空全部 content-unlock 即撤销所有凭证；本服务另有事务方法 revokeAllCredentials。解锁同源校验，按内容与实际对端地址累计 5 次错误后限制 15 分钟，不信任代理转发头。临时限流 kind 为 content-unlock-attempt，不备份。
 
-阅读记录使用 HttpOnly 匿名浏览器 Cookie，kind 为 `content-read`，仅记录浏览器哈希与篇 ID 的 30 分钟去重及到期时间；未解锁不计、管理员不计、默认不向前台展示总数。累计量存内容 readCount，计数会推进共享 revision，管理端遇旧版本必须重新读取。临时记录不备份。后台逐行锁定清理到期记录，避免多执行器使用旧 revision 重复删除。
+阅读记录使用 HttpOnly 匿名浏览器 Cookie，kind 为 `content-read`，仅记录浏览器哈希与篇 ID 的 30 分钟去重及到期时间；未解锁不计、管理员不计、默认不向前台展示总数。累计量仍存内容 readCount，备份范围不变；revision 是编辑/生命周期版本，阅读计数不属于编辑并发边界。reads 在已有内容行锁和共享恢复写屏障的事务内，仅以 JSON_SET 原子更新 payload.readCount，保留 version；SQL 仍校验锁定的 version 及更新行数，失败回滚去重记录。所有编辑操作从锁后最新 data 合并，保留期间累计量；编辑和生命周期修改仍正常推进 revision 并拒绝旧 If-Match。临时去重记录不备份。后台逐行锁定清理到期记录，避免多执行器使用旧 revision 重复删除。
 
 ## 测试方法与限制
 
@@ -48,4 +48,21 @@
 
 红灯证据也保留在同一临时目录：`content-red.log` 为最初缺少 ContentService 的编译失败；`content-search-red.log` 为隐藏项目标题误命中（1 failure）；`content-verify-4.log` 为双 scheduler 同时清理旧凭证的 CAS 冲突（1 error，已改为行锁后重检）；`content-confirm-red.log` 为媒体状态改变仍执行旧计划确认（1 failure）；`content-patch-red2.log` 为嵌套 null 清空被拒绝（1 failure）。这些修复均在最终完整验证中通过。`content-http-red.log` 的 5 次登录 404 来自尚未集成完整 core 的阶段，完整 core 集成后真实 HTTP 测试全部通过；`content-full-1.log` 记录 core 当时移除 Mockito 导致的测试编译失败，已在内容测试内消除依赖，未擅改公共 pom。
 
-已知边界：阅读计数推进内容 revision，可能导致编辑端需重新读取；计划绑定媒体 revision 较保守，媒体说明变动也会要求重新确认；稳定地址只提供安全元信息 HTML，交互阅读界面属于现有前端。实际媒体业务整合、备份恢复全链和独立 reviewer 验收仍由协调者完成；此处没有部署或 PR 放行声明。
+已知边界：计划绑定媒体 revision 较保守，媒体说明变动也会要求重新确认；稳定地址只提供安全元信息 HTML，交互阅读界面属于现有前端。实际媒体业务整合、备份恢复全链和独立 reviewer 验收仍由协调者完成；此处没有部署或 PR 放行声明。
+
+## 阅读计数与编辑版本回归修复（2026-12-08）
+
+原实现将每次计数当作正文编辑推进 version，实际导致正在编辑的管理员遇到无关的 409。新增真实 HTTP 回归：发布、读取 admin revision、匿名 POST reads 后，原 If-Match PATCH 必须成功并保留 readCount；同浏览器重复去重和管理员不计保持，真正编辑后再用旧 If-Match 仍返回 409。另加 8 个匿名读者与一次编辑同时提交的 MySQL 回归，要求累计 8 次、编辑稿保留、线上正文不变且仅编辑推进一次 revision。
+
+先运行这两个回归，`content-reads-red.log` 原始结果为 2 failures / 0 errors：HTTP PATCH 预期 200 实际 409，并发场景预期 r3 实际 r11。随后只在 content 业务包使用现有 JdbcTemplate 更新 readCount，不更改 core、表结构、备份白名单或版本校验；所有内容写入口已检查使用锁后最新 data。
+
+修复后在新隔离库 `my_blog_test_content_reads_green72` 执行完整 `mvn -f backend/server/pom.xml clean verify`，退出码 0；原始日志均位于 `C:/Users/28795/AppData/Local/Temp/my-blog-api-coordination/`：
+
+```text
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  01:22 min
+```
+
+绿灯完整输出为 `content-reads-green.log`，其中内容为 6 单测、18 生命周期 IT、7 真实管理 HTTP IT 和 1 后台 scheduler IT，其余为同轮完整 core suite。没有放宽有效检查，也没有改变阅读临时去重记录不备份的约定。

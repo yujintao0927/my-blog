@@ -129,6 +129,32 @@ class ContentHttpIT extends MySqlIntegrationSupport {
         assertThat(two.body()).isEqualTo(one.body()); assertThat(store.list("content")).hasSize(before + 1);
     }
 
+    @Test void anonymousReadsDoNotInvalidateTheAdministratorsEditingRevision() throws Exception {
+        JsonNode draft = create(); String id = draft.path("id").asText(), revision = draft.path("revision").asText();
+        var published = send("POST", "/api/v1/admin/contents/" + id + "/publish", Jsons.object().put("revision", revision), adminHeaders(revision, "publish-" + id));
+        assertThat(published.statusCode()).isEqualTo(200);
+        String path = "/api/v1/admin/contents/" + id;
+        var editing = send("GET", path, null, adminHeaders(null, null));
+        String editingRevision = data(editing).path("revision").asText();
+
+        var counted = send("POST", "/api/v1/contents/" + id + "/reads", null, Map.of());
+        assertThat(counted.statusCode()).isEqualTo(200); assertThat(data(counted).path("counted").asBoolean()).isTrue();
+        String browserCookie = counted.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+        var duplicate = send("POST", "/api/v1/contents/" + id + "/reads", null, Map.of("Cookie", browserCookie));
+        assertThat(data(duplicate).path("counted").asBoolean()).isFalse();
+        var adminRead = send("POST", "/api/v1/contents/" + id + "/reads", null, adminHeaders(null, null));
+        assertThat(data(adminRead).path("counted").asBoolean()).isFalse();
+
+        ObjectNode patch = Jsons.object(); patch.putObject("workingCopy").put("bodyMarkdown", "editing continues after reader view");
+        var saved = send("PATCH", path, patch, adminHeaders(editingRevision, null));
+        assertThat(saved.statusCode()).isEqualTo(200);
+        assertThat(data(saved).path("readCount").asLong()).isEqualTo(1);
+        assertThat(data(saved).path("workingCopy").path("bodyMarkdown").asText()).isEqualTo("editing continues after reader view");
+        assertThat(data(saved).path("revision").asText()).isNotEqualTo(editingRevision);
+        var staleEdit = send("PATCH", path, patch, adminHeaders(editingRevision, null));
+        assertThat(staleEdit.statusCode()).isEqualTo(409);
+    }
+
     @Autowired ContentLifecycleIT.MutableClock mutableClock;
     private ContentLifecycleIT.MutableClock contentClock() { return mutableClock; }
     private JsonNode create() throws Exception {

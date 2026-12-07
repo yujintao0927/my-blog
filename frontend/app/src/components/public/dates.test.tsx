@@ -19,7 +19,6 @@ function initialHome() {
       {id: 'projects', enabled: true, items: [project]},
     ]}},
     profile: {data: {}}, featured: {data: {items: [content]}},
-    selection: {ids: [content.id, project.id], data: {items: [content, project]}},
   };
 }
 function markup(node: React.ReactNode) {

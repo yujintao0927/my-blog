@@ -13,8 +13,6 @@ type ModuleId = 'articles' | 'notes' | 'projects' | 'featured';
 type HomeInitial = {
   site?: PublicSeed<PublicSite>; profile?: PublicSeed<PublicProfile>;
   featured?: PublicSeed<{items: PublicCard[]}>;
-  // Existing server pages may supply this seed; public section items are authoritative here.
-  selection?: PublicSeed<{items: PublicCard[]}> & {ids: string[]};
 };
 const modules: Record<ModuleId, {title: string; url: string; link: string}> = {
   articles: {title: '文章', url: '/articles', link: '全部文章'},

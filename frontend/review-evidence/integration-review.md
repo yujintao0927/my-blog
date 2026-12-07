@@ -1,5 +1,11 @@
 # frontend 最终集成待审材料
 
+## fac66ca 后复核增量
+
+reviewer 在 fac66ca 发现首页仍逐条请求全部 section item，而 Home 已直接消费 items。新增实际服务端 Page 回归，250张卡片时先复现253次请求，修复后严格为 `/site`、`/profile`、独立 featuredOrder 集合3次，没有任何逐条详情或正文请求。删除 page 的 selection 拉取/传参、Home selection 入参以及已无调用者的 usePublicSelection，并清理实际跨端/日期/Home fixture 的旧字段。定向20项及typecheck通过，最终全量输出以最新待审消息为准。数据来源和DOM/视觉未变，既有截图仍适用。
+
+用户关于 content-length 的实际 Next dev 复测更正已记录于 feedback-regressions.md：不再判为当前运行时必然截断/P0，而为防御性清理。保留实际 HTTP 压缩回归，并新增真实 Next production runtime 的 gzip/Brotli完整正文/HEAD/Origin回归，运行方法与结果见该记录和 app README。该脚本是隔离测试，不实现业务 API。
+
 分支：`yujintao0927/frontend`。需求/UI/API 主线基线：`7477de34150435339804fdffdd141d9970ea7489`。待审 SHA 以随本记录发送的精确提交及最终原始检查输出为准；本文件不自行宣布验收通过。整体差异：`git diff 7477de3..<待审SHA>`，均为 `frontend/`，没有修改业务后端或原型。
 
 ## 收敛版本与差异范围

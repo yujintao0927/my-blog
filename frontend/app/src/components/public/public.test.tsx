@@ -42,7 +42,7 @@ describe('public rendering', () => {
     expect(html).toContain('Server rendered text'); expect(html).toContain('Saved title');
   });
   it('renders home/profile server seeds without invented biography or body', () => {
-    const html = renderToString(<Home initial={{site: {data: {name: '真实站名', homeSections: [{id: 'featured', enabled: true, items: [card]}]}}, profile: {data: {nickname: '公开昵称', bio: '公开简介'}}, featured: {data: {items: [{...card, title: '真实精选'}]}}, selection: {ids: ['c1'], data: {items: [card]}}}} />);
+    const html = renderToString(<Home initial={{site: {data: {name: '真实站名', homeSections: [{id: 'featured', enabled: true, items: [card]}]}}, profile: {data: {nickname: '公开昵称', bio: '公开简介'}}, featured: {data: {items: [{...card, title: '真实精选'}]}}}} />);
     expect(html).toContain('公开简介'); expect(html).toContain('真实精选'); expect(html).not.toContain('软件工程大四'); expect(fetcher).not.toHaveBeenCalled();
     expect(renderToString(<About initial={{data: {nickname: '公开资料'}}} />)).toContain('公开资料');
   });

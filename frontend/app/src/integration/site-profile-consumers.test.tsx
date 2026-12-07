@@ -14,8 +14,7 @@ import { adminSiteFixture, adminProfileFixture, contentFixture, projectSavedSite
 beforeEach(() => setCsrfToken('fixture-csrf'));
 afterEach(() => {cleanup(); vi.unstubAllGlobals(); setCsrfToken();});
 function homeInitial(site: PublicSite) {
-  const items = [...new Map((site.homeSections ?? []).filter(section => section.enabled).flatMap(section => section.items).map(item => [item.id, item])).values()];
-  return {site: {data: site}, profile: {data: {}}, featured: {data: {items: [contentFixture.a1.card, contentFixture.p1.card]}}, selection: {ids: items.map(item => item.id), data: {items}}};
+  return {site: {data: site}, profile: {data: {}}, featured: {data: {items: [contentFixture.a1.card, contentFixture.p1.card]}}};
 }
 async function saveSiteThroughPage(disableProjects = false, reorderModules = false, enableAll = false) {
   let saved: Omit<AdminSite, 'revision'> | undefined;

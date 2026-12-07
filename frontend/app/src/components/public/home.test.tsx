@@ -19,9 +19,8 @@ const injectedFeatured = card('site-only', 'article', '不能覆盖精选集合�
 function initial(order = ['articles', 'notes', 'projects', 'featured'], disabled: string[] = []) {
   const items: Record<string, PublicCard[]> = {articles: [article], notes: [note], projects: [projectTwo, projectOne], featured: [injectedFeatured]};
   const homeSections = order.map(id => ({id, enabled: !disabled.includes(id), items: items[id] || []}));
-  const all = homeSections.filter(section => section.enabled).flatMap(section => section.items);
   return {site: {data: {name: '测试桌面', homeSections} as PublicSite}, profile: {data: {}},
-    featured: {data: {items: [featuredOne, featuredTwo]}}, selection: {ids: all.map(item => item.id), data: {items: all}}};
+    featured: {data: {items: [featuredOne, featuredTwo]}}};
 }
 function section(container: HTMLElement, id: string) {
   const result = container.querySelector<HTMLElement>(`[data-home-section="${id}"]`);
@@ -55,7 +54,7 @@ describe('configured public home modules', () => {
     expect(Array.from(output.querySelectorAll('[data-home-section]')).map(node => node.getAttribute('data-home-section'))).toEqual(order);
   });
   it('keeps article and note content in their own visible modules and leaves notes untitled', () => {
-    const seed = initial(); seed.selection = {ids: [], data: {items: []}};
+    const seed = initial();
     const {container} = render(<Home initial={seed} />);
     expect(within(section(container, 'articles')).getByRole('link', {name: '文章模块的内容'})).toBeTruthy();
     expect(within(section(container, 'articles')).queryByRole('link', {name: '查看短记录'})).toBeNull();

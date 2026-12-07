@@ -5,6 +5,8 @@ import http from 'node:http';
 if (process.env.BLOG_FRONTEND_TEST_FIXTURE !== '1') throw new Error('Set BLOG_FRONTEND_TEST_FIXTURE=1 explicitly for isolated browser tests');
 const port = Number(process.env.FIXTURE_PORT ?? 3031);
 const requests = [];
+let homeOrder = ['articles', 'notes', 'projects', 'featured'];
+let disabledHomeSections = [];
 const tags = [{id: 'fixture-tag', name: '测试标签'}];
 const cards = [
   {id: 'fixture-article', type: 'article', typeName: '长文章', slug: 'fixture-article', title: '一页用于验收的测试文章', summary: '这段人工公开摘要仅供界面验收。', publishedAt: '2026-12-07T10:00:00+08:00', accessMode: 'public', locked: false, tags},
@@ -17,6 +19,7 @@ const bodies = {
   'fixture-note': '这条测试短记录没有标题和封面。',
   'fixture-project': '保护正文标记：只有测试解锁后才允许返回。',
 };
+bodies['fixture-article'] += '\n\n### 列表与表格验收\n\n#### 四级标题\n\n- 第一项\n- 第二项\n  - 嵌套项\n\n1. 有序第一步\n2. 有序第二步\n\n---\n\n| 字段名称 | 当前状态 | 失败提示 | 操作说明 | 可访问性检查 | 响应式行为 |\n| --- | --- | --- | --- | --- | --- |\n| 长表格测试字段 | 等待确认 | 保留原文 | 显式点击重试 | 标签与键盘 | 仅表格内部滚动 |\n\n![既有桌面素材的测试插图](/assets/desk-scene.png)\n\n```js\nconst longLine = "' + 'overflow-check-'.repeat(25) + '";\n```';
 function send(response, data, page) {response.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); response.end(JSON.stringify({data, ...(page ? {page} : {})}));}
 function error(response, status, code) {response.writeHead(status, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); response.end(JSON.stringify({error: {code, message: ({CONTENT_LOCKED: '需要解锁', ADMIN_REQUIRED: '请登录后台', INVALID_CREDENTIALS: '用户名或密码不正确'})[code] ?? '未找到测试资源'}}));}
 function page(items, query) {const number = Number(query.get('page') || 1); const size = Number(query.get('pageSize') || 20); return {items: items.slice((number - 1) * size, number * size), page: {number, size, total: items.length}};}
@@ -24,8 +27,15 @@ const server = http.createServer((request, response) => {
   const url = new URL(request.url, `http://127.0.0.1:${port}`);
   requests.push({method: request.method, path: url.pathname, query: url.search});
   if (url.pathname === '/__test/requests') {response.setHeader('Content-Type', 'application/json'); return response.end(JSON.stringify(requests));}
+  // Explicit isolated visual scenario, never a production settings endpoint.
+  if (url.pathname === '/__test/home') {
+    const order = url.searchParams.get('order')?.split(',');
+    if (order?.length === 4 && new Set(order).size === 4 && order.every(id => ['articles', 'notes', 'projects', 'featured'].includes(id))) homeOrder = order;
+    disabledHomeSections = (url.searchParams.get('disabled') ?? '').split(',').filter(Boolean);
+    return send(response, {homeOrder, disabledHomeSections});
+  }
   if (url.pathname === '/api/v1/site') return send(response, {name: '我的桌面', description: '用于前端验收的测试桌面', navigation: [{label: '文章', url: '/articles'}, {label: '作品', url: '/projects'}, {label: '关于', url: '/about'}], showReadCount: false,
-    homeSections: [{id: 'articles', enabled: true, items: [cards[0]]}, {id: 'notes', enabled: true, items: [cards[1]]}, {id: 'projects', enabled: true, items: [cards[2]]}, {id: 'featured', enabled: true, items: [cards[0]]}]});
+    homeSections: homeOrder.map(id => ({id, enabled: !disabledHomeSections.includes(id), items: disabledHomeSections.includes(id) ? [] : [cards[id === 'projects' ? 2 : id === 'notes' ? 1 : 0]]}))});
   if (url.pathname === '/api/v1/profile') return send(response, {nickname: '测试桌面', bio: '资料、文章与项目均为验收测试数据。', contacts: [{label: '测试联系', value: 'fixture@example.test'}], socialLinks: [], experiences: [], resumeDownloadEnabled: false});
   if (url.pathname === '/api/v1/contents') {
     const q = url.searchParams.get('q')?.toLowerCase() ?? '';

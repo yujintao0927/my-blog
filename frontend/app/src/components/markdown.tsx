@@ -1,12 +1,12 @@
 'use client';
-import { Children, isValidElement, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { safeUrl } from '@/lib/safe-url';
 import { ExternalVideo } from './external-video';
-import { rehypeHeadingIds } from '@/lib/markdown-headings';
+import { headingId, rehypeHeadingIds } from '@/lib/markdown-headings';
 export { headingId } from '@/lib/markdown-headings';
 
 export function mediaUrl(value: string, contentId?: string) {
@@ -38,9 +38,11 @@ function MarkdownImage({src, alt}: {src?: string | Blob; alt?: string}) {
     </dialog>, document.body)}
   </span>;
 }
-export function Markdown({text, contentId}: {text: string; contentId?: string}) {
+export function Markdown({text, contentId, idPrefix}: {text: string; contentId?: string; idPrefix?: string}) {
+  const instanceId = useId();
+  const prefix = headingId(idPrefix ?? `markdown-${instanceId}`) || 'markdown';
   return <div className="prose markdown">
-    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHeadingIds, [rehypeHighlight, {detect: false, ignoreMissing: true}]]}
+    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHeadingIds, {prefix}], [rehypeHighlight, {detect: false, ignoreMissing: true}]]}
       urlTransform={(url, key) => key === 'src' && url.startsWith('#') ? '' : mediaUrl(url, contentId)} components={{
         a: ({href, children}) => href ? <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
         img: MarkdownImage,

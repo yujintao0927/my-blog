@@ -8,14 +8,29 @@ import { Reader } from '@/components/public/reader';
 import type { ReadableContent } from '@/lib/types';
 afterEach(() => {cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks();});
 
+it('preserves distinct automatic block prefixes across SSR and hydration', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const element = <StrictMode><Markdown text={'## 同名标题\n\n[跳转](#同名标题)'} /><Markdown text={'## 同名标题\n\n[跳转](#同名标题)'} /></StrictMode>;
+  const container = document.createElement('div'); container.innerHTML = renderToString(element); document.body.append(container);
+  const ids = [...container.querySelectorAll('h2')].map(node => node.id);
+  let root: ReturnType<typeof hydrateRoot> | undefined;
+  try {
+    await act(() => {root = hydrateRoot(container, element);});
+    expect(new Set(ids).size).toBe(2);
+    expect([...container.querySelectorAll('h2')].map(node => node.id)).toEqual(ids);
+    expect([...container.querySelectorAll('a')].map(node => decodeURI(node.getAttribute('href')!))).toEqual(ids.map(id => `#${id}`));
+    expect(errors.mock.calls).toHaveLength(0);
+  } finally {await act(() => root?.unmount()); container.remove();}
+});
+
 it('keeps formatted and repeated heading IDs deterministic under StrictMode hydration', async () => {
   const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const element = <StrictMode><Markdown text={'## **加粗** 与 `代码`\n\n## **加粗** 与 `代码`'} /></StrictMode>;
+  const element = <StrictMode><Markdown idPrefix="strict" text={'## **加粗** 与 `代码`\n\n## **加粗** 与 `代码`'} /></StrictMode>;
   const container = document.createElement('div'); container.innerHTML = renderToString(element); document.body.append(container);
   let root: ReturnType<typeof hydrateRoot> | undefined;
   try {
     await act(() => {root = hydrateRoot(container, element);});
-    expect([...container.querySelectorAll('h2')].map(node => node.id)).toEqual(['加粗-与-代码', '加粗-与-代码-1']);
+    expect([...container.querySelectorAll('h2')].map(node => node.id)).toEqual(['strict-加粗-与-代码', 'strict-加粗-与-代码-1']);
     expect(errors.mock.calls.some(call => /hydrat/i.test(call.join(' ')))).toBe(false);
   } finally {await act(() => root?.unmount()); container.remove();}
 });

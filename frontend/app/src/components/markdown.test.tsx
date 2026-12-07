@@ -5,9 +5,22 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
 import { Markdown, mediaUrl } from './markdown';
 afterEach(cleanup);
+it('isolates duplicate headings and local anchor links across two Markdown blocks', () => {
+  const text = '## 同名 **标题**\n\n[本块标题](#同名-标题)\n\n## 同名 **标题**';
+  const {container} = render(<><Markdown text={text} /><Markdown text={text} /></>);
+  const blocks = [...container.querySelectorAll('.markdown')];
+  const ids = [...container.querySelectorAll('h2')].map(node => node.id);
+  expect(new Set(ids).size).toBe(4);
+  for (const block of blocks) expect(decodeURI(block.querySelector('a')!.getAttribute('href')!)).toBe(`#${block.querySelector('h2')!.id}`);
+});
+it('also avoids collisions with headings that already contain a numeric suffix', () => {
+  const {container} = render(<Markdown text={'## 标题\n\n## 标题\n\n## 标题-1\n\n## 标题'} />);
+  const ids = [...container.querySelectorAll('h2')].map(node => node.id);
+  expect(new Set(ids).size).toBe(4);
+});
 it('renders body and anchor links in server HTML and strips unsafe links and raw HTML', () => {
-  const html = renderToStaticMarkup(<Markdown text={'## 正文标题\n\nSSR 正文\n\n[目录](#正文标题)\n\n[危险](javascript:alert(1))\n\n<script>bad()</script>'} />);
-  expect(html).toContain('SSR 正文'); expect(decodeURI(html)).toContain('href="#正文标题"');
+  const html = renderToStaticMarkup(<Markdown idPrefix="body" text={'## 正文标题\n\nSSR 正文\n\n[目录](#正文标题)\n\n[危险](javascript:alert(1))\n\n<script>bad()</script>'} />);
+  expect(html).toContain('SSR 正文'); expect(decodeURI(html)).toContain('href="#body-正文标题"');
   expect(html).not.toContain('javascript:'); expect(html).not.toContain('<script>');
 });
 it('resolves stable media ID with a content authorization context', () => {
@@ -29,8 +42,8 @@ it('shows an accessible reserved placeholder and retry action for failed images'
   expect(screen.getByRole('img', {name: '不可用配图'})).toBeDefined();
 });
 it('extracts formatted heading text and disambiguates repeated headings', () => {
-  const html = renderToStaticMarkup(<Markdown text={'## 标题 **加粗** 和 `代码`\n\n## 标题 **加粗** 和 `代码`'} />);
-  expect(html).toContain('id="标题-加粗-和-代码"'); expect(html).toContain('id="标题-加粗-和-代码-1"');
+  const html = renderToStaticMarkup(<Markdown idPrefix="body" text={'## 标题 **加粗** 和 `代码`\n\n## 标题 **加粗** 和 `代码`'} />);
+  expect(html).toContain('id="body-标题-加粗-和-代码"'); expect(html).toContain('id="body-标题-加粗-和-代码-1"');
   expect(html).not.toContain('[object');
 });
 it('highlights known code languages and keeps unknown languages readable', () => {

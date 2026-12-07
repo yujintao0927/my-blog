@@ -15,9 +15,9 @@ beforeEach(() => setCsrfToken('fixture-csrf'));
 afterEach(() => {cleanup(); vi.unstubAllGlobals(); setCsrfToken();});
 function homeInitial(site: PublicSite) {
   const items = [...new Map((site.homeSections ?? []).filter(section => section.enabled).flatMap(section => section.items).map(item => [item.id, item])).values()];
-  return {site: {data: site}, profile: {data: {}}, featured: {data: {items: []}}, selection: {ids: items.map(item => item.id), data: {items}}};
+  return {site: {data: site}, profile: {data: {}}, featured: {data: {items: [contentFixture.a1.card, contentFixture.p1.card]}}, selection: {ids: items.map(item => item.id), data: {items}}};
 }
-async function saveSiteThroughPage(disableProjects = false) {
+async function saveSiteThroughPage(disableProjects = false, reorderModules = false, enableAll = false) {
   let saved: Omit<AdminSite, 'revision'> | undefined;
   const fetcher = vi.fn(async (input: string, options: RequestInit = {}) => {
     const url = new URL(input, 'http://fixture.test');
@@ -34,20 +34,26 @@ async function saveSiteThroughPage(disableProjects = false) {
   vi.stubGlobal('fetch', fetcher); render(<SettingsPage />);
   await screen.findByRole('button', {name: '保存网站设置'});
   if (disableProjects) fireEvent.click(screen.getByRole('checkbox', {name: '展示模块 projects'}));
+  if (enableAll) for (const id of ['notes', 'featured']) fireEvent.click(screen.getByRole('checkbox', {name: `展示模块 ${id}`}));
+  if (reorderModules) {
+    const section = screen.getByRole('heading', {name: 'articles'}).closest('section')!;
+    fireEvent.click(within(section).getByRole('button', {name: '模块上移'}));
+    fireEvent.click(within(section).getByRole('button', {name: '模块上移'}));
+  }
   fireEvent.click(screen.getByRole('button', {name: '保存网站设置'}));
   await waitFor(() => expect(saved).toBeDefined());
-  expect(saved!.homeSections).toEqual(sitePayload({...adminSiteFixture,
+  if (!reorderModules && !enableAll) expect(saved!.homeSections).toEqual(sitePayload({...adminSiteFixture,
     homeSections: adminSiteFixture.homeSections.map(section => section.id === 'projects' && disableProjects ? {...section, enabled: false} : section)}).homeSections);
   cleanup(); return {saved: saved!, fetcher};
 }
 it('uses the actual settings payload and the same card map in Home with ordered enabled public projects', async () => {
   const {saved, fetcher} = await saveSiteThroughPage();
-  expect(saved.homeSections[0].contentIds).toEqual(['p2', 'draft', 'p1', 'withdrawn']);
+  expect(saved.homeSections[0].contentIds).toEqual(['p2', 'draft', 'p1', 'withdrawn', 'trashed']);
   expect(saved.homeSections[0].id).toBe('projects');
   const site = siteProjection(projectSavedSiteForFixture(saved));
   expect(site.homeSections?.[0].items.map(item => item.id)).toEqual(['p2', 'p1']);
   expect(site.homeSections?.[1].items).toEqual([]);
-  expect(JSON.stringify(site)).not.toMatch(/draft-private|withdrawn-private|contentIds|projectIds|"kind"/);
+  expect(JSON.stringify(site)).not.toMatch(/draft-private|withdrawn-private|trashed-private|contentIds|projectIds|"kind"/);
   render(<Home initial={homeInitial(site)} />);
   const preview = screen.getByRole('region', {name: '项目预览'});
   expect(within(preview).getByRole('heading', {name: '第二个测试项目'})).toBeDefined();
@@ -65,6 +71,19 @@ it('propagates an actual settings toggle to the public consumer without renderin
   expect(site.homeSections?.[0]).toEqual({id: 'projects', enabled: false, items: []});
   render(<Home initial={homeInitial(site)} />);
   expect(screen.queryByText('第一个测试项目')).toBe(null); expect(screen.queryByText('第二个测试项目')).toBe(null);
+  expect(screen.queryByRole('region', {name: '项目预览'})).toBe(null);
+});
+it('renders all four modules in the order saved through the actual settings controls', async () => {
+  const {saved, fetcher} = await saveSiteThroughPage(false, true, true);
+  expect(saved.homeSections.map(section => section.id)).toEqual(['articles', 'projects', 'notes', 'featured']);
+  for (const section of saved.homeSections) expect(Object.keys(section).sort()).toEqual(['contentIds', 'enabled', 'id']);
+  const projected = projectSavedSiteForFixture(saved);
+  for (const section of projected.homeSections!) expect(Object.keys(section).sort()).toEqual(['enabled', 'id', 'items']);
+  expect(JSON.stringify(projected)).not.toMatch(/contentIds|projectIds|"kind"|draft-private|withdrawn-private|trashed-private/);
+  const {container} = render(<Home initial={homeInitial(siteProjection(projected))} />);
+  expect([...container.querySelectorAll('[data-home-section]')].map(node => node.getAttribute('data-home-section'))).toEqual(['articles', 'projects', 'notes', 'featured']);
+  expect(screen.getByRole('region', {name: '项目预览'})).toBeDefined();
+  expect(fetcher.mock.calls.every(([url]) => !url.includes('/body'))).toBe(true);
 });
 async function saveProfileThroughForm(configure?: () => void) {
   let saved: Omit<AdminProfile, 'revision'> | undefined;

@@ -11,12 +11,16 @@ export const contentFixture = {
   p2: {card: card('p2', 'project', '第二个测试项目'), status: 'published'},
   draft: {card: card('draft-private', 'project', '不可公开草稿'), status: 'draft'},
   withdrawn: {card: card('withdrawn-private', 'project', '不可公开撤下项'), status: 'withdrawn'},
+  trashed: {card: card('trashed-private', 'project', '不可公开回收站项'), status: 'trashed'},
   n1: {card: card('n1', 'note', '关闭分区中的记录'), status: 'published'},
+  a1: {card: card('a1', 'article', '同 fixture 的公开文章'), status: 'published'},
 } as const;
 export const adminSiteFixture: AdminSite = {
   revision: 'site-r1', name: '契约测试桌面', description: '同一份保存数据贯穿两侧消费者', navigation: [], showReadCount: false,
-  homeSections: [{id: 'projects', enabled: true, contentIds: ['p2', 'draft', 'p1', 'withdrawn']},
-    {id: 'notes', enabled: false, contentIds: ['n1']}],
+  homeSections: [{id: 'projects', enabled: true, contentIds: ['p2', 'draft', 'p1', 'withdrawn', 'trashed']},
+    {id: 'notes', enabled: false, contentIds: ['n1']},
+    {id: 'articles', enabled: true, contentIds: ['a1']},
+    {id: 'featured', enabled: false, contentIds: []}],
 };
 export const adminProfileFixture: AdminProfile = {
   revision: 'profile-r1', fields: {avatar: 'avatar-test', nickname: '测试昵称', bio: '同 fixture 公开简介', location: '隐藏所在地',

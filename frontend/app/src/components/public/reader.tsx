@@ -97,11 +97,11 @@ export function Reader({metadata: initialMetadata, body: initialBody, bodyError,
       if (metadata.accessMode === 'password' && (event.target as HTMLElement).tagName === 'IMG') {active.current?.abort(); relock(); setError(new Error('图片无法访问，请重新验证内容密码。'));}
     }}>
       {toc.length > 0 && <nav className="public-toc" aria-label="本文目录"><h2>目录</h2>{toc.map((heading, index) => <a key={`${heading.id}-${index}`} href={`#${heading.id}`}>{heading.label}</a>)}</nav>}
-      <Markdown text={body.bodyMarkdown || ''} contentId={metadata.id} />
+      <Markdown text={body.bodyMarkdown || ''} contentId={metadata.id} idPrefix="body" />
       {body.project && <section className="project-sections">
         {body.project.techStack?.length ? <p>技术栈：{body.project.techStack.join(' / ')}</p> : null}
         {body.project.projectPeriod && <p>项目时间：{body.project.projectPeriod}</p>}
-        {(['backgroundMarkdown', 'responsibilityMarkdown', 'resultMarkdown'] as const).map((key, index) => body.project?.[key] ? <section key={key}><h2>{['背景', '个人职责', '成果'][index]}</h2><Markdown text={body.project[key]} contentId={metadata.id} /></section> : null)}
+        {(['backgroundMarkdown', 'responsibilityMarkdown', 'resultMarkdown'] as const).map((key, index) => body.project?.[key] ? <section key={key}><h2>{['背景', '个人职责', '成果'][index]}</h2><Markdown text={body.project[key]} contentId={metadata.id} idPrefix={`project-${key}`} /></section> : null)}
         {(['sourceUrl', 'demoUrl'] as const).map((key, index) => {const url = safeUrl(body.project?.[key]); return url ? <a key={key} href={url} rel="noopener noreferrer" target="_blank">{['源码', '演示'][index]}</a> : null;})}
       </section>}
     </div>}

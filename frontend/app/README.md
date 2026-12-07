@@ -21,7 +21,13 @@ Node 22.12 以上，当前使用 Node 22.23.2。在此目录执行 `npm ci`、`n
 
 管理页只在会话验证后挂载，登录失效时卸载以清界面数据；异常恢复文本按需求暂存在独立 `my-blog:editing:` 空间，重登后提示恢复。主动退出及成功修改管理员密码清理暂存，密码与会话令牌不进入浏览器存储。具体编辑器恢复行为由对应模块回归覆盖。
 
+当前实现依据：[SaveController](src/features/editor/save-controller.ts) 在输入事件中同步暂存白名单编辑字段，[编辑器](src/features/editor/content-editor.tsx) 在认证后显示恢复提示并要求显式恢复；[401 卸载与恢复集成测试](src/integration/session-recovery.test.tsx) 覆盖实际共享 API、认证壳与编辑器链路。浏览器禁止存储/额度不足时显示复制提醒，不能保证恢复。这里的“已实现”仅指前端代码及隔离回归；真实重新登录 Cookie、跨设备版本与真实 API 联调仍为 **planned**。
+
 Markdown原始HTML禁用、链接安全协议过滤，图片弹窗关闭恢复焦点。Client Component仍会被Next服务端预渲染；公开页必须由服务端先读取允许公开的内容并将正文渲染进HTML，锁定内容只输出元信息，浏览器解锁后按需获取正文。不能据此宣称服务端密码／媒体权限已验收。
+
+当前已存在公开首页、三类列表、稳定阅读 `/c/[slug]`、专题与资料路由；[阅读服务端页面](<src/app/(public)/c/[slug]/page.tsx>) 与 [Reader](src/components/public/reader.tsx) 已实现上述分工，并有 SSR/403/404 前端回归。**planned**：真实 API、Cookie 七天解锁、服务端媒体保护/缓存失效及 SEO 抓取验收。缺少真实服务时页面显示错误，不把隔离测试数据当线上内容。
+
+Markdown 使用块级标题前缀；公开正文采用稳定 `body-` 前缀，项目背景/职责/成果各用独立前缀，未指定的复用组件使用 React `useId` 隔离。块内指向已有标题的 `#fragment` 同步指向本块；阅读目录从实际 DOM 的完整 id 生成。基础阅读样式覆盖标题、列表、引用、代码、表格、分隔线、链接和图片；宽代码/表格在自身容器横向滚动，避免整页溢出。
 
 外部视频使用 Markdown 的 `video` 代码围栏，块内只填写一条 HTTPS 视频地址。初始前端安全策略支持 YouTube、Vimeo 与 Bilibili 的标准视频页，先显示加载按钮，用户点击后才创建受限iframe；未知平台退回安全外链，不接受任意HTML／iframe或视频上传。允许平台范围仍需在跨端契约及独立审查中确认，不扩大本站内容密码对外部平台的保护承诺。
 

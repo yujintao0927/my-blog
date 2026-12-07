@@ -19,9 +19,9 @@ const ok = (data: unknown) => Response.json({data});
 const failure = (status: number, code: string, message: string, fields = {}) => Response.json({error: {code, message, fields}}, {status});
 beforeEach(() => {setCsrfToken('test-csrf');});
 afterEach(() => {cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); localStorage.clear(); setCsrfToken();});
-function WriteHarness({multipart = false}: {multipart?: boolean}) {
+function WriteHarness({multipart = false, revision = 'r1'}: {multipart?: boolean; revision?: string}) {
   const write = useWrite(); const [title, setTitle] = React.useState('原稿');
-  return <><input aria-label="标题" value={title} onChange={e => setTitle(e.target.value)} />{write.feedback}<button onClick={() => void write.execute('/admin/site', {method: 'PATCH', revision: 'r1', body: multipart ? new FormData() : {title}}, () => {})}>保存</button></>;
+  return <><input aria-label="标题" value={title} onChange={e => setTitle(e.target.value)} />{write.feedback}<button onClick={() => void write.execute('/admin/site', {method: 'PATCH', revision, idempotencyKey: 'initial-write-key', body: multipart ? new FormData() : {title}}, () => {})}>保存</button></>;
 }
 describe('admin mutations', () => {
   it('requires a specific 409 code and actual reasons for every media ID', () => {
@@ -36,7 +36,12 @@ describe('admin mutations', () => {
     fireEvent.change(screen.getByLabelText('标题'), {target: {value: '新输入'}}); fireEvent.click(screen.getByText('确认以上 ID 的公开用途并提交'));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
     const options = fetcher.mock.calls[1][1]; expect(JSON.parse(options.body)).toEqual({title: '原稿', confirmPublicMediaIds: ['m1']}); expect(new Headers(options.headers).get('If-Match')).toBe('"r1"');
+    const initialHeaders = new Headers(fetcher.mock.calls[0][1].headers); const confirmedHeaders = new Headers(options.headers);
+    expect(initialHeaders.get('X-CSRF-Token')).toBe('test-csrf'); expect(confirmedHeaders.get('X-CSRF-Token')).toBe('test-csrf'); expect(initialHeaders.get('Idempotency-Key')).toBe('initial-write-key'); expect(confirmedHeaders.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/); expect(confirmedHeaders.get('Idempotency-Key')).not.toBe(initialHeaders.get('Idempotency-Key'));
     await screen.findByText('操作已由服务器确认。');
+  });
+  it('refuses writes without a revision before contacting the transport', async () => {
+    const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher); render(<WriteHarness revision="" />); fireEvent.click(screen.getByText('保存')); await screen.findByText('服务未返回版本号，请重新加载，不能覆盖未知版本。'); expect(fetcher).not.toHaveBeenCalled(); expect(screen.queryByText('操作已由服务器确认。')).toBeNull();
   });
   it('does not offer a public media retry for multipart data', async () => {
     const fetcher = vi.fn().mockResolvedValue(failure(409, 'PUBLIC_MEDIA_CONFIRMATION_REQUIRED', '需要确认', {media: [{id: 'm1', publicReasons: ['cover']}]})); vi.stubGlobal('fetch', fetcher);
@@ -80,11 +85,14 @@ describe('media restrictions and referenced delete', () => {
 });
 describe('profile and site payloads', () => {
   it('saves independent visibility and complete reordered optional experiences', async () => {
-    const initial: Profile = {revision: 'r1', fields: {nickname: '', contacts: [{label: '邮箱', value: 'a@example.test', visible: false}]}, visibility: {nickname: false, contacts: false}, experiences: [{type: 'education', organization: '学校', visible: false}, {type: 'work', organization: '单位', visible: true}], resume: {downloadEnabled: false}};
+    const consoleErrors = vi.spyOn(console, 'error');
+    const initial: Profile = {revision: 'r1', fields: {nickname: '', contacts: [{label: '邮箱', value: 'a@example.test', visible: false}], socialLinks: [{label: '源码', value: 'https://example.test/source', visible: true}]}, visibility: {nickname: false, contacts: false}, experiences: [{type: 'education', organization: '学校', visible: false}, {type: 'work', organization: '单位', startDate: '2020-01', endDate: '2021-02', description: '工作说明', visible: true}], resume: {downloadEnabled: false}};
     const fetcher = vi.fn().mockResolvedValue(ok({...initial, revision: 'r2'})); vi.stubGlobal('fetch', fetcher); render(<ProfileForm initial={initial} />);
     fireEvent.click(screen.getByLabelText('公开昵称')); fireEvent.click(screen.getByLabelText('第 2 项上移')); fireEvent.click(screen.getByText('保存个人资料'));
     await waitFor(() => expect(fetcher).toHaveBeenCalledOnce()); const payload = JSON.parse(fetcher.mock.calls[0][1].body);
     expect(payload.visibility).toEqual({nickname: true, contacts: false}); expect(payload.fields.contacts[0].visible).toBe(false); expect(payload.experiences.map((row: {type: string}) => row.type)).toEqual(['work', 'education']); expect(payload.resume.downloadEnabled).toBe(false); expect(payload.revision).toBeUndefined();
+    expect(payload.fields.socialLinks).toEqual([{label: '源码', value: 'https://example.test/source', visible: true}]); expect(payload.experiences[0]).toEqual({type: 'work', organization: '单位', startDate: '2020-01', endDate: '2021-02', description: '工作说明', visible: true}); expect(JSON.stringify(payload.experiences)).not.toMatch(/"title"|"period"/);
+    expect(consoleErrors).not.toHaveBeenCalled();
   });
   it('site uses contentIds and ordered contract fields, excludes timeZone, defaults read counts off', async () => {
     const site = {revision: 'r1', name: '网站', description: '', navigation: [{label: '文章', url: '/articles'}], homeSections: [{id: 'projects', enabled: true, contentIds: ['p1', 'p2']}], timeZone: 'Asia/Shanghai'};
@@ -115,6 +123,7 @@ describe('maintenance boundaries', () => {
     const fetcher = vi.fn().mockResolvedValueOnce(ok(check)).mockResolvedValueOnce(ok({operationId: 'op1', status: 'pending'})).mockResolvedValueOnce(ok({id: 'op1', kind: 'restore', status: 'failed', lastError: '前置备份失败，未覆盖'})); vi.stubGlobal('fetch', fetcher);
     render(<RestorePanel backupId="b1" />); expect(screen.queryByText('确认覆盖并请求恢复')).toBeNull(); fireEvent.change(screen.getByLabelText('当前管理员密码'), {target: {value: 'current'}}); fireEvent.click(screen.getByText('校验密码与恢复范围')); await screen.findByText('覆盖当前数据'); expect(fetcher).toHaveBeenCalledTimes(1);
     const confirm = screen.getByText('确认覆盖并请求恢复') as HTMLButtonElement; expect(confirm.disabled).toBe(true); fireEvent.click(screen.getByLabelText('我确认覆盖以上范围，已阅读所有警告')); fireEvent.click(confirm);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({currentPassword: 'current'}); expect(new Headers(fetcher.mock.calls[0][1].headers).has('If-Match')).toBe(false); expect(fetcher.mock.calls[1][1].method).toBe('POST');
     await screen.findByText('执行失败'); expect(screen.getByText('前置备份失败，未覆盖')).toBeTruthy(); expect(screen.queryByText('执行成功')).toBeNull(); expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({confirmationToken: 'short-token', confirmOverwrite: true}); expect(new Headers(fetcher.mock.calls[1][1].headers).get('If-Match')).toBe('"db-r1"'); expect(fetcher.mock.calls[0][0]).toContain('/restore-check'); expect(fetcher.mock.calls[2][0]).toContain('/operations/op1');
   });
   it('disables second confirmation when server token expires', async () => {

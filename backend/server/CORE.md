@@ -44,6 +44,7 @@ Remove-Item Env:BLOG_ADMIN_PASSWORD
 - 本地 HTTP Cookie 默认 Secure=false；HTTPS 环境应显式 BLOG_COOKIE_SECURE=true。没有承诺生产环境策略或上线。
 - BLOG_DATA_DIR 默认 .data，BLOG_BACKUP_DIR 默认 .backups，启动时按真实路径检查独立且互不嵌套，core 不创建业务文件。
 - MySQL 使用 InnoDB 和 FOR SHARE/FOR UPDATE。SchemaMigrations 用数据库命名锁互斥，按 V1 文档表、V2 幂等表、V3 写屏障执行可重试的增量脚本并记录 SHA-256 校验和；旧未版本化同名表按幂等 CREATE 接纳并保留数据，已执行脚本不得更改，后续结构变化增加新版本。DDL 由 MySQL 隐式提交，脚本不能承诺事务性 DDL 回滚。
+- Hikari 默认事务隔离与共享 txTemplate 均为 READ_COMMITTED。集合唯一性在集合行锁内重新 list，能看见拿锁前其他事务提交的成员；资源一致性依靠显式资源/集合行锁、CAS 与恢复屏障，不能依赖 RR 旧快照。
 
 ## 验证与证据
 
@@ -62,3 +63,9 @@ Remove-Item Env:BLOG_ADMIN_PASSWORD
 测试涵盖分页和非法 If-Match、BCrypt、独立目录、MySQL JSON 往返、CAS 竞争/失败不变、双连接行锁、事务回滚、恢复写屏障、审计字段白名单、固定 7 天/改密全失效、CSRF/同源、持久限流、8 并发幂等、201/202/Location 重放、方法/路径隔离、失败键回滚和确认重试、到期清理，以及实际关闭/重启两个子 JVM 后的会话/幂等重放。实际 CLI 子进程测试覆盖初始化拒绝覆盖、重置密码/撤销会话、命令输出不含密码或哈希。
 
 内容、媒体、备份恢复业务集成及协调者指定 reviewer 的整体验收由其他工作线完成；本模块通过不能代表 77 端点或生产恢复已验收。
+
+共享鉴权端口可被业务测试替换：filter 只依赖 AuthService，账号 controller 按调用时获取实际账号服务，OriginPolicy 独立验证同源。默认 Spring 测试依赖保留 Mockito 以兼容业务线单元测试；本模块端点安全测试始终使用真实鉴权、HTTP 和 MySQL。JDK 22 在测试框架自动附加 Mockito agent 时可能给出非失败的动态 agent 警告。
+
+隔离级别与注入兼容性红绿证据为 core-isolation-wiring-red.log/green.log：旧 RR 下拿集合锁后 list 漏掉新提交成员；替换 AuthService 时旧 controller 构造依赖具体类导致上下文失败。修复后两项均通过，完整复验输出仍分别保存在 core-final-unit.log 与 core-final-http-mysql.log。
+
+最终本地结果：clean test 为 4 个单元测试，verify 为 29 个集成测试，全部通过、无跳过；另在全新拥有库 my_blog_test_core_migration_f81c 执行 DocumentStoreIT 的 11 项 MySQL 测试全部通过，原始输出 core-fresh-schema.log。javap 确认 BlogApplication 的 class major version 为 65（Java 21）。两处任务测试库均保留供协调者复查，本轮未推送任何提交。

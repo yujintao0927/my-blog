@@ -5,30 +5,31 @@ import com.myblog.core.*;
 import jakarta.servlet.http.*;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AccountController {
-    private final DatabaseAuthService auth;
+    private final ObjectProvider<DatabaseAuthService> accounts;
     private final boolean secure;
-    public AccountController(DatabaseAuthService auth, @Value("${blog.cookie-secure}") boolean secure) { this.auth = auth; this.secure = secure; }
+    public AccountController(ObjectProvider<DatabaseAuthService> accounts, @Value("${blog.cookie-secure}") boolean secure) { this.accounts = accounts; this.secure = secure; }
     @PostMapping("/session")
     ResponseEntity<ObjectNode> login(@RequestBody ObjectNode body, HttpServletRequest request) {
-        var result = auth.login(request, text(body, "username"), text(body, "password"));
+        var result = accounts.getObject().login(request, text(body, "username"), text(body, "password"));
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie(result.token(), Duration.ofDays(7))).body(session(result.session()));
     }
     @GetMapping("/session")
-    ObjectNode session(HttpServletRequest request) { return session(auth.requireAdmin(request)); }
+    ObjectNode session(HttpServletRequest request) { return session(accounts.getObject().requireAdmin(request)); }
     @DeleteMapping("/session")
     ResponseEntity<Void> logout(HttpServletRequest request) {
-        auth.logout(request);
+        accounts.getObject().logout(request);
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).build();
     }
     @PutMapping("/password")
     ResponseEntity<ObjectNode> password(@RequestBody ObjectNode body, HttpServletRequest request) {
-        auth.changePassword(request, text(body, "currentPassword"), text(body, "newPassword"));
+        accounts.getObject().changePassword(request, text(body, "currentPassword"), text(body, "newPassword"));
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).body(Responses.data(Jsons.object().put("sessionsRevoked", true)));
     }
     private ObjectNode session(AdminSession session) {

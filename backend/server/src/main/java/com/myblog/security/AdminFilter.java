@@ -14,9 +14,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class AdminFilter extends OncePerRequestFilter {
-    private final DatabaseAuthService auth;
+    private final AuthService auth;
+    private final OriginPolicy origin;
     private final ApiErrors errors;
-    public AdminFilter(DatabaseAuthService auth, ApiErrors errors) { this.auth = auth; this.errors = errors; }
+    public AdminFilter(AuthService auth, OriginPolicy origin, ApiErrors errors) { this.auth = auth; this.origin = origin; this.errors = errors; }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("X-Content-Type-Options", "nosniff");
@@ -24,7 +25,7 @@ public class AdminFilter extends OncePerRequestFilter {
         try {
             String path = request.getServletPath().replaceAll(";[^/]*", "");
             if (path.equals("/api/v1/admin") || path.startsWith("/api/v1/admin/")) {
-                if (path.equals("/api/v1/admin/session") && request.getMethod().equals("POST")) auth.requireOrigin(request);
+                if (path.equals("/api/v1/admin/session") && request.getMethod().equals("POST")) origin.requireSameOrigin(request);
                 else if (Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod())) auth.requireAdmin(request);
                 else auth.requireWrite(request);
             }

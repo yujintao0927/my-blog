@@ -12,6 +12,37 @@ class DocumentStoreIT extends MySqlIntegrationSupport {
     @Autowired DocumentStore store;
     @Autowired TransactionTemplate tx;
     @Autowired AuditSink audit;
+    @Test void defaultAndTemplateIsolationAreReadCommitted() {
+        assertThat(tx.getIsolationLevel()).isEqualTo(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+        assertThat(jdbc.queryForObject("SELECT @@transaction_isolation", String.class)).isEqualTo("READ-COMMITTED");
+    }
+    @Test void collectionLockSeesMembersCommittedAfterEarlierAuthenticationRead() throws Exception {
+        String collection = Jsons.id("collection_"); String member = Jsons.id("member_");
+        store.create("core-it-collection", collection, Jsons.object());
+        var authenticated = new CountDownLatch(1); var committed = new CountDownLatch(1);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var reader = executor.submit(() -> tx.execute(status -> {
+                // Establish the same read sequence as authentication before a business collection lock.
+                store.find("core-it-collection", collection);
+                authenticated.countDown();
+                try { if (!committed.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("commit timeout"); }
+                catch (InterruptedException ex) { Thread.currentThread().interrupt(); throw new IllegalStateException(ex); }
+                store.lock("core-it-collection", collection);
+                return store.list("core-it-member").stream().anyMatch(doc -> doc.id().equals(member));
+            }));
+            assertThat(authenticated.await(10, TimeUnit.SECONDS)).isTrue();
+            try {
+                tx.executeWithoutResult(status -> {
+                    store.lock("core-it-collection", collection);
+                    store.create("core-it-member", member, Jsons.object().put("name", "unique-name"));
+                });
+            } finally { committed.countDown(); }
+            assertThat(reader.get(10, TimeUnit.SECONDS)).as("duplicate-name validation must observe committed member").isTrue();
+        } finally {
+            store.find("core-it-member", member).ifPresent(doc -> store.delete("core-it-member", member, doc.revision()));
+            store.find("core-it-collection", collection).ifPresent(doc -> store.delete("core-it-collection", collection, doc.revision()));
+        }
+    }
     @Test void auditWhitelistsFieldsAndRollsBackWithResourceCollection() {
         String target = Jsons.id("target_");
         var details = Jsons.object().put("status", "published").put("password", "never-output-this").put("bodyMarkdown", "private-body").put("count", 2);

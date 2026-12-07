@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.time.*;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -19,24 +18,17 @@ public class DatabaseAuthService implements AuthService {
     private final Clock clock;
     private final TransactionTemplate tx;
     private final AuditSink audit;
-    private final String origin;
+    private final OriginPolicy originPolicy;
     private final SecureRandom random = new SecureRandom();
     private final String dummyHash;
 
     public DatabaseAuthService(DocumentStore store, Passwords passwords, Clock clock, TransactionTemplate tx,
-                               AuditSink audit, @Value("${blog.public-origin}") String origin) {
-        this.store = store; this.passwords = passwords; this.clock = clock; this.tx = tx; this.audit = audit; this.origin = origin;
-        var uri = java.net.URI.create(origin);
-        if (!Set.of("http", "https").contains(uri.getScheme()) || uri.getHost() == null || uri.getRawUserInfo() != null
-                || (uri.getPath() != null && !uri.getPath().isEmpty()) || uri.getQuery() != null || uri.getFragment() != null) {
-            throw new IllegalArgumentException("BLOG_PUBLIC_ORIGIN must be an exact HTTP origin");
-        }
+                               AuditSink audit, OriginPolicy originPolicy) {
+        this.store = store; this.passwords = passwords; this.clock = clock; this.tx = tx; this.audit = audit; this.originPolicy = originPolicy;
         dummyHash = passwords.hash(token());
     }
     public void requireOrigin(HttpServletRequest request) {
-        if (!origin.equals(request.getHeader("Origin")) || "cross-site".equals(request.getHeader("Sec-Fetch-Site"))) {
-            throw new ApiException(403, "CSRF_FAILED", "Same-origin request required");
-        }
+        originPolicy.requireSameOrigin(request);
     }
     @Override public AdminSession requireAdmin(HttpServletRequest request) {
         String token = null;

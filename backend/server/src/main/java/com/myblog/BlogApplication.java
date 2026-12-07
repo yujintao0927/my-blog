@@ -19,5 +19,9 @@ public class BlogApplication {
  @Bean @ConditionalOnMissingBean(Clock.class)
  Clock clock() { return Clock.systemUTC(); }
  @Bean
- TransactionTemplate txTemplate(PlatformTransactionManager manager) { return new TransactionTemplate(manager); }
+ TransactionTemplate txTemplate(PlatformTransactionManager manager) {
+  TransactionTemplate template = new TransactionTemplate(manager);
+  template.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+  return template;
+ }
 }

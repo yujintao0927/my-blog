@@ -10,7 +10,7 @@ let locked = true; let status = 200; let redirected = false;
 let fetcher: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.stubEnv('API_ORIGIN', 'https://api.test'); locked = true; status = 200; redirected = false;
-  fetcher = vi.fn(async (url: string) => new Response(JSON.stringify({data: url.includes('/links/resolve') ? {contentId: 'c1', canonicalUrl: '/c/one', redirected} : url.endsWith('/body') ? {...card, bodyMarkdown: 'SSR saved content'} : {...card, locked}}), {status, headers: {'Content-Type': 'application/json'}}));
+  fetcher = vi.fn(async (url: string) => new Response(JSON.stringify({data: url.includes('/links/resolve') ? {contentId: 'c1', canonicalUrl: '/c/one', redirected} : url.endsWith('/body') ? {...card, locked: false, bodyMarkdown: 'SSR saved content'} : {...card, locked}}), {status, headers: {'Content-Type': 'application/json'}}));
   vi.stubGlobal('fetch', fetcher);
 });
 afterEach(() => {vi.unstubAllGlobals(); vi.unstubAllEnvs();});

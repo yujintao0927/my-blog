@@ -1,15 +1,10 @@
 import type { Media, NamedItem, PublicCard } from './types';
 import { safeUrl } from './safe-url';
+import type { PublicProfile, PublicSite } from './site-profile-contracts';
+export type { PublicProfile, PublicSite } from './site-profile-contracts';
 
 export type PublicSeries = {id: string; name: string; slug?: string; cover?: Media; intro?: string};
 export type PublicMetadata = PublicCard & {series?: PublicSeries[]};
-export type PublicProfile = {avatar?: Media; nickname?: string; bio?: string; location?: string;
-  contacts?: {label?: string; value?: string; url?: string}[]; socialLinks?: {label: string; url: string}[];
-  experiences?: {id?: string; title?: string; organization?: string; period?: string; description?: string}[];
-  resumeDownloadEnabled?: boolean};
-export type HomeSection = {type?: string; kind?: string; enabled?: boolean; contentIds?: string[]; items?: PublicCard[]};
-export type PublicSite = {name?: string; description?: string; icon?: Media; shareImage?: Media;
-  navigation?: {label: string; url: string}[]; homeSections?: HomeSection[]; showReadCount?: boolean};
 export type PublicNavigation = {previous?: PublicCard; next?: PublicCard; related?: PublicCard[]};
 export function cardTitle(card: Pick<PublicCard, 'title' | 'type'>) {
   return card.title || (card.type === 'note' ? '查看短记录' : card.type === 'project' ? '查看项目' : '查看文章');
@@ -33,6 +28,31 @@ export function publicCard(value: PublicCard): PublicCard {
 }
 export function publicMetadata(value: PublicMetadata): PublicMetadata {
   return {...publicCard(value), series: Array.isArray(value.series) ? value.series.map(series => ({id: series.id, name: series.name, slug: series.slug, cover: series.cover, intro: series.intro})) : []};
+}
+const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const text = (value: unknown) => typeof value === 'string' ? value : undefined;
+const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
+function image(value: unknown): Media | undefined {const item = record(value); return text(item.id) ? {id: String(item.id), url: safeUrl(item.url)} : undefined;}
+export function profileProjection(value: unknown): PublicProfile {
+  const item = record(value);
+  const contacts = (value: unknown) => array(value).flatMap(value => {const entry = record(value); return text(entry.label) && text(entry.value) ? [{label: String(entry.label), value: String(entry.value)}] : [];});
+  return {nickname: text(item.nickname), bio: text(item.bio), location: text(item.location), avatar: image(item.avatar),
+    contacts: contacts(item.contacts), socialLinks: contacts(item.socialLinks), resumeDownloadEnabled: item.resumeDownloadEnabled === true,
+    experiences: array(item.experiences).flatMap(value => {const entry = record(value); return ['education', 'internship', 'work'].includes(String(entry.type)) ? [{type: entry.type as 'education' | 'internship' | 'work', startDate: text(entry.startDate), endDate: text(entry.endDate), organization: text(entry.organization), description: text(entry.description)}] : [];})};
+}
+export function siteProjection(value: unknown): PublicSite {
+  const item = record(value);
+  return {name: text(item.name), description: text(item.description), icon: image(item.icon), shareImage: image(item.shareImage), showReadCount: item.showReadCount === true,
+    navigation: array(item.navigation).flatMap(value => {const entry = record(value); const url = safeUrl(entry.url); return text(entry.label) && url ? [{label: String(entry.label), url}] : [];}),
+    homeSections: array(item.homeSections).flatMap(value => {const entry = record(value); return text(entry.id) ? [{id: String(entry.id), enabled: entry.enabled === true,
+      items: entry.enabled === true ? array(entry.items).filter(value => {const card = record(value); return typeof card.id === 'string' && typeof card.slug === 'string' && ['article', 'note', 'project'].includes(String(card.type));}).map(value => publicCard(value as PublicCard)) : []}] : [];})};
+}
+export function normalizePublicData<T>(path: string, data: T): T {
+  if (path === '/profile') return profileProjection(data) as T;
+  if (path === '/site') return siteProjection(data) as T;
+  if (/^\/contents(?:\?|$)/.test(path)) return {items: array(record(data).items).map(value => publicCard(value as PublicCard))} as T;
+  if (/^\/contents\/[^/?]+(?:\?|$)/.test(path)) return publicMetadata(data as PublicMetadata) as T;
+  return data;
 }
 export function filtersFrom(params: URLSearchParams, type?: string) {
   const page = params.get('page') || '1';

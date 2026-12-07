@@ -15,15 +15,17 @@ let unlocked = false;
 let unlockStatus = 200;
 let readsStatus = 200;
 let metadataGone = false;
+let expiryMilliseconds = 60000;
+let bodyStatus = 200;
 let fetcher: ReturnType<typeof vi.fn>;
 beforeEach(() => {
-  unlocked = false; unlockStatus = 200; readsStatus = 200; metadataGone = false;
+  unlocked = false; unlockStatus = 200; readsStatus = 200; metadataGone = false; expiryMilliseconds = 60000; bodyStatus = 200;
   fetcher = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.endsWith('/navigation')) return json({related: []});
-    if (url.endsWith('/unlock')) {if (unlockStatus >= 400) return json(null, unlockStatus, {'Retry-After': '30'}); unlocked = true; return json({expiresAt: new Date(Date.now() + 60000).toISOString()});}
+    if (url.endsWith('/unlock')) {if (unlockStatus >= 400) return json(null, unlockStatus, {'Retry-After': '30'}); unlocked = true; return json({expiresAt: new Date(Date.now() + expiryMilliseconds).toISOString()});}
     if (url.endsWith('/reads')) return json({counted: true}, readsStatus);
-    if (url.endsWith('/body')) return unlocked ? json({...card, locked: false, bodyMarkdown: '## Saved heading\n\nSAVED BODY\n\n![private](media:secret)'}) : json(null, 403);
+    if (url.endsWith('/body')) return unlocked && bodyStatus === 200 ? json({...card, locked: false, bodyMarkdown: '## Saved heading\n\nSAVED BODY\n\n![private](media:secret)'}) : json(null, 403);
     return metadataGone ? json(null, 404) : json({...card, locked: !unlocked});
   });
   vi.stubGlobal('fetch', fetcher);
@@ -40,7 +42,7 @@ describe('public rendering', () => {
     expect(html).toContain('Server rendered text'); expect(html).toContain('Saved title');
   });
   it('renders home/profile server seeds without invented biography or body', () => {
-    const html = renderToString(<Home initial={{site: {data: {name: '真实站名'}}, profile: {data: {nickname: '公开昵称', bio: '公开简介'}}, featured: {data: {items: [{...card, title: '真实精选'}]}}, projects: {data: {items: []}}}} />);
+    const html = renderToString(<Home initial={{site: {data: {name: '真实站名', homeSections: [{id: 'featured', enabled: true, items: [card]}]}}, profile: {data: {nickname: '公开昵称', bio: '公开简介'}}, featured: {data: {items: [{...card, title: '真实精选'}]}}, selection: {ids: ['c1'], data: {items: [card]}}}} />);
     expect(html).toContain('公开简介'); expect(html).toContain('真实精选'); expect(html).not.toContain('软件工程大四'); expect(fetcher).not.toHaveBeenCalled();
     expect(renderToString(<About initial={{data: {nickname: '公开资料'}}} />)).toContain('公开资料');
   });
@@ -87,5 +89,17 @@ describe('public rendering', () => {
   it('reads 404 clears body and renders unavailable state', async () => {
     readsStatus = 404; render(<Reader metadata={card} />); await unlock(); await screen.findByText('未找到内容');
     expect(screen.queryByLabelText('内容密码')).toBeNull(); expect(screen.queryByText('SAVED BODY')).toBeNull();
+  });
+  it('credential expiry wipes body and media URLs and requires a new password', async () => {
+    expiryMilliseconds = 200;
+    const {container} = render(<Reader metadata={card} />); await unlock(); await screen.findByText('SAVED BODY');
+    await waitFor(() => expect(screen.getByLabelText('内容密码')).toBeTruthy());
+    expect(container.innerHTML).not.toContain('SAVED BODY'); expect(container.innerHTML).not.toContain('/media/secret');
+    expect(screen.getByRole('alert').textContent).toContain('已过期');
+  });
+  it('body 403 after readable metadata relocks without exposing saved text', async () => {
+    const {container} = render(<Reader metadata={card} />); await unlock(); await screen.findByText('SAVED BODY');
+    bodyStatus = 403; fireEvent.focus(window);
+    await screen.findByLabelText('内容密码'); expect(container.innerHTML).not.toContain('SAVED BODY'); expect(container.innerHTML).not.toContain('/media/secret');
   });
 });

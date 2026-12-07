@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useResource } from '@/lib/use-resource';
 import { safeUrl } from '@/lib/safe-url';
-import type { ReadableContent } from '@/lib/types';
+import type { PublicCard, ReadableContent } from '@/lib/types';
 import { cardTitle, type PublicMetadata, type PublicNavigation } from '@/lib/public';
 import { Markdown } from '@/components/markdown';
 import { Loading, Notice } from '@/components/ui';
 import { Card } from './cards';
 import { PublicImage } from './image';
-import { publicImage } from '@/lib/public';
+import { publicDate, publicImage } from '@/lib/public';
 
 export function Reader({metadata: initialMetadata, body: initialBody, bodyError, seriesId}: {
   metadata: PublicMetadata; body?: ReadableContent; bodyError?: string; seriesId?: string;
@@ -25,6 +25,8 @@ export function Reader({metadata: initialMetadata, body: initialBody, bodyError,
   const container = useRef<HTMLDivElement>(null); const active = useRef<AbortController | undefined>(undefined);
   const id = encodeURIComponent(initialMetadata.id); const endpoint = `/contents/${id}`;
   const navigation = useResource<PublicNavigation>(`${endpoint}/navigation${seriesId ? `?seriesId=${encodeURIComponent(seriesId)}` : ''}`);
+  const directoryId = seriesId || metadata.series?.[0]?.id;
+  const directory = useResource<{name: string; items: PublicCard[]}>(directoryId ? `/series/${encodeURIComponent(directoryId)}?page=1&pageSize=100` : null);
   const relock = useCallback(() => {setBody(undefined); setToc([]); setExpiresAt(undefined); setMetadata(current => ({...current, locked: true}));}, []);
   const refresh = useCallback(async (password?: string) => {
     active.current?.abort(); const controller = new AbortController(); active.current = controller;
@@ -39,7 +41,7 @@ export function Reader({metadata: initialMetadata, body: initialBody, bodyError,
       setMetadata(next.data);
       if (next.data.locked) {relock(); return;}
       const readable = await api<ReadableContent>(`${endpoint}/body`, {signal: controller.signal});
-      if (!controller.signal.aborted) setBody(readable.data);
+      if (!controller.signal.aborted) {if (readable.data.locked) relock(); else setBody(readable.data);}
     } catch (reason) {
       if (controller.signal.aborted) return;
       if (reason instanceof ApiError && reason.status === 404) {setUnavailable(true); setBody(undefined); setToc([]); setExpiresAt(undefined);}
@@ -78,7 +80,7 @@ export function Reader({metadata: initialMetadata, body: initialBody, bodyError,
   if (unavailable) return <section><h1>未找到内容</h1><p>此内容暂不可用。</p><Link href="/contents">返回内容目录</Link></section>;
   return <article className="public-reader">
     <p><Link href="/contents">返回内容目录</Link></p>
-    <p className="muted"><time dateTime={metadata.publishedAt}>{metadata.publishedAt?.slice(0, 10)}</time>{metadata.updatedAt && ` · 更新 ${metadata.updatedAt.slice(0, 10)}`}</p>
+    <p className="muted"><time dateTime={metadata.publishedAt}>{publicDate(metadata.publishedAt)}</time>{metadata.updatedAt && ` · 更新 ${publicDate(metadata.updatedAt)}`}</p>
     <h1>{cardTitle(metadata)}</h1>{metadata.summary && <p className="reader-intro">{metadata.summary}</p>}
     {publicImage(metadata.cover) && <PublicImage src={publicImage(metadata.cover)!} alt={`${cardTitle(metadata)}的封面`} />}
     {metadata.readCount !== undefined && <p className="muted">{metadata.readCount} 次阅读</p>}
@@ -103,6 +105,10 @@ export function Reader({metadata: initialMetadata, body: initialBody, bodyError,
     </div>}
     {!metadata.locked && !body && !busy && !error && <button onClick={() => void refresh()}>加载正文</button>}
     {metadata.series?.length ? <nav aria-label="所属专题">{metadata.series.map(series => <Link key={series.id} href={`/series/${encodeURIComponent(series.id)}`}>{series.name}</Link>)}</nav> : null}
+    {directoryId && <section aria-label="专题目录"><h2>{directory.data?.name || '专题目录'}</h2>
+      {directory.loading ? <Loading /> : directory.error ? <Notice error={directory.error} retry={directory.reload} /> : directory.data?.items.map(card => <Card key={card.id} card={card} context={directoryId} />)}
+      <Link href={`/series/${encodeURIComponent(directoryId)}`}>完整专题目录</Link>
+    </section>}
     <section aria-label={seriesId ? '专题内翻阅' : '内容翻阅'}>
       {navigation.loading ? <Loading /> : navigation.error ? <Notice error={navigation.error} retry={navigation.reload} /> : <>
         {navigation.data?.previous && <><h2>上一篇</h2><Card card={navigation.data.previous} context={seriesId} /></>}

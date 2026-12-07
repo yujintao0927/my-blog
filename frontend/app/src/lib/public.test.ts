@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalPath, cardTitle, filtersFrom, publicDate, publicImage, publicMetadata } from './public';
+import { canonicalPath, cardTitle, filtersFrom, publicDate, publicImage, publicMetadata, profileProjection, siteProjection } from './public';
 import type { PublicMetadata } from './public';
 export const lockedCard: PublicMetadata = {id: 'c1', type: 'note', slug: 'one', url: '/c/one', tags: [],
   publishedAt: '2026-12-07T20:00:00Z', accessMode: 'password', locked: true};
@@ -21,5 +21,11 @@ describe('public boundaries', () => {
   it('does not project body, draft or credential fields into metadata', () => {
     const value = publicMetadata({...lockedCard, bodyMarkdown: 'SECRET', workingCopy: {title: 'PRIVATE'}, revision: 'r1'} as PublicMetadata);
     expect(JSON.stringify(value)).not.toMatch(/SECRET|PRIVATE|workingCopy|revision/);
+  });
+  it('adapts only agreed profile/home shapes and safely ignores malformed optional arrays', () => {
+    const profile = profileProjection({nickname: '公开', contacts: 'wrong', socialLinks: [{label: '源码', value: 'javascript:bad'}], experiences: [{type: 'work', organization: '公开组织', startDate: '2020'}], visible: true, fields: {nickname: '管理资料'}});
+    expect(profile.contacts).toEqual([]); expect(profile.experiences?.[0].organization).toBe('公开组织'); expect(JSON.stringify(profile)).not.toContain('管理资料');
+    const site = siteProjection({homeSections: [{id: 'projects', enabled: false, items: [lockedCard]}, {id: 'featured', enabled: true, items: [lockedCard]}], navigation: [{label: 'bad', url: 'javascript:bad'}]});
+    expect(site.homeSections?.[0].items).toEqual([]); expect(site.homeSections?.[1].items[0].id).toBe('c1'); expect(site.navigation).toEqual([]);
   });
 });

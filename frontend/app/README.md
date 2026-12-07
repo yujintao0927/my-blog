@@ -14,6 +14,7 @@ Node 22.12 以上，当前使用 Node 22.23.2。在此目录执行 `npm ci`、`n
 - 生产写请求必须设置 `SITE_ORIGIN`；其值用于校验浏览器Origin，因此支持TLS在外部反向代理终止，不依赖内网request.url猜测公网站点。
 - Next的通用Request不能安全获知原始连接IP。若前面有可信入口，设置 `TRUSTED_CLIENT_IP_HEADER=x-real-ip`：入口必须覆盖该头且禁止绕过入口直连Next；业务服务器只信任来自本前端代理的X-Forwarded-For。未配置不转发调用者可伪造的XFF，正式上线前必须验证原始IP限流链路，不能默认为准确。
 - Cookie须由后端设置适当HttpOnly、Secure、SameSite与Path，不设置后端内部Domain；业务服务器识别可信转发Host/Proto及站点Origin，CSRF令牌与来源都要验证，前端校验不替代业务端授权。
+- CSP需在实际资源域名、外部视频平台和Next脚本策略确定后与部署共同配置并验证；当前没有声称通过完整部署安全验收。Permissions-Policy默认禁用摄像头、麦克风和定位。
 - `media:ID`由Markdown解析为受控file地址并附带内容上下文，tagIds使用重复查询参数；服务端核验真实引用。RSS与sitemap由后端产生XML，前端只转发。没有本地业务API、数据库或计划／备份任务实现。
 
 ## 数据与会话

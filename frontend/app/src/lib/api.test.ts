@@ -43,4 +43,19 @@ describe('API transport', () => {
     await expect(api('/admin/contents')).rejects.toMatchObject({status: 401}); expect(handler).toHaveBeenCalledOnce();
     window.removeEventListener('blog:session-expired', handler);
   });
+  it('announces expired authentication when a write cannot bootstrap CSRF', async () => {
+    const handler = vi.fn(); window.addEventListener('blog:session-expired', handler);
+    const fetcher = vi.fn().mockResolvedValue(Response.json({error: {code: 'SESSION_EXPIRED', message: '请重新登录'}}, {status: 401}));
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      await expect(api('/admin/contents/c1', {method: 'PATCH', body: {workingCopy: {}}})).rejects.toMatchObject({status: 401});
+      expect(fetcher).toHaveBeenCalledOnce(); expect(handler).toHaveBeenCalledOnce();
+    } finally {window.removeEventListener('blog:session-expired', handler);}
+  });
+  it('forwards an explicit idempotency key and parses successful no-content responses', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(null, {status: 204}));
+    vi.stubGlobal('fetch', fetcher); setCsrfToken('csrf');
+    expect(await api('/admin/contents/c1', {method: 'DELETE', revision: 'r1', idempotencyKey: 'operation-1'})).toEqual({data: undefined});
+    expect(new Headers(fetcher.mock.calls[0][1].headers).get('Idempotency-Key')).toBe('operation-1');
+  });
 });

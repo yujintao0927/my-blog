@@ -10,6 +10,10 @@ export class ApiError extends Error {
   }
 }
 export function setCsrfToken(value?: string) { csrfToken = value; }
+function expireSession() {
+  csrfToken = undefined;
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('blog:session-expired'));
+}
 export function query(params: Record<string, string | number | boolean | string[] | undefined | null>) {
   const result = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
@@ -29,8 +33,13 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const headers = new Headers(init.headers);
   const writing = !['GET', 'HEAD'].includes(method);
   if (writing && path.startsWith('/admin/') && !(path === '/admin/session' && method === 'POST') && !csrfToken) {
-    const session = await api<Session>('/admin/session');
-    csrfToken = session.data.csrfToken;
+    try {
+      const session = await api<Session>('/admin/session');
+      csrfToken = session.data.csrfToken;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) expireSession();
+      throw error;
+    }
   }
   if (writing && csrfToken) headers.set('X-CSRF-Token', csrfToken);
   if (revision) headers.set('If-Match', `"${revision}"`);
@@ -44,10 +53,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   if (response.status === 204) return {data: undefined as T};
   const json = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401 && path.startsWith('/admin/') && path !== '/admin/session') {
-      csrfToken = undefined;
-      window.dispatchEvent(new Event('blog:session-expired'));
-    }
+    if (response.status === 401 && path.startsWith('/admin/') && (path !== '/admin/session' || method === 'DELETE')) expireSession();
     throw new ApiError(response.status, json?.error?.code ?? 'REQUEST_FAILED',
       json?.error?.message ?? '请求未完成，请稍后重试', json?.error?.fields ?? {},
       response.headers.get('Retry-After') ?? undefined);

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { api, setCsrfToken } from '@/lib/api';
+import { api, ApiError, setCsrfToken } from '@/lib/api';
 import { clearLocalDrafts } from '@/lib/drafts';
 import type { Session } from '@/lib/types';
 import { AdminAuthContext } from './admin-auth';
@@ -43,7 +43,8 @@ export function AdminShell({children}: {children: React.ReactNode}) {
     if (!window.confirm('退出后会清除当前浏览器的编辑暂存，确定退出？')) return;
     setBusy(true); setError(undefined);
     try {
-      await api('/admin/session', {method: 'DELETE'});
+      try {await api('/admin/session', {method: 'DELETE'});}
+      catch (reason) {if (!(reason instanceof ApiError && reason.status === 401)) throw reason;}
       clearLocalDrafts(); setCsrfToken(); setSession(null); setExpired(false);
       router.replace('/admin/login'); router.refresh();
     } catch (reason) {setError(reason);} finally {setBusy(false);}

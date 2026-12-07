@@ -44,3 +44,13 @@ it('successful explicit logout clears only editing recovery and unmounts managem
   expect(screen.queryByText('管理内容')).toBe(null);
   expect(new Headers(fetcher.mock.calls[1][1].headers).get('X-CSRF-Token')).toBe('csrf');
 });
+it('cleans local editing recovery and leaves management if logout finds an expired session', async () => {
+  localStorage.setItem(`${DRAFT_PREFIX}c1`, 'local');
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({data: {administrator: {username: 'owner'}, csrfToken: 'csrf'}}))
+    .mockResolvedValueOnce(Response.json({error: {code: 'SESSION_EXPIRED'}}, {status: 401})));
+  render(<AdminShell><p>管理内容</p></AdminShell>);
+  await screen.findByText('管理内容'); fireEvent.click(screen.getByRole('button', {name: '退出后台'}));
+  await waitFor(() => expect(localStorage.getItem(`${DRAFT_PREFIX}c1`)).toBe(null));
+  expect(screen.queryByText('管理内容')).toBe(null); expect(navigation.replace).toHaveBeenCalledWith('/admin/login');
+});

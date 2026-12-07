@@ -18,7 +18,7 @@ const bodies = {
   'fixture-project': '保护正文标记：只有测试解锁后才允许返回。',
 };
 function send(response, data, page) {response.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); response.end(JSON.stringify({data, ...(page ? {page} : {})}));}
-function error(response, status, code) {response.writeHead(status, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); response.end(JSON.stringify({error: {code, message: code === 'CONTENT_LOCKED' ? '需要解锁' : '未找到测试资源'}}));}
+function error(response, status, code) {response.writeHead(status, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); response.end(JSON.stringify({error: {code, message: ({CONTENT_LOCKED: '需要解锁', ADMIN_REQUIRED: '请登录后台', INVALID_CREDENTIALS: '用户名或密码不正确'})[code] ?? '未找到测试资源'}}));}
 function page(items, query) {const number = Number(query.get('page') || 1); const size = Number(query.get('pageSize') || 20); return {items: items.slice((number - 1) * size, number * size), page: {number, size, total: items.length}};}
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, `http://127.0.0.1:${port}`);
@@ -50,7 +50,7 @@ const server = http.createServer((request, response) => {
     if (match[2] === 'reads') return send(response, {counted: false});
     return send(response, {...card, series: [{id: 'fixture-series', name: '测试专题'}]});
   }
-  if (url.pathname === '/api/v1/admin/session') return error(response, 401, 'ADMIN_REQUIRED');
+  if (url.pathname === '/api/v1/admin/session') return error(response, 401, request.method === 'POST' ? 'INVALID_CREDENTIALS' : 'ADMIN_REQUIRED');
   if (url.pathname === '/rss.xml' || url.pathname === '/sitemap.xml') {response.writeHead(200, {'Content-Type': 'application/xml'}); return response.end('<?xml version="1.0"?><test>Frontend fixture only</test>');}
   error(response, 404, 'NOT_FOUND');
 });

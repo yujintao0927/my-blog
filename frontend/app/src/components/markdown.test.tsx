@@ -33,6 +33,12 @@ it('extracts formatted heading text and disambiguates repeated headings', () => 
   expect(html).toContain('id="加粗-和-代码"'); expect(html).toContain('id="加粗-和-代码-1"');
   expect(html).not.toContain('[object');
 });
+it('highlights known code languages and keeps unknown languages readable', () => {
+  const view = render(<Markdown text={'```js\nconst greeting = "hello";\n```\n\n```unknown-fixture-language\nplain text\n```'} />);
+  expect(view.container.querySelector('.hljs-keyword')?.textContent).toBe('const');
+  expect(view.container.querySelector('.hljs-string')?.textContent).toBe('"hello"');
+  expect(screen.getByText('plain text')).toBeDefined();
+});
 it('hydrates image paragraphs without invalid dialog nesting and portals opened dialogs', async () => {
   const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
   const rootElement = document.createElement('div');

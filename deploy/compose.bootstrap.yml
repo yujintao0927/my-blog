@@ -1,0 +1,26 @@
+name: my-blog-cert-bootstrap
+
+services:
+  nginx:
+    image: ${NGINX_IMAGE:-nginx:1.28.0-alpine}
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/bootstrap.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${BLOG_STATE_DIR:?Set BLOG_STATE_DIR}/acme:/var/www/acme:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  certbot:
+    image: ${CERTBOT_IMAGE:-certbot/certbot:v5.4.0}
+    profiles: [tools]
+    mem_limit: 256m
+    volumes:
+      - ${BLOG_STATE_DIR}/acme:/var/www/acme
+      - ${BLOG_STATE_DIR}/letsencrypt:/etc/letsencrypt
+      - ${BLOG_STATE_DIR}/certbot-work:/var/lib/letsencrypt
+      - ${BLOG_STATE_DIR}/certbot-logs:/var/log/letsencrypt

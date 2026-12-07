@@ -29,8 +29,8 @@ it('shows an accessible reserved placeholder and retry action for failed images'
   expect(screen.getByRole('img', {name: '不可用配图'})).toBeDefined();
 });
 it('extracts formatted heading text and disambiguates repeated headings', () => {
-  const html = renderToStaticMarkup(<Markdown text={'## **加粗** 和 `代码`\n\n## **加粗** 和 `代码`'} />);
-  expect(html).toContain('id="加粗-和-代码"'); expect(html).toContain('id="加粗-和-代码-1"');
+  const html = renderToStaticMarkup(<Markdown text={'## 标题 **加粗** 和 `代码`\n\n## 标题 **加粗** 和 `代码`'} />);
+  expect(html).toContain('id="标题-加粗-和-代码"'); expect(html).toContain('id="标题-加粗-和-代码-1"');
   expect(html).not.toContain('[object');
 });
 it('highlights known code languages and keeps unknown languages readable', () => {
@@ -49,6 +49,9 @@ it('hydrates image paragraphs without invalid dialog nesting and portals opened 
   fireEvent.click(screen.getByRole('button', {name: '放大图片：SSR图'}));
   expect(screen.getByRole('dialog').parentElement).toBe(document.body);
   expect(screen.getByRole('dialog').closest('p')).toBe(null);
+  fireEvent.click(screen.getByRole('button', {name: '关闭图片'}));
+  expect(screen.queryByRole('dialog')).toBe(null);
+  expect(document.activeElement).toBe(screen.getByRole('button', {name: '放大图片：SSR图'}));
   expect(errors.mock.calls.some(call => /hydration|cannot be a descendant/i.test(call.join(' ')))).toBe(false);
   await act(() => root!.unmount()); rootElement.remove(); errors.mockRestore();
 });

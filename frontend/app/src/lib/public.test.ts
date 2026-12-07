@@ -11,6 +11,14 @@ describe('public boundaries', () => {
   it('accepts stable local canonical only and safe public images', () => {
     expect(canonicalPath('/c/hello')).toBe('/c/hello'); expect(publicImage({id: 'x', url: 'data:image/svg+xml,bad'})).toBeUndefined();
   });
+  it('normalizes an absolute same-origin canonical without trusting another host', () => {
+    expect(canonicalPath('https://blog.test/c/hello', 'https://blog.test')).toBe('/c/hello');
+    expect(canonicalPath('https://other.test/c/hello', 'https://blog.test')).toBeUndefined();
+    expect(canonicalPath('https://blog.test/c/hello')).toBeUndefined();
+    expect(canonicalPath('https://user:password@blog.test/c/hello', 'https://blog.test')).toBeUndefined();
+    expect(canonicalPath('https://blog.test/c/hello?q=secret', 'https://blog.test')).toBeUndefined();
+    expect(canonicalPath('https://blog.test/c/hello#secret', 'https://blog.test')).toBeUndefined();
+  });
   it('preserves intersection filters and repeated tags without local body search', () => {
     const result = filtersFrom(new URLSearchParams('q= hello &tagIds=a&tagIds=b&tagIds=a&year=2026&page=2'), 'note');
     expect(result.invalid).toBe(false); expect(result.params.getAll('tagIds')).toEqual(['a', 'b']);

@@ -10,8 +10,19 @@ export function cardTitle(card: Pick<PublicCard, 'title' | 'type'>) {
   return card.title || (card.type === 'note' ? '查看短记录' : card.type === 'project' ? '查看项目' : '查看文章');
 }
 export function contentUrl(card: Pick<PublicCard, 'slug'>) {return `/c/${encodeURIComponent(card.slug)}`;}
-export function canonicalPath(value: string) {
-  return /^\/c\/[^/?#\\\s]+$/.test(value) && safeUrl(value) ? value : undefined;
+export function canonicalPath(value: string, siteOrigin?: string) {
+  if (!safeUrl(value)) return;
+  let path = value;
+  if (/^https?:\/\//i.test(value)) {
+    if (!siteOrigin || !safeUrl(siteOrigin)) return;
+    try {
+      const target = new URL(value); const site = new URL(siteOrigin);
+      if (!['http:', 'https:'].includes(site.protocol) || site.username || site.password ||
+        target.origin !== site.origin || target.username || target.password || target.search || target.hash) return;
+      path = target.pathname;
+    } catch {return;}
+  }
+  return /^\/c\/[^/?#\\\s]+$/.test(path) ? path : undefined;
 }
 export function publicImage(media?: Media | null) {return safeUrl(media?.url);}
 export function publicDate(value: string) {

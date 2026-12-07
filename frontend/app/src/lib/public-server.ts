@@ -12,7 +12,7 @@ export async function publicSeed<T>(path: string): Promise<PublicSeed<T>> {
 
 export async function resolvePublic(slug: string) {
   const {data} = await serverApi<{contentId: string; canonicalUrl: string; redirected: boolean}>(`/links/resolve?slug=${encodeURIComponent(slug)}`);
-  const path = canonicalPath(data.canonicalUrl);
+  const path = canonicalPath(data.canonicalUrl, process.env.SITE_ORIGIN);
   if (!path) throw new ServerApiError(502, '内容地址响应不正确');
   return {...data, canonicalUrl: path};
 }

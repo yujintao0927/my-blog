@@ -2,7 +2,7 @@
 
 日期：2026-12-07；工作区：`D:/orca/workspaces/my-blog/frontend-editor`；分支：`yujintao0927/frontend-editor`。
 
-当前状态（2026-12-08）：frontend reviewer 已明确通过第 7 节字段修复 `f7f4d7a`，取代 `71a2f4d` 作为产品代码集成候选；第 8 节仅补内容列表页回归测试和本记录，产品代码无变化，测试增量另行提交复核。
+当前状态（2026-12-08）：frontend reviewer 已明确通过 `0d81060`；第 9 节追加媒体确认冻结请求修复，包含新的产品代码差异，须重新验收，不沿用旧提交的通过覆盖本轮。
 
 ## 1. 基线、提交与范围
 
@@ -348,3 +348,95 @@ develop 后端 reviewer 在 `msg_5dd3b2a74245` 明确其不验收 frontend；此
 ```
 
 frontend reviewer 在 `msg_e2ed77084562` 明确复核通过 f7f4d7a，并在本工作区独立运行 66 项测试、typecheck、build；仍仅 editor 子工作区，不是整站/最终 PR 通过。其要求协调者集成该产品代码与 public/admin、共享 fixture 消费者测试后提交最终 SHA。此次仅新增的列表回归继续单独提交 reviewer 和协调者；所有真实 API/浏览器/读屏/服务端安全未覆盖项及 API 第 10 节假设维持不变。
+
+## 9. 媒体公开确认绑定完整请求（2026-12-08，重新待审）
+
+本轮基线 `0d810602e4d8ab88328602e1d1ad3e51daf29646`（frontend reviewer 已在 `msg_d3f3a8fc2303` 通过）；待审 SHA 为本节所在新提交，完整 SHA 随邮件提供。修改仅 `features/editor/content-editor.tsx`、新增 `features/editor/media-confirmation.test.tsx` 和本记录。
+
+已核对：pending 在旧代码已纳入 blocked，textarea 与上传控件确实禁用；仍有实质问题是确认回放重新 flush/读取 controller，使用新的 revision、日期和幂等键。先补发布、计划、访问设置三条行为测试，409 后通过合成事件刻意绕过禁用控件，修改本地正文/日期及计划时间或访问密码；三条均实际失败，确认请求的 revision 从原 r1 变成 r2：
+
+```text
+AssertionError: expected 'r2' to be 'r1' // Object.is equality
+
+Expected: "r1"
+Received: "r2"
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  00:06:57
+   Duration  2.66s (environment 44%, import 38%, tests 14%, transform 4%)
+```
+
+修复为完整 JSON 请求快照：path、method、body、revision/If-Match、idempotencyKey、回读路径及动作保存在 pending；用户确认时只给原 body 追加 confirmPublicMediaIds，不 flush，不重新读取正文、日期、访问配置或当前 revision，不产生新幂等键。确认期间继续锁定编辑与上传，并明确提示想改稿须先取消确认。访问密码仅在该组件内存请求快照中，不写本地恢复、日志或持久化存储。
+
+同时防止确认后的服务器响应清掉更新的本地快照：若内部路径仍产生了较新的 dirty 编辑，响应不替换本地文字，进入冲突处理，允许显式加载最新或另存草稿。三条回归验证原 method、revision、body 和幂等键重放、无额外 PATCH、禁用上传/编辑、较新本地正文仍保留。
+
+最终本工作区 frontend/app 实际执行：
+
+`npm run typecheck`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
+`npm test`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-editor/frontend/app
+
+
+ Test Files  12 passed (12)
+      Tests  70 passed (70)
+   Start at  00:08:49
+   Duration  7.61s (environment 69%, import 24%, tests 5%, transform 2%)
+```
+
+`npm run build`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 137ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 901ms
+  Running TypeScript ...
+  Finished TypeScript in 3.7s ...
+  Collecting page data using 15 workers ...
+  Generating static pages using 15 workers (0/8) ...
+  Generating static pages using 15 workers (2/8)
+  Generating static pages using 15 workers (4/8)
+  Generating static pages using 15 workers (6/8)
+✓ Generating static pages using 15 workers (8/8) in 276ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/contents
+├ ƒ /admin/contents/[id]/edit
+├ ƒ /admin/contents/[id]/history
+├ ƒ /admin/contents/[id]/preview
+├ ○ /admin/contents/new
+├ ○ /admin/login
+├ ○ /admin/schedules
+├ ○ /admin/trash
+├ ƒ /api/v1/[...path]
+├ ƒ /rss.xml
+└ ƒ /sitemap.xml
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```
+
+契约接缝：本次用户明确要求确认时保留完整原请求（含 Idempotency-Key）仅追加媒体确认字段，前端按此实现；API 草案通用规则“同键不同 body 返回 409”与这种确认扩展须由协调者/后端明确对齐，例如媒体确认 409 不固化失败键，或对同一目标稿允许显式确认扩展。已向协调者提出该接缝，未修改后端、未声称真实 API 已支持此语义。其余 API 第 10 节假设、未联真实 API/浏览器/服务端授权等风险保持第 4 节边界。
+
+新的产品差异已单独提交 frontend reviewer 和协调者，不将 0d81060 的验收扩大为本轮；未创建、合并 PR 或部署。

@@ -23,7 +23,8 @@ export function CopyPreview({copy, id}: {copy: WorkingCopy; id: string}) {
   </>}</>;
 }
 type Action = 'publish' | 'preview' | 'withdraw' | 'delete' | 'access' | 'schedule' | 'cancelSchedule' | 'retrySchedule' | 'version' | 'links';
-type Pending = {action: Action; body?: Record<string, unknown>; media: ReturnType<typeof publicMedia>};
+type FrozenMutation = Readonly<{action: Exclude<Action, 'preview'>; path: string; readPath: string; method: string; body?: Record<string, unknown>; revision: string; idempotencyKey: string}>;
+type Pending = {request: FrozenMutation; media: ReturnType<typeof publicMedia>};
 const saveLabels = {saved: '已保存', dirty: '尚未保存', saving: '正在保存…', offline: '网络中断，文字已暂存', conflict: '版本冲突，已暂停保存', uncertain: '保存结果待核对', error: '保存失败', expired: '登录已过期，恢复稿已保留'};
 
 export function ContentEditor({initial}: {initial: EditableContent}) {
@@ -66,46 +67,58 @@ function EditorSession({controller, view}: {controller: NonNullable<ReturnType<t
     try {await controller.loadLatest(); setUnknownResult(false); links.reload(); setMessage('已读取服务器当前状态，请核对后继续操作。');}
     catch (reason) {setError(reason);} finally {setBusy(false);}
   }
-  async function act(action: Action, extra: Record<string, unknown> = {}, confirmPublicMediaIds?: string[]) {
+  async function act(action: Action, extra: Record<string, unknown> = {}, confirmation?: {request: FrozenMutation; mediaIds: string[]}) {
     setBusy(true); setError(undefined); setMessage(''); setPending(undefined);
     let writing = false;
+    let frozen = confirmation?.request;
     try {
-      if (!fieldsValid) throw new Error('请先修正发布日期的字段错误，再执行此操作。其他有效文字可继续保存。');
-      if (!await controller.flush()) throw new Error('请先处理保存状态或恢复稿，再执行此操作。');
-      if (unfinished) throw new Error('还有上传或处理未完成（含失败项），请等待就绪或取消失败上传，再执行此操作。');
-      const current = controller.view.content;
-      const path = contentPath(current.id);
-      const revision = current.revision;
-      const mutation = {revision, idempotencyKey: mutationKey()};
-      const confirmed = confirmPublicMediaIds ? {confirmPublicMediaIds} : {};
-      if (action === 'preview') {
-        setSavedPreview((await api<Preview>(path + '/preview', {method: 'POST', body: {revision}, ...mutation})).data);
-        setMode(currentMode => currentMode === 'split' ? 'split' : 'preview');
-        setMessage('已加载管理员保存版预览，不计阅读。'); return;
-      }
-      let suffix = '', method = 'POST', body: Record<string, unknown> | undefined;
-      switch (action) {
-        case 'publish': suffix = '/publish'; body = {revision, publishedAt: controller.view.copy.publishedAt ?? current.liveVersion?.publishedAt, showUpdatedAt: controller.view.copy.showUpdatedAt, ...confirmed}; break;
-        case 'withdraw': suffix = '/withdraw'; break;
-        case 'delete': method = 'DELETE'; break;
-        case 'access': suffix = '/access'; method = 'PUT'; body = {...extra, ...confirmed}; break;
-        case 'schedule': suffix = '/schedule'; method = 'PUT'; body = {revision, ...extra, ...confirmed}; break;
-        case 'cancelSchedule': suffix = '/schedule'; method = 'DELETE'; break;
-        case 'retrySchedule': suffix = '/schedule/retry'; body = {revision, ...confirmed}; break;
-        case 'version': suffix = '/versions'; body = {revision}; break;
-        case 'links': suffix = '/links'; method = 'PUT'; body = extra; break;
+      if (!frozen) {
+        if (!fieldsValid) throw new Error('请先修正发布日期的字段错误，再执行此操作。其他有效文字可继续保存。');
+        if (!await controller.flush()) throw new Error('请先处理保存状态或恢复稿，再执行此操作。');
+        if (unfinished) throw new Error('还有上传或处理未完成（含失败项），请等待就绪或取消失败上传，再执行此操作。');
+        const current = controller.view.content;
+        const path = contentPath(current.id);
+        const revision = current.revision;
+        const mutation = {revision, idempotencyKey: mutationKey()};
+        if (action === 'preview') {
+          setSavedPreview((await api<Preview>(path + '/preview', {method: 'POST', body: {revision}, ...mutation})).data);
+          setMode(currentMode => currentMode === 'split' ? 'split' : 'preview');
+          setMessage('已加载管理员保存版预览，不计阅读。'); return;
+        }
+        let suffix = '', method = 'POST', body: Record<string, unknown> | undefined;
+        switch (action) {
+          case 'publish': suffix = '/publish'; body = {revision, publishedAt: controller.view.copy.publishedAt ?? current.liveVersion?.publishedAt, showUpdatedAt: controller.view.copy.showUpdatedAt}; break;
+          case 'withdraw': suffix = '/withdraw'; break;
+          case 'delete': method = 'DELETE'; break;
+          case 'access': suffix = '/access'; method = 'PUT'; body = {...extra}; break;
+          case 'schedule': suffix = '/schedule'; method = 'PUT'; body = {revision, ...extra}; break;
+          case 'cancelSchedule': suffix = '/schedule'; method = 'DELETE'; break;
+          case 'retrySchedule': suffix = '/schedule/retry'; body = {revision}; break;
+          case 'version': suffix = '/versions'; body = {revision}; break;
+          case 'links': suffix = '/links'; method = 'PUT'; body = extra; break;
+        }
+        // Snapshot the complete JSON request once. Confirmation never flushes,
+        // rebuilds the request or reads newer editing/access fields.
+        frozen = Object.freeze({action, path: path + suffix, readPath: path, method,
+          body: body === undefined ? undefined : JSON.parse(JSON.stringify(body)) as Record<string, unknown>, ...mutation});
       }
       writing = true;
-      await api(path + suffix, {method, body, ...mutation});
-      if (action === 'delete') {setDeleted(true); setMessage('已移入回收站，媒体文件保留。'); return;}
-      if (action === 'access') setPassword('');
-      const latest = (await api<EditableContent>(path)).data;
-      controller.accept(latest); links.reload();
-      setMessage(action === 'retrySchedule' ? '重试请求已受理，请刷新计划查看服务器执行结果。' : action === 'publish' ? '服务器已确认发布，请核对当前状态。' : action === 'version' ? '已手动保存历史版本，服务器最多保留最近 30 版。' : '操作完成，已刷新服务器状态。');
+      await api(frozen.path, {method: frozen.method, revision: frozen.revision, idempotencyKey: frozen.idempotencyKey,
+        body: confirmation ? {...frozen.body, confirmPublicMediaIds: [...confirmation.mediaIds]} : frozen.body});
+      if (frozen.action === 'delete') {setDeleted(true); setMessage('已移入回收站，媒体文件保留。'); return;}
+      if (frozen.action === 'access') setPassword('');
+      const latest = (await api<EditableContent>(frozen.readPath)).data;
+      if (controller.view.dirty) {
+        // Retain a newer local snapshot even if an internal edit bypassed the
+        // disabled controls; adopting a server response must not discard it.
+        controller.freeze(new Error('操作已完成，但检测到较新的本地编辑；文字已保留，请加载最新版或另存草稿后继续。'));
+      } else controller.accept(latest);
+      links.reload();
+      setMessage(frozen.action === 'retrySchedule' ? '重试请求已受理，请刷新计划查看服务器执行结果。' : frozen.action === 'publish' ? '服务器已确认发布，请核对当前状态。' : frozen.action === 'version' ? '已手动保存历史版本，服务器最多保留最近 30 版。' : '操作完成，已刷新服务器状态。');
     } catch (reason) {
       setError(reason);
       const media = publicMedia(reason);
-      if (media.length) setPending({action, body: extra, media});
+      if (media.length && frozen) setPending({request: frozen, media});
       else if (writing && (!(reason instanceof ApiError) || reason.status >= 500)) setUnknownResult(true);
       else if (reason instanceof ApiError && reason.status === 409) {
         if (reason.code === 'VERSION_CONFLICT') controller.freeze(reason);
@@ -134,7 +147,7 @@ function EditorSession({controller, view}: {controller: NonNullable<ReturnType<t
     {unknownResult && <Notice>操作结果尚不明确，请先核对服务器状态，勿重复写入。{copyUnknown ? <><p>另存草稿的响应丢失，请在内容列表核对；本页已暂停新建，原恢复稿继续保留。</p><Link href="/admin/contents">前往内容列表核对</Link></> : <button type="button" disabled={busy} onClick={() => void refreshResult()}>核对服务器状态</button>}</Notice>}
     {view.recovery && <section className="editor-recovery"><h2>发现浏览器恢复稿</h2><p>恢复稿只包含文字和编辑字段，附件需重新选择。选择恢复不会立即覆盖远端。</p><div className="actions"><button type="button" onClick={() => void controller.restoreRecovery()}>恢复本地文字</button><button type="button" onClick={() => {if (confirm('确认放弃浏览器恢复稿，继续使用服务器版本？')) controller.discardRecovery();}}>使用服务器版本</button></div></section>}
     {status === 'conflict' && <section className="editor-recovery"><h2>内容已在其他页面变化</h2><p>自动保存已暂停，不会自动合并。可继续整理本地文字后另存。</p><div className="actions"><button type="button" disabled={busy} onClick={() => {if (confirm('加载最新版将替换当前本地文字，确定继续？')) void refreshResult();}}>加载最新版（替换本地）</button><button type="button" disabled={busy || unfinished} onClick={() => void copyDraft()}>将当前文字另存新草稿</button></div></section>}
-    {pending && <section className="editor-recovery" role="alert"><h2>确认媒体公开边界</h2><p>这些文件将公开或已经被公开引用，不能承诺逐篇密码保护；此前传播的副本无法收回。</p><ul>{pending.media.map(item => <li key={item.id}>{item.id}{item.reasons.length > 0 && `：${item.reasons.join('；')}`}</li>)}</ul><button type="button" disabled={busy} onClick={() => void act(pending.action, pending.body, pending.media.map(item => item.id))}>我已了解，确认这些媒体并重新提交</button><button type="button" onClick={() => setPending(undefined)}>取消</button></section>}
+    {pending && <section className="editor-recovery" role="alert"><h2>确认媒体公开边界</h2><p>这些文件将公开或已经被公开引用，不能承诺逐篇密码保护；此前传播的副本无法收回。</p><p>确认期间编辑和上传已锁定，仅重放上次已保存版本的请求。若要改稿，请先取消确认。</p><ul>{pending.media.map(item => <li key={item.id}>{item.id}{item.reasons.length > 0 && `：${item.reasons.join('；')}`}</li>)}</ul><button type="button" disabled={busy} onClick={() => void act(pending.request.action, {}, {request: pending.request, mediaIds: pending.media.map(item => item.id)})}>我已了解，确认这些媒体并重新提交</button><button type="button" onClick={() => setPending(undefined)}>取消</button></section>}
     {deleted ? <Link href="/admin/trash">打开回收站</Link> : <>
     <fieldset disabled={blocked} className="editor-paper"><legend>编辑内容</legend><CopyFields type={content.type} copy={copy} change={next => controller.change(next)} everPublished={Boolean(content.liveVersion) || content.status === 'published'} onValidityChange={setFieldsValid} />
       <div className="editor-toolbar" role="group" aria-label="编辑视图"><button type="button" aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>编辑</button><button type="button" aria-pressed={mode === 'preview'} onClick={() => {setMode('preview'); void act('preview');}}>预览</button><button className="split-button" type="button" aria-pressed={mode === 'split'} onClick={() => {setMode('split'); void act('preview');}}>左右对照</button></div>

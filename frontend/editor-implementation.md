@@ -2,7 +2,7 @@
 
 日期：2026-12-07；工作区：`D:/orca/workspaces/my-blog/frontend-editor`；分支：`yujintao0927/frontend-editor`。
 
-当前状态（2026-12-08）：frontend reviewer 已明确通过 `0d81060`；第 9 节追加媒体确认冻结请求修复，包含新的产品代码差异，须重新验收，不沿用旧提交的通过覆盖本轮。
+当前状态（2026-12-08）：frontend reviewer 已明确通过产品代码 `ba14621`；第 10 节补本期功能测试的逐项原始输出，以及历史/回收站/计划页面测试。此次产品代码无变化，测试和记录增量另行提交复核。
 
 ## 1. 基线、提交与范围
 
@@ -440,3 +440,112 @@ Route (app)
 契约接缝：本次用户明确要求确认时保留完整原请求（含 Idempotency-Key）仅追加媒体确认字段，前端按此实现；API 草案通用规则“同键不同 body 返回 409”与这种确认扩展须由协调者/后端明确对齐，例如媒体确认 409 不固化失败键，或对同一目标稿允许显式确认扩展。已向协调者提出该接缝，未修改后端、未声称真实 API 已支持此语义。其余 API 第 10 节假设、未联真实 API/浏览器/服务端授权等风险保持第 4 节边界。
 
 新的产品差异已单独提交 frontend reviewer 和协调者，不将 0d81060 的验收扩大为本轮；未创建、合并 PR 或部署。
+
+## 10. 本期功能测试清单与生命周期页面补证（2026-12-08）
+
+本轮基线 `ba146214b4e00bb1a36b503a5e127f148a92c574`，其产品代码已由 frontend reviewer 在 `msg_195d176ef9fe` 明确通过。该基线不是只有父级基础测试：保存控制器、字段、上传/发布、冻结确认和内容列表的测试均已存在于编辑线自有路径。本轮新增 `features/editor/lifecycle.test.tsx` 的 4 项页面级行为测试，不修改任何产品代码、共享文件或其他工作区；另仅更新本记录。
+
+当前本期功能测试为 **6 个文件、48 项**，独立于共享基础的 26 项；本分支全量合计 13 文件、74 项：
+
+| 请求的验证点 | 本期测试入口与实际行为 |
+| --- | --- |
+| 3 秒保存、连续输入、离线/恢复、409、401、dispose、旧响应/恢复稿 | `features/editor/save-controller.test.ts`，15 项；构造器注入 vi transport、隔离 jsdom Storage 和 online 函数，vi 假时钟控制防抖；验证本地输入、快照、副作用及请求顺序 |
+| fields `{items}`、错误/空态、日期、技术栈 | `features/editor/fields.test.tsx` 6 项及 `editor.test.tsx` 的集合渲染测试；内容列表另有 `admin/contents/page.test.tsx` 1 项 |
+| 上传 ready/failed/video、粘贴拖放、flush 后发布、SSR、恢复另存等 | `features/editor/editor.test.tsx`，19 项；真实组件/控制器通过隔离请求替身，验证表单、媒体引用、保存/发布顺序和失败保留 |
+| 409 确认冻结 revision/body/key | `features/editor/media-confirmation.test.tsx`，3 项，发布/计划/访问设置各一路；刻意绕过 disabled 后确认仍重放原请求，保留较新本地正文 |
+| 历史/回收站恢复及二次确认、计划仅受理 | 新增 `features/editor/lifecycle.test.tsx`，4 项：历史恢复缺媒体与确认、回收站恢复草稿与确认、永久删除 ID 匹配与原生二次确认且不删媒体、计划重试 pending 而非浏览器发布 |
+
+新的生命周期测试实际渲染 HistoryPage/TrashPage/SchedulesPage，点击列表、恢复、永久删除和重试按钮；确认取消时无写请求，成功仅调用对应管理端点，检查 revision、幂等键和永久删除 confirmation.contentId。不是仅验证 helper 定义存在。
+
+以下是本 worker 在 `D:/orca/workspaces/my-blog/frontend-editor/frontend/app` 运行本期测试的 **verbose 完整原始输出**，逐条列出测试名称和结果；实际命令为 `npm test -- src/features/editor src/app/admin/contents/page.test.tsx --reporter=verbose`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run src/features/editor src/app/admin/contents/page.test.tsx --reporter=verbose
+
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-editor/frontend/app
+
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > waits 3 seconds after the last input and sends the latest snapshot with revision 8ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > does not overwrite newer typing or remove its snapshot when the first save resolves 2ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > coalesces input during an in-flight write without concurrent saves 1ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > preserves title, optional fields and nested project values on partial or missing workingCopy responses 2ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > freezes on 409 and never overwrites remote even when text changes again 1ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > keeps an offline snapshot and checks remote revision before reconnect writes 1ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > does not retry reconnect when the remote revision advanced 1ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > reconciles a timed-out save that committed without repeating the write 1ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > reconciles timeout before retrying an uncommitted write 1ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > published editing only saves the working copy and preserves live version and true createdAt 1ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > offers recovery without automatically saving; an old baseline freezes on restore 1ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > 401 and unmount preserve recovery but do not recreate drafts after logout 1ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > clears matching recovery on successful lifecycle accept and on copy 0ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > never clears a newer recovery snapshot written by another tab, even with identical text 0ms
+ ✓ src/features/editor/save-controller.test.ts > serial autosave and recovery > loads the latest working copy after an explicit conflict resolution and clears only the replaced recovery 1ms
+ ✓ src/features/editor/fields.test.tsx > keeps the last typed technology stack on blur and filters empty entries before saving 60ms
+ ✓ src/features/editor/fields.test.tsx > allows typing a separator without removing it from the technology input 22ms
+ ✓ src/features/editor/fields.test.tsx > reports partially entered Beijing dates locally and does not emit an invalid working copy 49ms
+ ✓ src/features/editor/fields.test.tsx > catches invalid date conversion and allows a corrected value without an unhandled event error 15ms
+ ✓ src/features/editor/fields.test.tsx > disables unavailable organization controls and preserves selected IDs when saving other text after request failures 47ms
+ ✓ src/features/editor/fields.test.tsx > shows loading and empty organization states without treating collection envelopes as arrays 39ms
+ ✓ src/app/admin/contents/page.test.tsx > renders category and tag collection envelopes and sends the selected filters to the contents endpoint 211ms
+ ✓ src/features/editor/editor.test.tsx > SSR renders a loading placeholder without window or browser storage 12ms
+ ✓ src/features/editor/editor.test.tsx > mounts the editor after the first client render and keeps controller/input on same-ID rerender 70ms
+ ✓ src/features/editor/lifecycle.test.tsx > restores trash only after confirmation and reports draft without publishing 131ms
+ ✓ src/features/editor/lifecycle.test.tsx > requires the exact content ID and a second confirmation before permanent deletion, never deleting media 55ms
+ ✓ src/features/editor/lifecycle.test.tsx > shows historical missing media and restores a published item only into its working copy after confirmation 78ms
+ ✓ src/features/editor/lifecycle.test.tsx > shows schedule retry acceptance as pending and never publishes from the browser 48ms
+ ✓ src/features/editor/editor.test.tsx > renders management category/tag collection envelopes and permits an untitled note 126ms
+ ✓ src/features/editor/editor.test.tsx > sends save through the shared API with only workingCopy and revision 1ms
+ ✓ src/features/editor/editor.test.tsx > rejects incomplete public-media evidence including bare IDs, empty reasons and mixed invalid lists 1ms
+ ✓ src/features/editor/editor.test.tsx > normalizes Beijing minutes and seconds with an explicit +08:00 offset 1ms
+ ✓ src/features/editor/media-confirmation.test.tsx > publish confirms the exact rejected request despite later local typing 220ms
+ ✓ src/features/editor/editor.test.tsx > blocks publication when a selected upload fails, without ever uploading video 113ms
+ ✓ src/features/editor/editor.test.tsx > waits for server processing readiness before inserting a stable media reference 8ms
+ ✓ src/features/editor/editor.test.tsx > turns endlessly processing uploads into a recoverable failure after 3 minutes 5ms
+ ✓ src/features/editor/editor.test.tsx > preserves editor text when upload network requests fail 54ms
+ ✓ src/features/editor/editor.test.tsx > history and trash restore call only restore endpoints and never publish 1ms
+ ✓ src/features/editor/editor.test.tsx > warns on beforeunload and cancels an internal anchor navigation with unsaved work 3ms
+ ✓ src/features/editor/media-confirmation.test.tsx > schedule confirms the exact rejected request despite later local typing 172ms
+ ✓ src/features/editor/media-confirmation.test.tsx > access confirms the exact rejected request despite later local typing 142ms
+ ✓ src/features/editor/editor.test.tsx > saves published edits first, then explicitly publishes the saved revision while preserving the old publication date 87ms
+ ✓ src/features/editor/editor.test.tsx > requires an explicit public-media confirmation and locks the request snapshot until confirmed or cancelled 98ms
+ ✓ src/features/editor/editor.test.tsx > never stores an access password in the browser recovery snapshot 34ms
+ ✓ src/features/editor/editor.test.tsx > preview waits for the saved revision and uses only the admin preview endpoint without public reads 86ms
+ ✓ src/features/editor/editor.test.tsx > pasted images and dropped attachments enter the same upload queue and insert stable references 72ms
+ ✓ src/features/editor/editor.test.tsx > copies recovered conflicting text into a new draft before navigating, without publishing or copying lifecycle state 51ms
+ ✓ src/features/editor/editor.test.tsx > blocks publication for an invalid date while still allowing valid body text to be saved 61ms
+
+ Test Files  6 passed (6)
+      Tests  48 passed (48)
+   Start at  00:14:51
+   Duration  5.17s (environment 59%, import 29%, tests 10%, transform 1%)
+```
+
+`npm run typecheck`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
+本分支 `npm test`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-editor/frontend/app
+
+
+ Test Files  13 passed (13)
+      Tests  74 passed (74)
+   Start at  00:15:00
+   Duration  6.50s (environment 66%, import 26%, tests 6%, transform 1%)
+```
+
+本轮只有测试与记录，未重复构建；不变产品的成功构建原始输出在第 9 节。没有将 typecheck/build 当作功能证据，上方 48 项行为测试另列证明其有限边界。
+
+明确未覆盖项：真实 API 的 revision/CSRF/幂等/媒体权限/发布原子性；真实文件上传与断网；浏览器、输入法、读屏及全视口视觉；服务器历史第 31 版淘汰和回收站第 30 天清理；历史/回收站所有 401/404/409/422/超时组合的逐项页面测试；真实服务器计划到时执行及恢复原子性。本次页面替身不能证明这些服务端行为；同键追加 confirmPublicMediaIds 的技术接缝仍待协调者/后端核对，不能因 reviewer 通过前端就宣称已支持。第 4/9 节其余 API 第 10 节假设不变。
+
+admin/public 所有权：只读可见 admin 分支已有 `features/admin/admin.test.tsx`，包括 useWrite、taxonomy、媒体删除、资料/网站字段、恢复令牌/过期/二次确认和 audit 字段过滤；public 分支已有 `components/public/dates.test.tsx`。这里只确认测试文件存在，不借用其运行结果、不替其验收；已把用户本次证据清单交父会话，要求对应所有者提供本分支原始输出并在最终集成 SHA 验证 publicDate 的 reader/home/card 一致性。本编辑线不修改其他工作区。

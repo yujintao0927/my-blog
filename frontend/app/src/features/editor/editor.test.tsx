@@ -12,12 +12,14 @@ import {useEditor, useLeaveWarning} from './use-editor';
 import {restoreVersion} from './history';
 import {restoreTrash} from '@/app/admin/trash/page';
 
-vi.mock('next/navigation', () => ({useRouter: () => ({push: vi.fn(), replace: vi.fn()}), useParams: () => ({id: 'c1'})}));
+const navigation = vi.hoisted(() => ({push: vi.fn(), replace: vi.fn()}));
+vi.mock('next/navigation', () => ({useRouter: () => navigation, useParams: () => ({id: 'c1'})}));
 vi.mock('@/lib/api', async importOriginal => ({...await importOriginal<typeof import('@/lib/api')>(), api: vi.fn()}));
 const request = vi.mocked(api);
 const content = (): EditableContent => ({id: 'c1', type: 'note', revision: 'r1', status: 'draft', accessMode: 'public', hasPassword: false, hasUnpublishedChanges: false, workingCopy: {bodyMarkdown: '正文'}});
 beforeEach(() => {
   localStorage.clear(); request.mockReset();
+  navigation.push.mockReset(); navigation.replace.mockReset();
   request.mockImplementation(async path => {
     if (path === '/admin/categories') return {data: {revision: 'cats', items: [{id: 'cat1', name: '分类一'}]}} as never;
     if (path === '/admin/tags') return {data: {revision: 'tags', items: [{id: 'tag1', name: '标签一'}]}} as never;
@@ -185,4 +187,37 @@ it('preview waits for the saved revision and uses only the admin preview endpoin
   expect(writes.map(([path]) => path)).toEqual(['/admin/contents/c1', '/admin/contents/c1/preview']);
   expect(writes[1][1]).toMatchObject({method: 'POST', revision: 'r2', body: {revision: 'r2'}});
   expect(request.mock.calls.some(([path]) => !path.startsWith('/admin/'))).toBe(false);
+  fireEvent.click(screen.getByRole('button', {name: '编辑', pressed: false}));
+  expect((screen.getByLabelText('正文（Markdown）') as HTMLTextAreaElement).value).toBe('fresh');
+});
+it('pasted images and dropped attachments enter the same upload queue and insert stable references', async () => {
+  let uploads = 0;
+  request.mockImplementation(async (path, options) => {
+    if (path === '/admin/media' && options?.method === 'POST') return {data: {id: `m${++uploads}`, status: 'ready'}} as never;
+    return {data: {items: [], revision: 'r1'}} as never;
+  });
+  render(<ContentEditor initial={content()} />);
+  const textarea = await screen.findByLabelText('正文（Markdown）') as HTMLTextAreaElement;
+  fireEvent.paste(textarea, {clipboardData: {files: [new File(['image'], 'pasted.png', {type: 'image/png'})]}});
+  await waitFor(() => expect(textarea.value).toContain('![pasted.png](media:m1)'));
+  fireEvent.drop(textarea, {dataTransfer: {files: [new File(['pdf'], 'dropped.pdf', {type: 'application/pdf'})]}});
+  await waitFor(() => expect(textarea.value).toContain('[dropped.pdf](media:m2)'));
+  expect(uploads).toBe(2);
+  expect(request.mock.calls.filter(([path]) => path === '/admin/media').every(([, options]) => options?.body instanceof FormData && options.idempotencyKey)).toBe(true);
+});
+it('copies recovered conflicting text into a new draft before navigating, without publishing or copying lifecycle state', async () => {
+  localStorage.setItem('my-blog:editing:c1', JSON.stringify({revision: 'older', workingCopy: {bodyMarkdown: 'conflicting recovery'}}));
+  request.mockImplementation(async (path, options) => {
+    if (path === '/admin/contents' && options?.method === 'POST') return {data: {...content(), id: 'new-draft'}} as never;
+    return {data: {items: [], revision: 'r1'}} as never;
+  });
+  render(<ContentEditor initial={content()} />);
+  fireEvent.click(await screen.findByRole('button', {name: '恢复本地文字'}));
+  fireEvent.click(await screen.findByRole('button', {name: '将当前文字另存新草稿'}));
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/admin/contents/new-draft/edit'));
+  const writes = request.mock.calls.filter(([, options]) => options?.method === 'POST');
+  expect(writes).toHaveLength(1);
+  expect(writes[0][0]).toBe('/admin/contents');
+  expect(writes[0][1]?.body).toEqual({type: 'note', workingCopy: {bodyMarkdown: 'conflicting recovery'}});
+  expect(localStorage.getItem('my-blog:editing:c1')).toBeNull();
 });

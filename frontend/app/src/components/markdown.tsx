@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { safeUrl } from '@/lib/safe-url';
+import { ExternalVideo } from './external-video';
 
 export function mediaUrl(value: string, contentId?: string) {
   if (value.startsWith('media:')) {
@@ -42,10 +43,15 @@ export function Markdown({text, contentId}: {text: string; contentId?: string}) 
     return count ? `${base}-${count}` : base;
   }
   return <div className="prose markdown">
-    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, {detect: false}]]}
+    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, {detect: false, ignoreMissing: true}]]}
       urlTransform={(url, key) => key === 'src' && url.startsWith('#') ? '' : mediaUrl(url, contentId)} components={{
         a: ({href, children}) => href ? <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
         img: MarkdownImage,
+        pre: ({children}) => {
+          const child = Children.toArray(children)[0];
+          return isValidElement<{className?: string; children?: ReactNode}>(child) && child.props.className?.split(' ').includes('language-video')
+            ? <ExternalVideo source={headingText(child.props.children).trim()} /> : <pre>{children}</pre>;
+        },
         h1: ({children}) => <h2 id={titleId(headingText(children))}>{children}</h2>,
         h2: ({children}) => <h2 id={titleId(headingText(children))}>{children}</h2>,
         h3: ({children}) => <h3 id={titleId(headingText(children))}>{children}</h3>,

@@ -24,6 +24,9 @@ develop 旧 ZCode 已按用户要求关闭；新 reviewer 终端 term_08fa8b46-5
 - `security.AdminSession`：record `(String id,String username,String csrfToken,Instant expiresAt)`。
 - `security.AuthService`：`AdminSession requireAdmin(HttpServletRequest)`；`AdminSession requireWrite(HttpServletRequest)`，后者验证登录、CSRF 和同源；`boolean isAdmin(HttpServletRequest)`；`void revokeAll()`。管理 filter 在除 POST /admin/session 外全部 /api/v1/admin 请求验证登录，非安全方法验证 requireWrite。
 - `security.Passwords`：`String hash(String)`、`boolean matches(String raw,String hash)`，BCrypt；不记录原文。
+- `core.ContentReader`：计划中的 publicCard/canRead/publishedContent/references 四方法，由 content 唯一实现，其他包依赖该端口而非业务类。
+- `core.ContentMediaPolicy`：`validateReferences(ObjectNode)`、`preflightContent(String,ObjectNode,String,Set<String>)`、`recordPublicExposure(Set<String>)`，media 唯一实现；前两者零写，最后者随实际公开事务提交。
+- `core.IdempotencyService.execute(HttpServletRequest,ObjectNode,Supplier<ObjectNode>)`：事务内 claim、副作用和结果重放；`core.AuditSink.record(String,String,String,ObjectNode)` 统一安全审计，生命周期同事务调用。详细冻结规则见 implementation-decisions.md。
 
 默认配置：MySQL URL/用户名/密码仅环境变量；数据目录 `BLOG_DATA_DIR`、备份目录 `BLOG_BACKUP_DIR` 必须独立；开发 HTTP 只 loopback，`BLOG_PUBLIC_ORIGIN` 明确同源。管理员密码通过 CLI 环境变量初始化，不放 YAML、文档或提交。
 
@@ -57,7 +60,7 @@ develop 旧 ZCode 已按用户要求关闭；新 reviewer 终端 term_08fa8b46-5
 ### 4 运维与整体验收（协调者）
 
 - [ ] 实现 7 项审计/备份/恢复/导出及实际任务、7 天/4 周轮换、前置备份失败零覆盖。
-- [ ] 依次集成 worker 提交，不覆盖其他工作；补齐幂等原子性与全局事务；检查 77 端点实际覆盖。
+- [ ] 依次集成 worker 提交，不覆盖其他工作；验证各业务已调用共享幂等与原子事务（不将幂等延后实现）；检查 77 端点实际覆盖。
 - [ ] 把 test-audit-summary 的 21 项矩阵与 8 实验关联真实测试文件和命令；单元、真实 MySQL/HTTP、隔离恢复分别报告原始输出。
 - [ ] 全套验证与独立 reviewer 反馈循环直到明确验收通过，再创建后端 PR 供用户审批。
 

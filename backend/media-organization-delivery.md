@@ -13,7 +13,7 @@
 
 ## API §10 的本轮工程选择
 
-- 新上传默认 private，资料字段 visibility、经历整体开关和简历下载默认关闭；专题默认隐藏。公开使用媒体须带本次真实原因及 confirmPublicMediaIds；已稳定生效的相同公开原因不反复要求确认，密码内容复用当前公开文件仍要求确认。everPublic 永久保留传播事实，移除当前公开原因后不再授权新请求。
+- 新上传默认 private，资料字段 visibility、经历整体开关和简历下载默认关闭；专题默认隐藏。公开使用媒体须带本次真实原因及 confirmPublicMediaIds；已稳定生效的相同来源不反复要求确认，密码内容复用当前公开文件仍要求确认。新建展示专题、隐藏改展示或更换封面，以该专题自身前后曝光差计算，不能借其他专题相同 role 绕过确认。everPublic 永久保留传播事实，移除当前公开原因后不再授权新请求。
 - PNG/JPEG/GIF 通过 ImageIO 实际解码和尺寸校验；WebP 仅同时存在读写支持时出现在策略中。PDF 验证文件头签名，以 attachment 方式提供，未加入完整 PDF 解析/消毒依赖。禁止 SVG、脚本和视频。图片最多 10 MiB，PDF 最多 20 MiB；最多 4000 万像素，display/thumbnail 最大边长 1920/320，不放大，保留原图。GIF 派生图为首帧，策略明确说明。
 - 文件响应统一 private, no-store、nosniff；单区间 Range，非法/多区间返回 416。文件不存在或已不可用为 404，存在但未授权为 403；公共投影需要内容 reader 而 provider 缺失时返回 503，不伪造卡片或解锁。
 - 当前内容、资料、站点、专题引用须先移除，不能确认强删；仅历史引用可用匹配 mediaId 的二次确认删除，历史记录保留并能报告缺文件。
@@ -24,10 +24,24 @@
 
 ## 验证记录
 
-隔离 MySQL 数据库 `my_blog_test_media_7401`，来自受控 mysql-env.ps1；所有测试文件使用独立临时根，不读写产品上传目录，不操作既有业务库或容器。
+前期隔离 MySQL 数据库 `my_blog_test_media_7401`，最终整体验证使用 `my_blog_test_media_a87d`，均来自受控 mysql-env.ps1；媒体测试文件使用与隔离库同名的独立临时根，使 Surefire/Failsafe 进程复用同一测试数据库时也使用同一组文件，不读写产品上传目录，不操作既有业务库或容器。
 
-- 已观察到断言红灯并修复：公开当前引用被确认强删、密码内容复用公开文件漏确认、事务外 everPublic 写入、content-version 历史引用遗漏、null 确认 NPE、标题/摘要误判真实引用、缺 revision 返回 409。
-- 已验证原图逐字节保留、1920/320 缩放、线上/工作稿隔离、resume 关闭撤权、逐项资料过滤、集合版与资源版区别、审计失败时资料及 everPublic 原子回滚。
-- MySQL 服务测试对未交接的安全/审计依赖作测试隔离；这不等于真实会话/CSRF/解锁 HTTP 验收。MediaHttpIT 使用真实 TCP HTTP、会话 Cookie、CSRF、MySQL 和磁盘文件，无 MockMvc 或安全替身；其运行结果在基础交接后补记。
+- 已观察到断言红灯并修复：公开当前引用被确认强删、密码内容复用公开文件漏确认、事务外 everPublic 写入、content-version 历史引用遗漏、null 确认 NPE、标题/摘要误判真实引用、缺 revision 返回 409、ready 元数据对应文件缺失仍通过预检、成员 ID 无效返回 404、创建请求重放返回重复资源 409、新专题及隐藏转展示复用其他专题封面漏确认。
+- 已验证原图逐字节保留、1920/320 缩放、线上/工作稿隔离、resume 关闭撤权、逐项资料过滤、集合版与资源版区别、审计失败时资料及 everPublic 原子回滚、审计失败前不删字节、上传/删除文件失败状态保留、并发发布/删除不会留下公开的已删媒体引用、分类与标签并发同名（含 trim/大小写）仅一个成功。
+- 最终 MySQL 服务测试使用真实 AuthService 和 DatabaseAuditSink；只有 ControlledAudit 对指定操作注入故障以验证事务回滚，其余审计实际落库。MediaHttpIT 使用真实 TCP HTTP、真实登录 Cookie、CSRF、MySQL 和磁盘文件，无 MockMvc、Mockito 或身份替身。创建分类/标签/专题接入 core HttpResult+executeResponse，真实 HTTP 验证 201/响应体/ID 重放、同键异请求 409、只写一次业务与审计。
+- 一次交叉运行 Maven 造成共享 test-classes 正被重编译时子 JVM 找不到 IdempotencyIT 内部类；失败日志保存为临时协作目录 media-interleaved-verify.log。随后改为单次串行 clean verify，不放宽或跳过任何检查。
 
-后续整合必须以实际 content reader 验证：公开/密码混合专题卡片、工作稿不覆盖线上首页、真实单篇解锁凭证访问媒体、改密/撤下/删除立即撤权，以及媒体发布与删除并发。分类/标签集合唯一性还要求外层幂等事务采用 READ_COMMITTED，避免 MySQL 可重复读快照在集合锁等待后漏掉新资源；此要求已交协调者核对。
+最终执行 `mvn -f backend/server/pom.xml clean verify`（本机由 mysql-env.ps1 设置的 BLOG_MAVEN 调用），完整原始输出在 `C:/Users/28795/AppData/Local/Temp/my-blog-api-coordination/media-final-verify.log`：
+
+```text
+CoreContractTest:       Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+MediaOrganizationTest:  Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+Surefire total:        Tests run: 32, Failures: 0, Errors: 0, Skipped: 0
+MediaHttpIT:            Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+Failsafe total:        Tests run: 35, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
+
+其中 28 项为真实 MySQL 服务行为测试，并非纯单元；35 项集成包含 6 组本包真实登录 HTTP 与 29 项共享基础 MySQL/HTTP/子 JVM 测试。随后只补强 HTTP 中 `/profile` 管理字段隔离和 `/site` homeSections 的实际字段、草稿过滤、禁用分区与 ID 不泄露断言；对应定向 `-Dtest=CoreContractTest -Dit.test=MediaHttpIT verify` 仍全部通过，日志 `media-http-shapes-final.log`，未修改生产代码或削弱任何检查。
+
+后续整合必须以实际 content reader 验证：公开/密码混合专题卡片、工作稿不覆盖线上首页、真实单篇解锁凭证访问媒体、改密/撤下/删除立即撤权。本工作线未引入 content 包或复制其权限实现；有真实已发布卡片/受保护引用需要读取而 reader 不存在时返回 503，空目录/被过滤的草稿可正常返回空结果。分类/标签集合唯一性要求外层幂等事务采用 READ_COMMITTED；已接 core 3272917（Hikari 与 TransactionTemplate 显式统一，集合行锁串行化）。

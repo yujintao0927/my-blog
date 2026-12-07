@@ -89,7 +89,7 @@ public class OrganizationService {
     public List<String> validateContentIds(JsonNode ids, String type) {
         List<String> result = ids(ids);
         for (String id : result) {
-            Document d = require("content", id);
+            Document d = store.find("content", id).orElseThrow(() -> invalid("Referenced content does not exist"));
             if ("trashed".equals(d.data().path("status").asText()) || (type != null && !type.equals(d.data().path("type").asText()))) throw invalid("Invalid content member or type");
         }
         return result;
@@ -109,13 +109,15 @@ public class OrganizationService {
         Document collection = lockCollection("series"); String id = Jsons.id("s_");
         ObjectNode data = Jsons.object().put("name", "").put("slug", id.replace('_', '-')).put("intro", "").put("visible", false); data.putArray("contentIds");
         applySeries(data, input); unique("series", id, data);
-        Map<String,List<ObjectNode>> exposure = visibility.seriesExposure(data); media.preflight(exposure, confirmations(input));
+        Map<String,List<ObjectNode>> exposure = visibility.seriesExposure(data); media.preflight(exposure, confirmations(input), exposure.keySet());
         store.create("series", id, data); media.recordPublicExposure(exposure.keySet()); advance(collection); audit.record("series.create", id, "succeeded", Jsons.object()); return adminSeries(id);
     }
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public ObjectNode updateSeries(String id, String revision, ObjectNode input) {
         Document collection = lockCollection("series"); Document doc = store.lock("series", id); checkRevision(doc, revision);
         ObjectNode data = doc.data().deepCopy(); applySeries(data, input); unique("series", id, data);
-        Map<String,List<ObjectNode>> exposure = visibility.seriesExposure(data); media.preflight(exposure, confirmations(input));
+        Map<String,List<ObjectNode>> exposure = visibility.seriesExposure(data);
+        Set<String> newlyExposed = new HashSet<>(exposure.keySet()); newlyExposed.removeAll(visibility.seriesExposure(doc.data()).keySet());
+        media.preflight(exposure, confirmations(input), newlyExposed);
         store.update("series", id, revision, data); media.recordPublicExposure(exposure.keySet()); advance(collection); audit.record("series.update", id, "succeeded", Jsons.object()); return adminSeries(id);
     }
     private void applySeries(ObjectNode data, ObjectNode input) {

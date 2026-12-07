@@ -191,7 +191,21 @@ public class MediaService implements ContentMediaPolicy {
             directory(id);
             Document document = org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive() ? store.lock("media", id) : require(id);
             if (!"ready".equals(document.data().path("status").asText())) throw invalid("Referenced media is not ready");
+            verifyFiles(document);
         }
+    }
+    private void verifyFiles(Document document) {
+        Set<String> names = new HashSet<>();
+        try {
+            for (JsonNode variant : document.data().path("variants")) {
+                String name = variant.path("name").asText();
+                if (!Set.of("original", "display", "thumbnail").contains(name) || !names.add(name)) throw invalid("Invalid media variants");
+                Path file = directory(document.id()).resolve(name);
+                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) != variant.path("size").asLong(-1)) throw invalid("Referenced media file is missing or incomplete");
+            }
+            Set<String> required = document.data().path("mime").asText().startsWith("image/") ? Set.of("original", "display", "thumbnail") : Set.of("original");
+            if (!names.containsAll(required)) throw invalid("Referenced media variants are incomplete");
+        } catch (IOException error) { throw invalid("Referenced media file is unavailable"); }
     }
     @Override public void preflightContent(String contentId, ObjectNode version, String accessMode, Set<String> confirmed) {
         if (confirmed == null) throw new ApiException(400, "INVALID_REQUEST", "confirmPublicMediaIds must be a non-null set");
@@ -209,7 +223,7 @@ public class MediaService implements ContentMediaPolicy {
     public void preflight(Map<String, List<ObjectNode>> proposedReasons, Set<String> confirmed) {
         preflight(proposedReasons, confirmed, Set.of());
     }
-    private void preflight(Map<String, List<ObjectNode>> proposedReasons, Set<String> confirmed, Set<String> force) {
+    public void preflight(Map<String, List<ObjectNode>> proposedReasons, Set<String> confirmed, Set<String> force) {
         if (confirmed == null) throw new ApiException(400, "INVALID_REQUEST", "confirmPublicMediaIds must be a non-null set");
         requireReady(proposedReasons.keySet());
         ObjectNode fields = Jsons.object(); var pending = fields.putArray("media");
@@ -227,6 +241,7 @@ public class MediaService implements ContentMediaPolicy {
         for (String id : new TreeSet<>(ids)) {
             Document doc = store.lock("media", id);
             if (!"ready".equals(doc.data().path("status").asText()) || visibility.publicReasons(id).isEmpty()) throw new ApiException(409, "STATE_CONFLICT", "Only currently exposed ready media may be recorded");
+            verifyFiles(doc);
             if (!doc.data().path("everPublic").asBoolean()) store.update("media", id, doc.revision(), doc.data().deepCopy().put("everPublic", true));
         }
     }

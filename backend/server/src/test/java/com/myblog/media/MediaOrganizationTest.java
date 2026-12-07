@@ -6,20 +6,34 @@ import com.myblog.organization.OrganizationService;
 import com.myblog.profile.ProfileService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.springframework.context.annotation.Import(MediaOrganizationTest.AuditFailureConfig.class)
 class MediaOrganizationTest extends MySqlIntegrationSupport {
-    static final java.nio.file.Path TEST_DATA = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "my-blog-media-tests", UUID.randomUUID().toString());
+    static final java.nio.file.Path TEST_DATA = MediaTestStorage.root();
     @org.springframework.test.context.DynamicPropertySource
     static void mediaData(org.springframework.test.context.DynamicPropertyRegistry properties) { properties.add("blog.data-dir", () -> TEST_DATA.toString()); }
-    @MockitoBean com.myblog.security.AuthService auth;
-    @MockitoBean AuditSink audit;
+    @Autowired ControlledAudit audit;
+    @org.junit.jupiter.api.AfterEach void resetAuditFailure() { audit.failAction = null; }
+    @org.springframework.boot.test.context.TestConfiguration
+    static class AuditFailureConfig {
+        @org.springframework.context.annotation.Bean @org.springframework.context.annotation.Primary
+        ControlledAudit controlledAudit(DatabaseAuditSink real) { return new ControlledAudit(real); }
+    }
+    static class ControlledAudit implements AuditSink {
+        final DatabaseAuditSink real;
+        volatile String failAction;
+        ControlledAudit(DatabaseAuditSink real) { this.real = real; }
+        public void record(String action, String id, String result, ObjectNode details) {
+            if (action.equals(failAction)) throw new IllegalStateException("audit unavailable");
+            real.record(action, id, result, details);
+        }
+    }
     @Autowired MediaService media;
+    @Autowired MediaVisibilityService visibility;
     @Autowired DocumentStore store;
     @Autowired OrganizationService organization;
     @Autowired ProfileService profile;
@@ -176,7 +190,7 @@ class MediaOrganizationTest extends MySqlIntegrationSupport {
     }
     @Test void auditFailureRollsBackProfileAndPublicExposureInTheSameTransaction() throws Exception {
         String id = upload(); ObjectNode before = profile.adminProfile();
-        org.mockito.Mockito.doThrow(new IllegalStateException("audit unavailable")).when(audit).record(org.mockito.ArgumentMatchers.eq("profile.update"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+        audit.failAction = "profile.update";
         ObjectNode patch = json("{\"resume\":{\"mediaId\":\"" + id + "\",\"downloadEnabled\":true},\"confirmPublicMediaIds\":[\"" + id + "\"]}");
         assertThrows(IllegalStateException.class, () -> profile.updateProfile(before.path("revision").asText(), patch));
         assertEquals(before, profile.adminProfile());
@@ -188,5 +202,68 @@ class MediaOrganizationTest extends MySqlIntegrationSupport {
         ObjectNode result = organization.publicSeries(created.path("id").asText(), 1, 20, new MockHttpServletRequest());
         assertEquals(0, result.path("data").path("items").size());
         assertEquals(0, result.path("page").path("total").asInt());
+    }
+    @Test void fileProcessingAndCleanupFailuresRemainVisibleWithoutServingPartialFiles() throws Exception {
+        java.nio.file.Path blockedRoot = java.nio.file.Files.createTempFile("my-blog-blocked-media", ".tmp");
+        String name = "failed-" + UUID.randomUUID() + ".pdf";
+        MediaService blocked = new MediaService(store, visibility, java.time.Clock.systemUTC(), audit, blockedRoot.toString());
+        assertEquals(422, assertThrows(ApiException.class, () -> blocked.upload(new MockMultipartFile("file", name, "application/pdf", "%PDF-1.4\n%%EOF".getBytes()), "failure")).getStatus());
+        Document failed = store.list("media").stream().filter(d -> name.equals(d.data().path("name").asText())).findFirst().orElseThrow();
+        assertEquals("failed", failed.data().path("status").asText()); assertTrue(failed.data().has("lastError")); assertFalse(failed.data().toString().contains(blockedRoot.toString()));
+        String id = upload(); java.nio.file.Path directory = TEST_DATA.resolve("uploads").resolve(id);
+        java.nio.file.Files.writeString(directory.resolve("unexpected"), "simulated cleanup obstruction");
+        assertEquals(500, assertThrows(ApiException.class, () -> media.delete(id, media.admin(id).path("revision").asText(), Jsons.object())).getStatus());
+        assertEquals("delete_failed", media.admin(id).path("status").asText());
+        assertEquals(404, assertThrows(ApiException.class, () -> media.file(id, "original", null, new MockHttpServletRequest())).getStatus());
+        java.nio.file.Files.delete(directory.resolve("unexpected"));
+        media.delete(id, media.admin(id).path("revision").asText(), Jsons.object()); assertEquals("deleted", media.admin(id).path("status").asText());
+    }
+    @Test void auditFailureHappensBeforeDeletingTheOriginalBytes() {
+        String id = upload(); audit.failAction = "media.delete";
+        assertThrows(IllegalStateException.class, () -> media.delete(id, media.admin(id).path("revision").asText(), Jsons.object()));
+        assertEquals("ready", media.admin(id).path("status").asText());
+        assertTrue(java.nio.file.Files.exists(TEST_DATA.resolve("uploads").resolve(id).resolve("original")));
+    }
+    @Test void simultaneousSameNameCreationHasOneWinnerAndOneConflict() throws Exception {
+        for (String kind : List.of("category", "tag")) {
+            organization.taxonomy(kind, true); String name = "Concurrent " + UUID.randomUUID();
+            var executor = java.util.concurrent.Executors.newFixedThreadPool(2); var start = new java.util.concurrent.CountDownLatch(1);
+            try {
+                List<java.util.concurrent.Future<Integer>> outcomes = new ArrayList<>();
+                for (int i = 0; i < 2; i++) { String submitted = i == 0 ? name : "  " + name.toLowerCase(Locale.ROOT) + "  "; outcomes.add(executor.submit(() -> { start.await(); try { organization.createTaxonomy(kind, Jsons.object().put("name", submitted)); return 201; } catch (ApiException error) { return error.getStatus(); } })); }
+                start.countDown(); List<Integer> statuses = new ArrayList<>(); for (var future : outcomes) statuses.add(future.get(15, java.util.concurrent.TimeUnit.SECONDS));
+                Collections.sort(statuses); assertEquals(List.of(201, 409), statuses);
+                assertEquals(1, store.list(kind).stream().filter(d -> name.equalsIgnoreCase(d.data().path("name").asText())).count());
+            } finally { executor.shutdownNow(); }
+        }
+    }
+    @Test void simultaneousPublicationAndDeletionNeverLeaveAPublicReferenceToDeletedMedia() throws Exception {
+        String id = upload(); String mediaRevision = media.admin(id).path("revision").asText(); String profileRevision = profile.adminProfile().path("revision").asText();
+        ObjectNode patch = json("{\"resume\":{\"mediaId\":\"" + id + "\",\"downloadEnabled\":true},\"confirmPublicMediaIds\":[\"" + id + "\"]}");
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2); var start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            var publish = executor.submit(() -> { start.await(); try { profile.updateProfile(profileRevision, patch); return 200; } catch (ApiException error) { return error.getStatus(); } });
+            var delete = executor.submit(() -> { start.await(); try { media.delete(id, mediaRevision, Jsons.object()); return 204; } catch (ApiException error) { return error.getStatus(); } });
+            start.countDown(); int published = publish.get(15, java.util.concurrent.TimeUnit.SECONDS), deleted = delete.get(15, java.util.concurrent.TimeUnit.SECONDS);
+            if (published == 200) { assertEquals(409, deleted); assertEquals("ready", media.admin(id).path("status").asText()); assertEquals("public", media.admin(id).path("visibility").asText()); }
+            else { assertEquals(204, deleted); assertEquals(422, published); assertFalse(id.equals(profile.adminProfile().path("resume").path("mediaId").asText())); assertEquals("deleted", media.admin(id).path("status").asText()); }
+        } finally { executor.shutdownNow(); }
+    }
+    @Test void readyMetadataWithoutOriginalBytesCannotPassPublicationPreflight() throws Exception {
+        String id = upload(); java.nio.file.Files.delete(TEST_DATA.resolve("uploads").resolve(id).resolve("original"));
+        assertEquals(422, assertThrows(ApiException.class, () -> media.validateReferences(json("{\"bodyMarkdown\":\"media:" + id + "\"}"))).getStatus());
+    }
+    @Test void invalidMemberIdsAreValidationErrorsRatherThanMissingRouteErrors() throws Exception {
+        ObjectNode series = organization.createSeries(json("{\"name\":\"Invalid member " + UUID.randomUUID() + "\"}"));
+        assertEquals(422, assertThrows(ApiException.class, () -> organization.members(series.path("id").asText(), series.path("revision").asText(), json("{\"contentIds\":[\"c_missing\"]}"))).getStatus());
+    }
+    @Test void aNewVisibleSeriesReusingAnotherSeriesCoverStillRequiresConfirmation() throws Exception {
+        var image = new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB); var bytes = new java.io.ByteArrayOutputStream(); javax.imageio.ImageIO.write(image, "png", bytes);
+        String id = media.upload(new MockMultipartFile("file", "series.png", "image/png", bytes.toByteArray()), "").path("id").asText();
+        ObjectNode first = json("{\"name\":\"First " + UUID.randomUUID() + "\",\"visible\":true,\"coverMediaId\":\"" + id + "\",\"confirmPublicMediaIds\":[\"" + id + "\"]}");
+        organization.createSeries(first);
+        assertEquals(409, assertThrows(ApiException.class, () -> organization.createSeries(json("{\"name\":\"Second " + UUID.randomUUID() + "\",\"visible\":true,\"coverMediaId\":\"" + id + "\"}"))).getStatus());
+        ObjectNode hidden = organization.createSeries(json("{\"name\":\"Hidden " + UUID.randomUUID() + "\",\"visible\":false,\"coverMediaId\":\"" + id + "\"}"));
+        assertEquals(409, assertThrows(ApiException.class, () -> organization.updateSeries(hidden.path("id").asText(), hidden.path("revision").asText(), json("{\"visible\":true}"))).getStatus());
     }
 }

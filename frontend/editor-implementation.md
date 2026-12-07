@@ -146,3 +146,59 @@ API PR 已合并但仍为技术草案，**不代表真实服务存在或可用**
 > - 最终集成 SHA 上我仍会跑全量 typecheck/test/build，并抽查编辑保存/409/401/断网恢复、发布前媒体未就绪、删除/撤下、历史恢复等关键状态；若集成修改 editor 代码或契约，需重新提交我复核。
 
 下一步：协调者集成代码 SHA 与本记录；在最终集成 SHA 完成指定 reviewer 的整体验证，通过后再创建实现 PR。真实 API、浏览器视觉与服务端保护验收保持单列，不借子工作区通过改写为已联调。
+
+## 6. develop ZCode reviewer 预审逐项复核与测试补充
+
+本节对应后续六项预审意见。产品实现仍为 `71a2f4d`，已有记录提交为 `5a8f2f7cbc4f280a5eed1fcf9f792c759fe81d53`；本轮仅补两个编辑线测试文件和本记录，不改产品代码、父工作区或父工作区共享修复 `b9e0e3b`。最新补充提交 SHA 以本记录所在提交及本轮邮件为准。
+
+1. `use-editor.ts` effect 已依赖 `[initial.id]`，通过 ref 读取初始数据；现有“同 ID 新对象 rerender”测试验证控制器不重建且输入保留。不是依赖整个 initial 对象。
+2. `content-editor.tsx` textarea 的 `onPaste` 处理粘贴图片，`onDragOver/onDrop` 将拖放文件送入同一上传队列；新增组件测试实际触发 paste/drop，验证 multipart 请求和 `media:ID` 插入。不确定进度条表示真实上传/处理状态，无字节百分比；这一限制继续保留。
+3. 窄屏只隐藏 split 按钮及 split 下的预览，不隐藏独立“编辑/预览”按钮；`mode=preview` 时不使用 split class，因此手机可切至单栏预览。组件测试已验证取得管理预览后切回编辑保留输入；CSS 已复核，真实窄屏视觉/触摸仍未验收。
+4. 保存控制器测试注入 vi transport、jsdom 隔离 Storage 和 vi 假时钟，覆盖 3 秒防抖、连续输入、失败/断网、不同恢复基线冲突、401、dispose 后不写。新增“冲突后显式加载最新，再用新 revision 保存”和“冲突恢复稿只带 type/workingCopy 另存新草稿后再导航”行为测试；发布先 flush 的组件测试保持有效。
+5. 内容编辑/预览/计划/历史/回收站页面当前均已存在。发布、计划、预览入口等待 flush/上传 ready；其他生命周期写入同样拒绝未完成队列。202 重试仅显示受理，409/422 有错误和保留稿处理，401 由认证壳卸载并保留恢复稿。计划范围/重试/历史恢复边界仍按第 4 节列为草案假设，没有改成用户已确认决策。
+6. 原始输出和差异范围列在本节与第 1/3/4 节。真实 API/服务端授权、整站集成和浏览器验收均未执行，不以隔离请求替身证明服务端安全；未创建或合并 PR。
+
+本轮修改范围：`features/editor/editor.test.tsx`、`features/editor/save-controller.test.ts`、本记录；新增 3 项测试，并加强现有预览切回编辑断言。以下输出均来自本 worker 当前 `D:/orca/workspaces/my-blog/frontend-editor/frontend/app` 实际运行：
+
+`npm test -- src/features/editor`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run src/features/editor
+
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-editor/frontend/app
+
+
+ Test Files  2 passed (2)
+      Tests  33 passed (33)
+   Start at  23:55:48
+   Duration  5.69s (environment 59%, import 27%, tests 9%, transform 5%)
+```
+
+`npm run typecheck`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
+`npm test`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-editor/frontend/app
+
+
+ Test Files  9 passed (9)
+      Tests  59 passed (59)
+   Start at  23:56:15
+   Duration  3.85s (environment 72%, import 21%, tests 6%, transform 1%)
+```
+
+本轮产品代码无变，未重复构建；产品构建原始证据仍为第 3 节对 `71a2f4d` 的成功运行。后续最终集成构建仍必须在集成 SHA 重跑。
+
+指定 frontend reviewer 又在 `msg_f854218b8cc6` 确认代码 `71a2f4d` 子工作区验收通过，并接受仅文档 `5a8f2f7`；不扩大至本轮新增测试或整站。他要求协调者集成后补同一 fixture 的 admin sitePayload → public Home 跨消费者测试，提交最终 SHA 与原始输出，再独立复跑后方可创建 frontend PR；该共享集成测试属于父会话范围，本线不修改其文件。

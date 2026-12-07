@@ -126,4 +126,16 @@ describe('serial autosave and recovery', () => {
     localStorage.setItem(controller.key, newer); pending.resolve({revision: 'r2'}); await writing;
     expect(localStorage.getItem(controller.key)).toBe(newer);
   });
+  it('loads the latest working copy after an explicit conflict resolution and clears only the replaced recovery', async () => {
+    const {controller, load, save} = setup();
+    controller.change({bodyMarkdown: 'local copy'}); controller.freeze(new ApiError(409, 'VERSION_CONFLICT', 'conflict'));
+    load.mockResolvedValue({...initial(), revision: 'r7', workingCopy: {title: 'remote title', bodyMarkdown: 'remote latest'}});
+    await controller.loadLatest();
+    expect(controller.view.copy).toEqual({title: 'remote title', bodyMarkdown: 'remote latest'});
+    expect(controller.view.content.revision).toBe('r7'); expect(controller.view.status).toBe('saved');
+    expect(localStorage.getItem(controller.key)).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    controller.change({...controller.view.copy, bodyMarkdown: 'next change'}); await controller.flush();
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({bodyMarkdown: 'next change'}), 'r7');
+  });
 });

@@ -115,6 +115,29 @@ describe('maintenance boundaries', () => {
   });
 });
 describe('organization and mixed series', () => {
+  it('loads category and tag collections without pagination query parameters', async () => {
+    const fetcher = vi.fn().mockImplementation((path: string) => Promise.resolve(path.includes('/curation') ? ok({revision: 'r1', featuredIds: [], pinnedByType: {article: [], note: [], project: []}}) : ok({items: [], revision: 'r1'})));
+    vi.stubGlobal('fetch', fetcher); render(<OrganizationPage />); await screen.findByText('保存全部精选与置顶顺序');
+    expect(fetcher.mock.calls.filter(call => /\/(categories|tags)/.test(call[0])).map(call => call[0])).toEqual(['/api/v1/admin/categories', '/api/v1/admin/tags']);
+  });
+  it('blocks a nonexistent series cover and keeps form input after a failed lookup', async () => {
+    const fetcher = vi.fn().mockImplementation((path: string) => Promise.resolve(path.includes('/media/') ? failure(404, 'NOT_FOUND', '封面文件不存在') : ok({items: []})));
+    vi.stubGlobal('fetch', fetcher); render(<SeriesPage />); fireEvent.click(screen.getByText('新建专题')); fireEvent.change(screen.getByLabelText('专题名称'), {target: {value: '保留的专题名'}}); fireEvent.change(screen.getByLabelText('封面媒体 ID'), {target: {value: 'missing'}});
+    await screen.findByText('封面文件不存在'); expect((screen.getByText('保存专题资料') as HTMLButtonElement).disabled).toBe(true); expect((screen.getByLabelText('专题名称') as HTMLInputElement).value).toBe('保留的专题名'); expect(fetcher.mock.calls.some(call => call[1]?.method === 'POST')).toBe(false);
+  });
+  it('previews a ready image cover and requires explicit public reuse confirmation before saving series', async () => {
+    const fetcher = vi.fn().mockImplementation((path: string, options: RequestInit) => {
+      if (path.includes('/media/m-cover')) return Promise.resolve(ok({id: 'm-cover', status: 'ready', mime: 'image/png'}));
+      if (options.method === 'POST') {
+        const body = JSON.parse(options.body as string);
+        return Promise.resolve(body.confirmPublicMediaIds ? ok({id: 's1', revision: 'r1', name: '专题', visible: false}) : failure(409, 'PUBLIC_MEDIA_CONFIRMATION_REQUIRED', '封面需要公开确认', {media: [{id: 'm-cover', publicReasons: [{role: 'series-cover'}]}]}));
+      }
+      return Promise.resolve(ok({items: []}));
+    });
+    vi.stubGlobal('fetch', fetcher); render(<SeriesPage />); fireEvent.click(screen.getByText('新建专题')); fireEvent.change(screen.getByLabelText('专题名称'), {target: {value: '专题'}}); fireEvent.change(screen.getByLabelText('封面媒体 ID'), {target: {value: 'm-cover'}});
+    const preview = await screen.findByAltText('专题封面预览'); expect(preview.getAttribute('src')).toBe('/api/v1/media/m-cover/file'); fireEvent.click(screen.getByText('保存专题资料')); await screen.findByText('series-cover'); expect(fetcher.mock.calls.filter(call => call[1].method === 'POST')).toHaveLength(1);
+    fireEvent.click(screen.getByText('确认以上 ID 的公开用途并提交')); await waitFor(() => expect(fetcher.mock.calls.filter(call => call[1].method === 'POST')).toHaveLength(2)); const options = fetcher.mock.calls.filter(call => call[1].method === 'POST')[1][1]; expect(JSON.parse(options.body as string)).toEqual({name: '专题', coverMediaId: 'm-cover', intro: '', visible: false, confirmPublicMediaIds: ['m-cover']});
+  });
   it('preserves distinct complete featured and per-type pinned orders with revision', async () => {
     const curation = {revision: 'r1', featuredIds: ['a', 'b'], pinnedByType: {article: ['a'], note: ['n'], project: ['p']}};
     const fetcher = vi.fn().mockImplementation((path: string, options: RequestInit) => Promise.resolve(path.includes('/curation') ? ok(options.method === 'PUT' ? {...curation, revision: 'r2'} : curation) : ok({items: [], revision: 'r1'}))); vi.stubGlobal('fetch', fetcher); render(<OrganizationPage />); await screen.findByText('保存全部精选与置顶顺序'); fireEvent.click(screen.getAllByLabelText('第 2 项上移')[0]); fireEvent.click(screen.getByText('保存全部精选与置顶顺序'));

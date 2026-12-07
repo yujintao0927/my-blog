@@ -1,15 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { useResource } from '@/lib/use-resource';
-import { query } from '@/lib/api';
 import { Empty, PageHeading } from '@/components/ui';
 import type { NamedItem } from '@/lib/types';
-import { idPath, OrderedContent, Pager, ResourceState, useWrite } from './common';
+import { idPath, OrderedContent, ResourceState, useWrite } from './common';
 
 type Named = NamedItem & {referenceCount?: number};
 function Taxonomy({kind, title}: {kind: 'categories' | 'tags'; title: string}) {
-  const [page, setPage] = useState(1);
-  const resource = useResource<{items: Named[]; revision: string}>(`/admin/${kind}${query({page, pageSize: 20})}`);
+  const resource = useResource<{items: Named[]; revision: string}>(`/admin/${kind}`);
   const [editing, setEditing] = useState<Named>(); const [name, setName] = useState(''); const [slug, setSlug] = useState('');
   const write = useWrite();
   function clear() {setEditing(undefined); setName(''); setSlug('');}
@@ -17,7 +15,7 @@ function Taxonomy({kind, title}: {kind: 'categories' | 'tags'; title: string}) {
     <label>{title}名称<input required value={name} onChange={e => setName(e.target.value)} /></label><label>Slug（新建留空由服务器生成）<input value={slug} onChange={e => setSlug(e.target.value)} /></label>
     <div className="actions"><button className="primary" disabled={write.busy}>{editing ? '保存修改' : `创建${title}`}</button>{editing && <button type="button" onClick={clear}>取消编辑</button>}</div>
   </form><ResourceState resource={resource}>{!resource.data?.items.length && <Empty />}
-    <ul className="item-list">{resource.data?.items.map(item => <li key={item.id}><span>{item.name} · {item.slug} · 引用 {item.referenceCount ?? '未知'}</span><div className="actions"><button type="button" disabled={write.busy} onClick={() => {setEditing(item); setName(item.name); setSlug(item.slug ?? '');}}>编辑 {item.name}</button><button type="button" className="danger" disabled={write.busy} onClick={() => {if (window.confirm(`删除${title}“${item.name}”？被引用时必须先解除关联，不会删除内容。`)) void write.execute(`/admin/${kind}/${idPath(item.id)}`, {method: 'DELETE', revision: item.revision}, () => {clear(); resource.reload();});}}>删除 {item.name}</button></div></li>)}</ul><Pager page={resource.page} onChange={setPage} />
+    <ul className="item-list">{resource.data?.items.map(item => <li key={item.id}><span>{item.name} · {item.slug} · 引用 {item.referenceCount ?? '未知'}</span><div className="actions"><button type="button" disabled={write.busy} onClick={() => {setEditing(item); setName(item.name); setSlug(item.slug ?? '');}}>编辑 {item.name}</button><button type="button" className="danger" disabled={write.busy} onClick={() => {if (window.confirm(`删除${title}“${item.name}”？被引用时必须先解除关联，不会删除内容。`)) void write.execute(`/admin/${kind}/${idPath(item.id)}`, {method: 'DELETE', revision: item.revision}, () => {clear(); resource.reload();});}}>删除 {item.name}</button></div></li>)}</ul>
     <p className="muted">IN_USE 表示仍有引用，请先在内容中解除关联，再重新加载后删除。</p></ResourceState></section>;
 }
 type Curation = {revision: string; featuredIds: string[]; pinnedByType: {article: string[]; note: string[]; project: string[]}};

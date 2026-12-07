@@ -8,8 +8,8 @@
 
 | 模块 | 已实现行为 |
 | --- | --- |
-| organization | 分类/标签创建、编辑、删除，服务端 IN_USE 原因保留；支持返回的分页；精选和 article/note/project 置顶分别排序，完整数组与 If-Match 保存 |
-| series | 列表分页、创建、详情编辑、封面公开确认、展示开关；从服务端内容列表选择混合成员，完整有序关联保存；移除和删除专题不写成员内容 |
+| organization | 分类/标签作为非分页小集合创建、编辑、删除，服务端 IN_USE 原因保留；精选和 article/note/project 置顶分别排序，完整数组与 If-Match 保存 |
+| series | 列表分页、创建、详情编辑、封面存在及就绪校验/图片预览/公开确认、展示开关；从服务端内容列表选择混合成员，完整有序关联保存；移除和删除专题不写成员内容 |
 | media | 策略驱动 MIME/大小校验、拒绝视频、选择/拖放、串行上传队列；处理状态轮询、失败提示和重新查询；说明、引用/公开原因、就绪后的 media:ID 复制；删除要求精确 ID，有引用还需显式勾选 |
 | profile | 空白可选资料、字段及联系条目独立可见性、教育/实习/工作经历增删排序、PDF 媒体 ID 与下载开关、直接保存；不内置个人经历 |
 | settings | 名称、简介、图标/分享媒体、导航增删排序及安全地址校验、服务器模块启用/顺序、projects 内容选择顺序；缺省 showReadCount=false；不编辑精选成员顺序 |
@@ -137,3 +137,102 @@ Route (app)
 ## 后续集成
 
 协调者接入公开/编辑分支后执行全量回归和真实 API 联调；reviewer 只审查 frontend 与子工作区。最终验收前不创建实现 PR。当前任务不操作真实生产数据，也没有新增外部服务成本。
+
+## 预审补充修正（299932d 之后，待重新复核）
+
+本轮变更基线 `299932d78135bfb0061189bf9660eb50b353b1df`，只修改 organization.tsx、series.tsx、局部 admin.css、admin.test.tsx 和本记录，未重复修改父工作区 b9e0e3b 的共享修复。提交前已有 next-env.d.ts 构建生成差异，未纳入本次提交。
+
+逐项回应：
+
+1. 分类/标签改为不带任何 page/pageSize 的 GET 小集合，移除其 Pager。curation/profile/site 原本已无分页参数，未新增 links 请求。分页仅保留在契约支持的内容、专题、媒体、审计、备份列表。
+2. 仍以共享严格解析器验证 `fields.media`，不接受裸 mediaIds；`useWrite` 已有“公开媒体确认材料不完整，已阻止确认”提示。契约依据为 API §7.4 及只读补充 `5032cba:backend/api/integration-shapes.md`，没有放宽公开确认。
+3. 专题封面用管理媒体详情请求校验实际 ID 和 ready 状态；若接口给出 mime，则拒绝非图片。未返回 mime 时不捏造格式，以受鉴权图片预览及后端保存校验为准。未查到/仍处理/已失败时禁止保存；图片加载失败显示错误和重试。新测试覆盖404保留输入以及真实的专题封面409确认重试和预览地址。
+4. 纠正预审中的方法名称：草案 §6/§7.5 的恢复是 **POST**，不是 PUT。restore-check 仅发送当前密码；最终 restore 提交 confirmationToken/confirmOverwrite，If-Match 使用 currentDataRevision。24项管理行为测试保留二次确认、过期、冲突、受理后实际失败及不重复覆盖的验证。
+5. 备份恢复/导出、账号、媒体、资料、网站设置和审计均已于299932d提交，不是尚未出现的占位页面。各模块实现及未覆盖服务端责任见上表和第10节风险清单；没有导入入口。50项全量测试是前端隔离验证，未被当作真实管理员鉴权证明。
+6. 本轮先新增3项回归，实际观察到3项失败（分页参数不符合预期、缺少封面404反馈、缺少预览），再修正生产代码；下列为最新原始成功输出。真实API、浏览器/读屏/全视口、完整恢复演练仍未运行。
+
+之前指定 reviewer 对299932d的审查结论只覆盖旧 SHA；本轮新 SHA 仍待复核，未据旧通过执行集成或创建PR。其要求原样保留的边界为：
+
+> 本通过仅限 admin 子工作区代码，不等于整站或最终 frontend PR 通过。
+>
+> 未联真实 API，未做浏览器/读屏/全视口视觉验收；媒体上传策略子字段、备份/恢复/导出版本、恢复密码范围等仍是未定项；未执行真实恢复。不得在最终 PR 中宣称这些已验证。
+>
+> 集成时不得把 `projectIds/type/kind` 重新引入，不得放宽裸 `mediaIds` 确认，不得移除这些回归测试。
+
+运行目录仍为 `D:/orca/workspaces/my-blog/frontend-admin/frontend/app`。
+
+`npm test -- src/features/admin/admin.test.tsx`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run src/features/admin/admin.test.tsx
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-admin/frontend/app
+
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+   Start at  23:50:57
+   Duration  4.90s (tests 73%, environment 19%, import 5%, transform 2%)
+```
+
+`npm test`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-admin/frontend/app
+
+ Test Files  8 passed (8)
+      Tests  50 passed (50)
+   Start at  23:51:17
+   Duration  5.97s (environment 61%, tests 21%, import 17%, transform 1%)
+```
+
+`npm run typecheck`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
+`npm run build`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 44ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 361ms
+  Running TypeScript ...
+  Finished TypeScript in 1860ms ...
+  Collecting page data using 16 workers ...
+  Generating static pages using 16 workers (0/12) ...
+  Generating static pages using 16 workers (3/12)
+  Generating static pages using 16 workers (6/12)
+  Generating static pages using 16 workers (9/12)
+✓ Generating static pages using 16 workers (12/12) in 308ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/account
+├ ○ /admin/audit
+├ ○ /admin/login
+├ ○ /admin/maintenance
+├ ○ /admin/media
+├ ○ /admin/organization
+├ ○ /admin/profile
+├ ○ /admin/series
+├ ○ /admin/settings
+├ ƒ /api/v1/[...path]
+├ ƒ /rss.xml
+└ ƒ /sitemap.xml
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```

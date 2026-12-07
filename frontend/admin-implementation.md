@@ -134,6 +134,29 @@ Route (app)
 
 首次管理测试17项中3项失败：一项发现公开确认缺 HTTP409 限制，已修复并回归；两项测试在真实 effect timer 建立后才切换 fake timers，未驱动已有计时器，改用真实 effect 等待及 Date.now 时钟隔离，未放宽业务断言。随后扩展为21项，最终全量47项通过。构建生成的 next-env.d.ts 路由声明恢复为基线，不提交生成改动；git diff --check 在提交前执行。
 
+## 固定形状再核验与确认入口回归（ca17c2f 之后）
+
+当前管理生产代码已经按5032cba固定契约实现，无需再次更改字段或复制共享解析器；本次只增加5项UI回归，验证非空安全字符串原因可提供确认入口，以及裸mediaIds、空原因、畸形对象、多个媒体中部分缺少原因均整体禁止确认并保留输入。没有修改父工作区共享文件。
+
+只读核对 editor 当前 `5a8f2f7` 的 contracts.ts，publicMedia 已调用共享 parseMediaConfirmation，没有裸 mediaIds 回退；只读核对 public 的 About，已按 value 及 type/startDate/endDate 渲染，不使用 url/title/period 别名。管理及公开两端同一fixture的真实消费者测试已交父集成线补充，未得到其提交和原始验证输出前，不在本记录宣称该新增跨端验收项完成。固定形状不等于§10产品决策批准，也不证明真实后端投影/鉴权已实现。
+
+本次变更仅测试与本记录，未重跑生产build；ca17c2f生产构建的原始输出见下节。实际目录 `D:/orca/workspaces/my-blog/frontend-admin/frontend/app`，`npm test` 和 `npm run typecheck` 均exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-admin/frontend/app
+
+ Test Files  8 passed (8)
+      Tests  55 passed (55)
+   Start at  23:55:43
+   Duration  6.12s (environment 56%, tests 21%, import 21%, transform 2%)
+
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
 ## 后续集成
 
 协调者接入公开/编辑分支后执行全量回归和真实 API 联调；reviewer 只审查 frontend 与子工作区。最终验收前不创建实现 PR。当前任务不操作真实生产数据，也没有新增外部服务成本。

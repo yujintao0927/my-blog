@@ -45,6 +45,19 @@ describe('admin mutations', () => {
   it('preserves conflict errors and input, never reports success or retries', async () => {
     const fetcher = vi.fn().mockResolvedValue(failure(409, 'VERSION_CONFLICT', '版本冲突')); vi.stubGlobal('fetch', fetcher); render(<WriteHarness />); fireEvent.click(screen.getByText('保存')); await screen.findByText('版本冲突'); expect((screen.getByLabelText('标题') as HTMLInputElement).value).toBe('原稿'); expect(screen.queryByText('操作已由服务器确认。')).toBeNull(); expect(fetcher).toHaveBeenCalledOnce();
   });
+  it('offers confirmation for a safe string reason from the agreed fields.media shape', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(failure(409, 'PUBLIC_MEDIA_CONFIRMATION_REQUIRED', '需要确认', {media: [{id: 'm-string', publicReasons: ['用于公开站点图标']}]})));
+    render(<WriteHarness />); fireEvent.click(screen.getByText('保存')); await screen.findByText('用于公开站点图标'); expect(screen.getByText('m-string')).toBeTruthy(); expect(screen.getByText('确认以上 ID 的公开用途并提交')).toBeTruthy();
+  });
+  it.each([
+    {mediaIds: ['m-unknown']},
+    {media: [{id: 'm-empty', publicReasons: []}]},
+    {media: [{id: 'm-invalid', publicReasons: [{role: ''}]}]},
+    {media: [{id: 'm-valid', publicReasons: ['公开封面']}, {id: 'm-partial', publicReasons: []}]},
+  ])('blocks the entire confirmation UI for incomplete media evidence %#', async fields => {
+    const fetcher = vi.fn().mockResolvedValue(failure(409, 'PUBLIC_MEDIA_CONFIRMATION_REQUIRED', '需要确认', fields)); vi.stubGlobal('fetch', fetcher);
+    render(<WriteHarness />); fireEvent.click(screen.getByText('保存')); await screen.findByText('公开媒体确认材料不完整，已阻止确认。请核对服务器返回的实际 ID 及公开原因。'); expect(screen.queryByText('确认以上 ID 的公开用途并提交')).toBeNull(); expect((screen.getByLabelText('标题') as HTMLInputElement).value).toBe('原稿'); expect(fetcher).toHaveBeenCalledOnce();
+  });
 });
 describe('media restrictions and referenced delete', () => {
   it('requires policy, rejects video, size and unsupported MIME', () => {

@@ -85,7 +85,7 @@ public class MediaVisibilityService {
             }
         }
         for (String kind : List.of("content-version")) {
-            for (Document d : store.list(kind)) if (MediaReferences.collect(d.data()).contains(id)) {
+            for (Document d : store.list(kind)) if (MediaReferences.collect(d.data().path("snapshot")).contains(id)) {
                 ObjectNode ref = reference(d.data().path("contentId").asText(""), "history", "content_body");
                 ref.put("historyId", d.id()); result.add(ref);
             }

@@ -22,8 +22,9 @@ public class ProfileService {
     private final MediaService media;
     private final MediaVisibilityService visibility;
     private final OrganizationService organization;
-    public ProfileService(DocumentStore store, MediaService media, MediaVisibilityService visibility, OrganizationService organization) {
-        this.store = store; this.media = media; this.visibility = visibility; this.organization = organization;
+    private final AuditSink audit;
+    public ProfileService(DocumentStore store, MediaService media, MediaVisibilityService visibility, OrganizationService organization, AuditSink audit) {
+        this.store = store; this.media = media; this.visibility = visibility; this.organization = organization; this.audit = audit;
     }
     public ObjectNode adminProfile() {
         return Responses.resource(store.find("profile", "main").orElseGet(() -> {
@@ -67,7 +68,7 @@ public class ProfileService {
             if (resume.path("downloadEnabled").asBoolean() && !resume.hasNonNull("mediaId")) throw invalid("An enabled resume requires a PDF");
         }
         Map<String,List<ObjectNode>> exposure = visibility.profileExposure(data); media.preflight(exposure, confirmations(patch));
-        store.update("profile", "main", revision, data); media.recordPublicExposure(exposure.keySet()); return adminProfile();
+        store.update("profile", "main", revision, data); media.recordPublicExposure(exposure.keySet()); audit.record("profile.update", "main", "succeeded", Jsons.object()); return adminProfile();
     }
     public ObjectNode publicProfile() {
         ObjectNode source = store.find("profile", "main").map(Document::data).orElseGet(Jsons::object); ObjectNode result = Jsons.object();
@@ -119,7 +120,7 @@ public class ProfileService {
             data.set("homeSections", sections.deepCopy());
         }
         Map<String,List<ObjectNode>> exposure = visibility.siteExposure(data); media.preflight(exposure, confirmations(patch));
-        store.update("site", "main", revision, data); media.recordPublicExposure(exposure.keySet()); return adminSite();
+        store.update("site", "main", revision, data); media.recordPublicExposure(exposure.keySet()); audit.record("site.update", "main", "succeeded", Jsons.object()); return adminSite();
     }
     public ObjectNode publicSite(HttpServletRequest request) {
         ObjectNode source = store.find("site", "main").map(Document::data).orElseGet(Jsons::object);
@@ -166,5 +167,5 @@ public class ProfileService {
     }
     private ObjectNode object(JsonNode node, String field) { if (node == null || !node.isObject()) throw invalid(field + " must be an object"); return (ObjectNode) node; }
     private void bool(JsonNode node, String field) { if (node == null || !node.isBoolean()) throw invalid(field + " must be boolean"); }
-    private void checkRevision(Document doc, String revision) { if (revision == null || revision.isBlank()) throw new ApiException(428, "PRECONDITION_REQUIRED", "If-Match is required"); if (!doc.revision().equals(revision)) throw new ApiException(409, "VERSION_CONFLICT", "Resource changed"); }
+    private void checkRevision(Document doc, String revision) { if (revision == null || revision.isBlank()) throw new ApiException(428, "REVISION_REQUIRED", "If-Match is required"); if (!doc.revision().equals(revision)) throw new ApiException(409, "VERSION_CONFLICT", "Resource changed"); }
 }

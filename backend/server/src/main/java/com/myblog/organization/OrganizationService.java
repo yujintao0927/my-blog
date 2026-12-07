@@ -17,8 +17,9 @@ public class OrganizationService {
     private final MediaService media;
     private final MediaVisibilityService visibility;
     private final ObjectProvider<ContentReader> readers;
-    public OrganizationService(DocumentStore store, MediaService media, MediaVisibilityService visibility, ObjectProvider<ContentReader> readers) {
-        this.store = store; this.media = media; this.visibility = visibility; this.readers = readers;
+    private final AuditSink audit;
+    public OrganizationService(DocumentStore store, MediaService media, MediaVisibilityService visibility, ObjectProvider<ContentReader> readers, AuditSink audit) {
+        this.store = store; this.media = media; this.visibility = visibility; this.readers = readers; this.audit = audit;
     }
     public Document require(String kind, String id) { return store.find(kind, id).orElseThrow(() -> new ApiException(404, "NOT_FOUND", "Resource not found")); }
     private Document collection(String kind) { String id = kind.equals("category") ? "categories" : kind.equals("tag") ? "tags" : "series"; return store.find("collection", id).orElseGet(() -> store.create("collection", id, Jsons.object())); }
@@ -40,6 +41,7 @@ public class OrganizationService {
         ObjectNode data = Jsons.object().put("name", text(input, "name", 120, true)).put("slug", input.has("slug") ? slug(input.get("slug")) : id.replace('_', '-'));
         unique(kind, id, data);
         Document result = store.create(kind, id, data); advance(collection);
+        audit.record("organization." + kind + ".create", id, "succeeded", Jsons.object());
         return Responses.resource(result).put("collectionRevision", require("collection", collection.id()).revision());
     }
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public ObjectNode updateTaxonomy(String kind, String id, String revision, ObjectNode input) {
@@ -47,12 +49,12 @@ public class OrganizationService {
         ObjectNode data = doc.data().deepCopy();
         if (input.has("name")) data.put("name", text(input, "name", 120, true));
         if (input.has("slug")) data.put("slug", slug(input.get("slug")));
-        unique(kind, id, data); Document updated = store.update(kind, id, revision, data); advance(collection); return Responses.resource(updated);
+        unique(kind, id, data); Document updated = store.update(kind, id, revision, data); advance(collection); audit.record("organization." + kind + ".update", id, "succeeded", Jsons.object()); return Responses.resource(updated);
     }
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteTaxonomy(String kind, String id, String revision) {
         Document collection = lockCollection(kind); Document doc = store.lock(kind, id); checkRevision(doc, revision);
         if (references(kind, id, false) > 0) throw new ApiException(409, "IN_USE", "Remove content references before deleting this resource");
-        store.delete(kind, id, revision); advance(collection);
+        store.delete(kind, id, revision); advance(collection); audit.record("organization." + kind + ".delete", id, "succeeded", Jsons.object());
     }
     private int references(String kind, String id, boolean liveOnly) {
         int count = 0;
@@ -82,7 +84,7 @@ public class OrganizationService {
         if (!input.path("pinnedByType").isObject()) throw invalid("pinnedByType must contain the three content types");
         allowed((ObjectNode) input.path("pinnedByType"), Set.of("article", "note", "project"));
         for (String type : List.of("article", "note", "project")) validateContentIds(input.path("pinnedByType").path(type), type);
-        return Responses.resource(store.update("curation", "main", revision, input.deepCopy()));
+        ObjectNode result = Responses.resource(store.update("curation", "main", revision, input.deepCopy())); audit.record("curation.update", "main", "succeeded", Jsons.object()); return result;
     }
     public List<String> validateContentIds(JsonNode ids, String type) {
         List<String> result = ids(ids);
@@ -108,13 +110,13 @@ public class OrganizationService {
         ObjectNode data = Jsons.object().put("name", "").put("slug", id.replace('_', '-')).put("intro", "").put("visible", false); data.putArray("contentIds");
         applySeries(data, input); unique("series", id, data);
         Map<String,List<ObjectNode>> exposure = visibility.seriesExposure(data); media.preflight(exposure, confirmations(input));
-        store.create("series", id, data); media.recordPublicExposure(exposure.keySet()); advance(collection); return adminSeries(id);
+        store.create("series", id, data); media.recordPublicExposure(exposure.keySet()); advance(collection); audit.record("series.create", id, "succeeded", Jsons.object()); return adminSeries(id);
     }
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public ObjectNode updateSeries(String id, String revision, ObjectNode input) {
         Document collection = lockCollection("series"); Document doc = store.lock("series", id); checkRevision(doc, revision);
         ObjectNode data = doc.data().deepCopy(); applySeries(data, input); unique("series", id, data);
         Map<String,List<ObjectNode>> exposure = visibility.seriesExposure(data); media.preflight(exposure, confirmations(input));
-        store.update("series", id, revision, data); media.recordPublicExposure(exposure.keySet()); advance(collection); return adminSeries(id);
+        store.update("series", id, revision, data); media.recordPublicExposure(exposure.keySet()); advance(collection); audit.record("series.update", id, "succeeded", Jsons.object()); return adminSeries(id);
     }
     private void applySeries(ObjectNode data, ObjectNode input) {
         allowed(input, Set.of("name", "slug", "coverMediaId", "intro", "visible", "confirmPublicMediaIds"));
@@ -128,9 +130,9 @@ public class OrganizationService {
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public ObjectNode members(String id, String revision, ObjectNode input) {
         allowed(input, Set.of("contentIds")); Document collection = lockCollection("series"); Document doc = store.lock("series", id);
         List<String> ids = validateContentIds(input.path("contentIds"), null); ObjectNode data = doc.data().deepCopy(); var array = data.putArray("contentIds"); ids.forEach(array::add);
-        store.update("series", id, revision, data); advance(collection); return adminSeries(id);
+        store.update("series", id, revision, data); advance(collection); audit.record("series.members", id, "succeeded", Jsons.object().put("count", ids.size())); return adminSeries(id);
     }
-    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteSeries(String id, String revision) { Document collection = lockCollection("series"); store.lock("series", id); store.delete("series", id, revision); advance(collection); }
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteSeries(String id, String revision) { Document collection = lockCollection("series"); store.lock("series", id); store.delete("series", id, revision); advance(collection); audit.record("series.delete", id, "succeeded", Jsons.object()); }
     public ObjectNode publicSeries(String id, int page, int size, HttpServletRequest request) {
         Document doc = require("series", id);
         if (!doc.data().path("visible").asBoolean(false)) throw new ApiException(404, "NOT_FOUND", "Series not found");
@@ -143,10 +145,12 @@ public class OrganizationService {
         String cover = doc.data().path("coverMediaId").asText(""); if (!cover.isBlank()) result.set("cover", media.publicMedia(cover)); return result;
     }
     public List<ObjectNode> cards(JsonNode ids, HttpServletRequest request) {
-        ContentReader reader = readers.getIfAvailable();
-        if (reader == null) throw new ApiException(503, "CONTENT_UNAVAILABLE", "Content reader is unavailable");
         List<ObjectNode> result = new ArrayList<>();
-        for (JsonNode id : ids) store.find("content", id.asText()).filter(d -> "published".equals(d.data().path("status").asText()) && d.data().path("liveVersion").isObject()).ifPresent(d -> result.add(reader.publicCard(d, request)));
+        for (JsonNode id : ids) store.find("content", id.asText()).filter(d -> "published".equals(d.data().path("status").asText()) && d.data().path("liveVersion").isObject()).ifPresent(d -> {
+            ContentReader reader = readers.getIfAvailable();
+            if (reader == null) throw new ApiException(503, "CONTENT_UNAVAILABLE", "Content reader is unavailable");
+            result.add(reader.publicCard(d, request));
+        });
         return result;
     }
     private void unique(String kind, String id, ObjectNode data) {
@@ -168,7 +172,7 @@ public class OrganizationService {
         JsonNode value = input.path(field); if (!value.isTextual() || value.asText().length() > max || (required && value.asText().isBlank())) throw invalid("Invalid " + field); return value.asText().trim();
     }
     private static String slug(JsonNode value) { if (!value.isTextual() || value.asText().length() > 120 || !value.asText().matches("[a-z0-9]+(?:-[a-z0-9]+)*")) throw invalid("Invalid slug"); return value.asText(); }
-    private static void checkRevision(Document doc, String revision) { if (revision == null || revision.isBlank()) throw new ApiException(428, "PRECONDITION_REQUIRED", "If-Match is required"); if (!doc.revision().equals(revision)) throw new ApiException(409, "VERSION_CONFLICT", "Resource changed"); }
+    private static void checkRevision(Document doc, String revision) { if (revision == null || revision.isBlank()) throw new ApiException(428, "REVISION_REQUIRED", "If-Match is required"); if (!doc.revision().equals(revision)) throw new ApiException(409, "VERSION_CONFLICT", "Resource changed"); }
     private static List<ObjectNode> slice(List<ObjectNode> items, int page, int size) { return items.subList((int) Math.min((page - 1L) * size, items.size()), (int) Math.min((long) page * size, items.size())); }
     public static ApiException invalid(String message) { return new ApiException(422, "VALIDATION_FAILED", message); }
 }

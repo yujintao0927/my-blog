@@ -24,9 +24,10 @@ public class MediaService implements ContentMediaPolicy {
     private final MediaVisibilityService visibility;
     private final Path root;
     private final Clock clock;
-    public MediaService(DocumentStore store, MediaVisibilityService visibility, Clock clock,
+    private final AuditSink audit;
+    public MediaService(DocumentStore store, MediaVisibilityService visibility, Clock clock, AuditSink audit,
                         @Value("${blog.data-dir:${BLOG_DATA_DIR:./data}}") String dataDir) {
-        this.store = store; this.visibility = visibility; this.clock = clock;
+        this.store = store; this.visibility = visibility; this.clock = clock; this.audit = audit;
         this.root = Path.of(dataDir).toAbsolutePath().normalize().resolve("uploads");
     }
     public ObjectNode uploadPolicy() {
@@ -87,9 +88,11 @@ public class MediaService implements ContentMediaPolicy {
                 } catch (IOException cleanup) { data.put("lastError", "File processing failed; temporary cleanup pending"); }
             }
             store.update("media", id, doc.revision(), data);
+            audit.record("media.upload", id, "failed", Jsons.object().put("status", "failed"));
             throw new ApiException(422, "MEDIA_PROCESSING_FAILED", "File processing failed");
         }
         data.put("status", "ready"); store.update("media", id, doc.revision(), data);
+        audit.record("media.upload", id, "succeeded", Jsons.object().put("mediaId", id));
         return admin(id);
     }
     private String detect(byte[] bytes) {
@@ -144,10 +147,11 @@ public class MediaService implements ContentMediaPolicy {
         if (patch.size() != 1 || !patch.has("description") || !patch.path("description").isTextual()) throw invalid("Only description may be changed");
         checkDescription(patch.path("description").asText());
         Document doc = store.lock("media", id); ObjectNode data = doc.data().deepCopy(); data.set("description", patch.get("description"));
-        store.update("media", id, revision, data); return admin(id);
+        store.update("media", id, revision, data); audit.record("media.update", id, "succeeded", Jsons.object()); return admin(id);
     }
     @Transactional(noRollbackFor = ApiException.class)
     public void delete(String id, String revision, ObjectNode confirmation) {
+        if (revision == null || revision.isBlank()) throw new ApiException(428, "REVISION_REQUIRED", "If-Match is required");
         Document doc = store.lock("media", id);
         // Check revision before exposing references or touching bytes.
         if (!doc.revision().equals(revision)) throw new ApiException(409, "VERSION_CONFLICT", "Resource changed");
@@ -163,6 +167,8 @@ public class MediaService implements ContentMediaPolicy {
         // Tombstone first. The file route cannot serve deleted or partially removed files.
         ObjectNode data = doc.data().deepCopy().put("status", "deleted").put("deletedAt", clock.instant().toString());
         store.update("media", id, revision, data);
+        // Audit availability is checked before any irreversible filesystem operation.
+        audit.record("media.delete", id, "succeeded", Jsons.object().put("mediaId", id));
         try {
             Path dir = directory(id);
             for (String variant : List.of("original", "display", "thumbnail")) Files.deleteIfExists(dir.resolve(variant));
@@ -172,6 +178,7 @@ public class MediaService implements ContentMediaPolicy {
             Document latest = store.find("media", id).orElseThrow();
             ObjectNode failed = latest.data().deepCopy().put("status", "delete_failed").put("lastError", "File cleanup failed; retry deletion");
             store.update("media", id, latest.revision(), failed);
+            audit.record("media.cleanup", id, "failed", Jsons.object().put("mediaId", id));
             throw new ApiException(500, "MEDIA_DELETE_FAILED", "File cleanup failed; its unavailable state has been recorded");
         }
     }
@@ -233,8 +240,8 @@ public class MediaService implements ContentMediaPolicy {
     public record FileData(byte[] bytes, String mime, String name) {}
     public FileData file(String id, String variant, String context, HttpServletRequest request) {
         Document doc = require(id);
-        if (!visibility.canRead(id, context, request)) throw new ApiException(403, "MEDIA_FORBIDDEN", "Media is not accessible");
         if (!"ready".equals(doc.data().path("status").asText())) throw new ApiException(404, "NOT_FOUND", "Media is unavailable");
+        if (!visibility.canRead(id, context, request)) throw new ApiException(403, "MEDIA_FORBIDDEN", "Media is not accessible");
         if (!Set.of("original", "display", "thumbnail").contains(variant)) throw new ApiException(400, "INVALID_VARIANT", "Invalid media variant");
         JsonNode metadata = null;
         for (JsonNode candidate : doc.data().path("variants")) if (variant.equals(candidate.path("name").asText())) metadata = candidate;

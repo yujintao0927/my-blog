@@ -18,6 +18,7 @@ class MediaOrganizationTest extends MySqlIntegrationSupport {
     @org.springframework.test.context.DynamicPropertySource
     static void mediaData(org.springframework.test.context.DynamicPropertyRegistry properties) { properties.add("blog.data-dir", () -> TEST_DATA.toString()); }
     @MockitoBean com.myblog.security.AuthService auth;
+    @MockitoBean AuditSink audit;
     @Autowired MediaService media;
     @Autowired DocumentStore store;
     @Autowired OrganizationService organization;
@@ -159,5 +160,33 @@ class MediaOrganizationTest extends MySqlIntegrationSupport {
         assertEquals(1920, display.getWidth()); assertEquals(960, display.getHeight());
         var thumbnail = javax.imageio.ImageIO.read(TEST_DATA.resolve("uploads").resolve(id).resolve("thumbnail").toFile());
         assertEquals(320, thumbnail.getWidth()); assertEquals(160, thumbnail.getHeight());
+    }
+    @Test void mediaLookingTitleOrSummaryIsNotAnActualContentReference() throws Exception {
+        String id = upload();
+        store.create("content", Jsons.id("c_"), json("{\"status\":\"published\",\"accessMode\":\"public\",\"liveVersion\":{\"title\":\"media:" + id + "\",\"summary\":\"media:" + id + "\",\"bodyMarkdown\":\"No file here\"}}"));
+        assertEquals("private", media.admin(id).path("visibility").asText());
+        assertEquals(0, media.admin(id).path("references").size());
+        assertEquals(403, assertThrows(ApiException.class, () -> media.file(id, "original", null, new MockHttpServletRequest())).getStatus());
+    }
+    @Test void tombstonedMediaReturnsNotFoundAndMissingRevisionIs428() {
+        String id = upload();
+        assertEquals(428, assertThrows(ApiException.class, () -> media.delete(id, null, Jsons.object())).getStatus());
+        media.delete(id, media.admin(id).path("revision").asText(), Jsons.object());
+        assertEquals(404, assertThrows(ApiException.class, () -> media.file(id, "original", null, new MockHttpServletRequest())).getStatus());
+    }
+    @Test void auditFailureRollsBackProfileAndPublicExposureInTheSameTransaction() throws Exception {
+        String id = upload(); ObjectNode before = profile.adminProfile();
+        org.mockito.Mockito.doThrow(new IllegalStateException("audit unavailable")).when(audit).record(org.mockito.ArgumentMatchers.eq("profile.update"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+        ObjectNode patch = json("{\"resume\":{\"mediaId\":\"" + id + "\",\"downloadEnabled\":true},\"confirmPublicMediaIds\":[\"" + id + "\"]}");
+        assertThrows(IllegalStateException.class, () -> profile.updateProfile(before.path("revision").asText(), patch));
+        assertEquals(before, profile.adminProfile());
+        assertFalse(store.find("media", id).orElseThrow().data().path("everPublic").asBoolean());
+        assertEquals("private", media.admin(id).path("visibility").asText());
+    }
+    @Test void emptyVisibleSeriesHasAnEmptyDirectoryWithoutInventingContent() throws Exception {
+        ObjectNode created = organization.createSeries(json("{\"name\":\"Empty " + UUID.randomUUID() + "\",\"visible\":true}"));
+        ObjectNode result = organization.publicSeries(created.path("id").asText(), 1, 20, new MockHttpServletRequest());
+        assertEquals(0, result.path("data").path("items").size());
+        assertEquals(0, result.path("page").path("total").asInt());
     }
 }

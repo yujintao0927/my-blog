@@ -17,7 +17,13 @@ class MediaOrganizationTest extends MySqlIntegrationSupport {
     @org.springframework.test.context.DynamicPropertySource
     static void mediaData(org.springframework.test.context.DynamicPropertyRegistry properties) { properties.add("blog.data-dir", () -> TEST_DATA.toString()); }
     @Autowired ControlledAudit audit;
-    @org.junit.jupiter.api.AfterEach void resetAuditFailure() { audit.failAction = null; }
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @org.junit.jupiter.api.AfterEach void resetAuditFailure() {
+        audit.failAction = null;
+        // Deliberately partial content fixtures exercise media references only. They must not
+        // survive Surefire into real content/RSS integration tests in the same owned database.
+        jdbc.update("DELETE FROM blog_documents");
+    }
     @org.springframework.boot.test.context.TestConfiguration
     static class AuditFailureConfig {
         @org.springframework.context.annotation.Bean @org.springframework.context.annotation.Primary

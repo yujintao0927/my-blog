@@ -2,7 +2,6 @@ package com.myblog.content;
 
 import com.myblog.core.*;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -14,7 +13,6 @@ import static org.awaitility.Awaitility.await;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={"blog.content.scheduler-enabled=true", "blog.content.scheduler-delay-ms=100"})
 @Import(ContentLifecycleIT.Dependencies.class)
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
-@EnabledIfEnvironmentVariable(named="BLOG_TEST_DB_URL", matches=".+")
 class ContentBackgroundIT extends MySqlIntegrationSupport {
     @Autowired ContentService contents;
     @Autowired DocumentStore store;

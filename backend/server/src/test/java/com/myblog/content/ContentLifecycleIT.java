@@ -6,7 +6,6 @@ import com.myblog.core.Document;
 import com.myblog.core.DocumentStore;
 import com.myblog.core.ContentMediaPolicy;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -27,7 +26,6 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Real MySQL persistence and row locks; media file behavior belongs to media's suite. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties="blog.content.scheduler-enabled=false")
-@EnabledIfEnvironmentVariable(named = "BLOG_TEST_DB_URL", matches = ".+")
 class ContentLifecycleIT extends com.myblog.core.MySqlIntegrationSupport {
     @Autowired ContentService contents;
     @Autowired DocumentStore store;

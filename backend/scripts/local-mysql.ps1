@@ -14,6 +14,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($MavenArguments | Where-Object { $_ -match '^spring-boot:(run|start)$' }) {
+    throw 'This script owns disposable verification data. Use start-local.ps1 for persistent development data.'
+}
 $values = @{}
 foreach ($line in [IO.File]::ReadAllLines($ServicesFile)) {
     if ($line -match '^\s*(host|port|username|password)\s*=\s*(.+?)\s*$') {

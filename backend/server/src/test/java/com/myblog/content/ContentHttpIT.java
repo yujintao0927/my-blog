@@ -7,7 +7,6 @@ import com.myblog.core.*;
 import com.myblog.security.Passwords;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -19,7 +18,6 @@ import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties="blog.content.scheduler-enabled=false")
 @Import(ContentLifecycleIT.Dependencies.class)
-@EnabledIfEnvironmentVariable(named="BLOG_TEST_DB_URL", matches=".+")
 class ContentHttpIT extends MySqlIntegrationSupport {
     @LocalServerPort int port;
     @Autowired DocumentStore store;

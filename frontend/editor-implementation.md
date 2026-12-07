@@ -2,7 +2,7 @@
 
 日期：2026-12-07；工作区：`D:/orca/workspaces/my-blog/frontend-editor`；分支：`yujintao0927/frontend-editor`。
 
-当前状态（2026-12-08）：第 7 节追加日期、技术栈与组织字段修复，包含新的产品代码差异，须重新由 frontend reviewer 验收；此前 `71a2f4d` 的通过不自动覆盖本轮。
+当前状态（2026-12-08）：frontend reviewer 已明确通过第 7 节字段修复 `f7f4d7a`，取代 `71a2f4d` 作为产品代码集成候选；第 8 节仅补内容列表页回归测试和本记录，产品代码无变化，测试增量另行提交复核。
 
 ## 1. 基线、提交与范围
 
@@ -299,3 +299,52 @@ Route (app)
 未覆盖项和风险继续沿第 4 节：真实 API、原生日期组件的跨浏览器/输入法交互、移动视觉/读屏和整站集成尚未验收；输入非法日期只在当前组件保留，不写成不合法的服务器字段或恢复稿。此次没有改变 API 第 10 节草案假设，服务器仍负责正式发布校验和权限。Next 生成的 next-env.d.ts 改动已单独核对并还原，不提交。
 
 develop 后端 reviewer 在 `msg_5dd3b2a74245` 明确其不验收 frontend；此后只向既有 frontend reviewer（终端 `term_67d8d6e9-7ae7-4d6a-8998-758daa609cbe`）和 frontend 协调者提交本轮材料。等待新产品差异明确验收通过前，不创建或合并 PR，不将旧验收扩大为本轮验收。
+
+## 8. 内容列表集合响应回归（2026-12-08）
+
+用户再次指出内容列表页也需验证集合形状。已核对 `app/admin/contents/page.tsx` 与 `features/editor/fields.tsx`，两处均已是 `useResource<{items: NamedItem[]; revision?: string}>`，分类和标签均读取 `.data?.items`。本轮不重复修改已正确的产品实现。
+
+新增 `app/admin/contents/page.test.tsx`：通过真实共享 api/useResource 的 fetch 请求边界注入 `/admin/categories` 和 `/admin/tags` 的 `{data:{items:[...],revision}}` envelope，断言分类选项和标签复选框正常渲染；实际选择后验证 contents 请求带 categoryId 与重复 tagIds 查询参数，并正常显示列表空态。若任一处回退数组假设，页面无法通过此测试。
+
+本轮基线 `f7f4d7aa58896e0c1d79457556ab251b887d1e62`；差异仅新增上述测试文件和更新本记录。产品代码仍为 f7f4d7a，构建证据沿第 7 节，测试/类型检查在当前工作区重跑。原始输出（运行目录仍为本工作区 frontend/app）：
+
+`npm test -- src/app/admin/contents/page.test.tsx`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run src/app/admin/contents/page.test.tsx
+
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-editor/frontend/app
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:03:46
+   Duration  2.15s (environment 68%, import 20%, tests 8%, transform 4%)
+```
+
+`npm run typecheck`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
+`npm test`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-editor/frontend/app
+
+
+ Test Files  11 passed (11)
+      Tests  67 passed (67)
+   Start at  00:03:50
+   Duration  6.76s (environment 63%, import 28%, tests 9%, transform 1%)
+```
+
+frontend reviewer 在 `msg_e2ed77084562` 明确复核通过 f7f4d7a，并在本工作区独立运行 66 项测试、typecheck、build；仍仅 editor 子工作区，不是整站/最终 PR 通过。其要求协调者集成该产品代码与 public/admin、共享 fixture 消费者测试后提交最终 SHA。此次仅新增的列表回归继续单独提交 reviewer 和协调者；所有真实 API/浏览器/读屏/服务端安全未覆盖项及 API 第 10 节假设维持不变。

@@ -67,7 +67,7 @@ function Clear-OwnedTestRun([string]$RunId) {
 if ($CleanupRun) { Clear-OwnedTestRun $CleanupRun; return }
 
 $runId = [guid]::NewGuid().ToString('N')
-if (-not $TestDatabase) { $TestDatabase = 'my_blog_test_' + $runId }
+if (-not $TestDatabase) { $TestDatabase = 'my_blog_test_acceptance_' + $runId }
 if ($Database -eq $TestDatabase) { throw 'Development and test databases must differ' }
 $runRoot = Join-Path $runsRoot $runId
 New-Item -ItemType Directory -Path $runRoot -Force | Out-Null

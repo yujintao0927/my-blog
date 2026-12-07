@@ -16,7 +16,7 @@ import java.net.http.*;
 import java.util.Map;
 import static org.assertj.core.api.Assertions.*;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties="blog.content.scheduler-enabled=false")
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={"blog.content.scheduler-enabled=false", "blog.jobs.enabled=false"})
 @Import(ContentLifecycleIT.Dependencies.class)
 class ContentHttpIT extends MySqlIntegrationSupport {
     @LocalServerPort int port;

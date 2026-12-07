@@ -16,7 +16,7 @@ $env:BLOG_BACKUP_DIR = Join-Path $acceptanceEnvironmentRoot 'backups'
 & $env:BLOG_MAVEN -f backend/server/pom.xml verify '-Dit.test=CrossDomainAcceptanceIT'
 ```
 
-根工作区统一全套运行必须选择本验收专用库前缀，例如 `./backend/scripts/local-mysql.ps1 -TestDatabase ('my_blog_test_acceptance_' + [guid]::NewGuid().ToString('N'))`；脚本默认的普通 `my_blog_test_<id>` 会被本验收主动拒绝，以防误清其他任务库。验收自己的随机目录另记于 fixture.txt，根脚本的清理不覆盖系统临时目录中的这份额外证据根。
+根工作区统一全套运行默认使用本验收专用库前缀：`./backend/scripts/local-mysql.ps1` 自动生成 `my_blog_test_acceptance_<随机标识>`；也可显式传同前缀 TestDatabase。普通 `my_blog_test_<id>` 会被本验收拒绝。最终根集成将验收目录置于脚本拥有的 BLOG_DATA_DIR 下，随本次 runtime 根清理；最初独立工作区运行的额外系统临时根仅作为历史证据记录，不混作根脚本清理结果。
 
 `target/acceptance-coverage.tsv` 由执行期间实际完成的 HTTP 请求生成，`target/acceptance-fixture.txt` 记录拥有的测试库和随机运行/备份根，不含连接密码。路径被请求、收到预期失败和完整业务场景成功是三种不同证据；仅收到 401/404/409 不代表成功路径通过。失败场景标 FAILED，未请求端点标 NOT_REQUESTED。目录、数据库及输出保留供协调者复核，清理由其显式处理。
 

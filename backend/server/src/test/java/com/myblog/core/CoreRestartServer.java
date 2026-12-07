@@ -14,7 +14,8 @@ public class CoreRestartServer {
             throw new IllegalStateException("Isolated test database required");
         }
         var context = new SpringApplicationBuilder(BlogApplication.class, IdempotencyIT.Endpoints.class)
-                .properties("server.port=0", "spring.main.banner-mode=off", "logging.level.root=ERROR").run();
+                .properties("server.port=0", "spring.main.banner-mode=off", "logging.level.root=ERROR",
+                        "blog.content.scheduler-enabled=false", "blog.jobs.enabled=false").run();
         int port = ((WebServerApplicationContext) context).getWebServer().getPort();
         Files.writeString(Path.of(System.getenv("BLOG_CORE_TEST_PORT_FILE")), Integer.toString(port));
     }

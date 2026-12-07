@@ -11,8 +11,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@org.springframework.context.annotation.Import(MediaOrganizationTest.AuditFailureConfig.class)
-class MediaOrganizationTest extends MySqlIntegrationSupport {
+@org.springframework.context.annotation.Import(MediaOrganizationIT.AuditFailureConfig.class)
+class MediaOrganizationIT extends MySqlIntegrationSupport {
     static final java.nio.file.Path TEST_DATA = MediaTestStorage.root();
     @org.springframework.test.context.DynamicPropertySource
     static void mediaData(org.springframework.test.context.DynamicPropertyRegistry properties) { properties.add("blog.data-dir", () -> TEST_DATA.toString()); }

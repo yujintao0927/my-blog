@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
 import static org.assertj.core.api.Assertions.*;
 
 /** Real MySQL persistence and row locks; media file behavior belongs to media's suite. */
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties="blog.content.scheduler-enabled=false")
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={"blog.content.scheduler-enabled=false", "blog.jobs.enabled=false"})
 class ContentLifecycleIT extends com.myblog.core.MySqlIntegrationSupport {
     @Autowired ContentService contents;
     @Autowired DocumentStore store;

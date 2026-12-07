@@ -6,7 +6,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** Random-port HTTP and a caller-created, explicitly isolated MySQL database. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"blog.content.scheduler-enabled=false", "blog.jobs.enabled=false"})
 public abstract class MySqlIntegrationSupport {
     @DynamicPropertySource
     static void isolatedDatabase(DynamicPropertyRegistry properties) {

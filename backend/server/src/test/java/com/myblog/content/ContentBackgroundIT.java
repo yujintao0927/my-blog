@@ -10,7 +10,7 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.*;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={"blog.content.scheduler-enabled=true", "blog.content.scheduler-delay-ms=100"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={"blog.content.scheduler-enabled=true", "blog.content.scheduler-delay-ms=100", "blog.jobs.enabled=false"})
 @Import(ContentLifecycleIT.Dependencies.class)
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class ContentBackgroundIT extends MySqlIntegrationSupport {

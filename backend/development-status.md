@@ -48,18 +48,20 @@ reviewer 消息 `msg_b4e5a2c827e7` 曾报告双门禁对齐，但随后用户直
 
 | 工作区 | 分支 | Orca session | 交付物与状态 |
 | --- | --- | --- | --- |
-| develop | yujintao0927/develop | 728b2737-fefe-4add-be52-e1e5e914a863 | 后端协调、后续公共基础和集成；尚无产品实现 |
+| develop | yujintao0927/develop | 728b2737-fefe-4add-be52-e1e5e914a863 | 已集成77端点实现、本地备份恢复与导出；整体验证和新ZCode review进行中 |
 | api-audit | yujintao0927/api-audit | 03f96135-8a89-4804-889a-5e77f72cd63b | 分析完成；完整报告见 api-audit-report.md，补充任务仅新增该报告 |
 | test-audit | yujintao0927/test-audit | a8fce225-862e-4ebc-8346-5c503d01a69a | 只读验收设计已返回，见 test-audit-summary.md |
-| backend-core-dev | yujintao0927/backend-core-dev | dispatch ctx_deb488349966 | Maven、MySQL 持久化、HTTP 共用协议与账号安全；基线 a0a7f12，开发中 |
-| backend-content-dev | yujintao0927/backend-content-dev | dispatch ctx_bec224ec679b | 内容生命周期、公开投影、解锁、计划、历史回收与稳定链接；基线 a0a7f12，开发中 |
-| backend-media-dev | yujintao0927/backend-media-dev | dispatch ctx_02571e5a0128 | 媒体与访问、分类标签精选专题、资料站点；基线 a0a7f12，开发中 |
+| backend-core-dev | yujintao0927/backend-core-dev | ee1c931a-451d-487d-b605-aedcf26f12e4 | 基线a0a7f12；core提交b486006/0ef90e3/3272917，追加独立验收d3c5ce4；均已集成 |
+| backend-content-dev | yujintao0927/backend-content-dev | 193f97e3-77fb-47c7-a064-e4b35d4289b3 | 基线a0a7f12；33端点业务fa97415、阅读计数修复6a0edb9已集成，见server/CONTENT.md |
+| backend-media-dev | yujintao0927/backend-media-dev | b3e5bf31-9028-4b73-af15-76097cd62d55 | 基线a0a7f12；媒体组织资料7bc8272/074e9f4/39842b0已集成，见media-organization-delivery.md |
 
-两个分析工作区均以相同基线创建，不写产品代码。正式实现模块划分将在分析汇总及必要决策明确后记录。
+两个分析工作区仅交分析，后续三个实现子工作区按独立包开发并通过各自测试后交协调者集成。原始worker SHA与develop摘取SHA不同，交付时以develop最终待审SHA和完整diff为准，不把各分支局部通过相加当最终通过。
 
 ## 下一步
 
-技术栈与本地数据库授权已收到，三条实现工作线已启动。协调者整合公共基础与业务，补齐运维备份导出及整体验收；完成后向新 develop reviewer 提交固定 SHA 与真实测试证据。测试设计、文档检查与历史原型测试均不代表后端功能通过。
+实现已整合，根工作区clean verify已通过：18单元、103集成、7 API验收，失败/错误/跳过均0；77/77端点被实际请求（schedule/retry仅拒绝边界，不据覆盖率宣称所有成功路径通过）。原始输出、源码哈希和限制见 [本地验收材料](verification/2026-12-08-review-package.md)。新ZCode最终review仍待明确结论，未据测试绿提前提PR。
+
+本地后端已用独立runtime jar在http://127.0.0.1:8080启动；浏览器Origin为http://127.0.0.1:3173，已通知前端独立联调。开发管理员由CLI init创建，凭据只在忽略目录backend/.local/development/admin-credentials.json且限制当前用户ACL，未在聊天/源码中披露。MySQL运行在既有mysql-dev容器，未重建容器、未接触服务器部署。
 
 §10 的 D1–D13 与接缝 A–M 的逐项决策状态见 [决策登记](api-audit-report.md#实现前决策登记)。技术栈确认后，必须为 21 项矩阵和 8 组实验登记实际环境、隔离数据准备、测试文件、可执行命令及原始输出；未执行项保持未执行状态。
 

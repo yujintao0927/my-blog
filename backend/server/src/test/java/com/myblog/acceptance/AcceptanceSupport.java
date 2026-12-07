@@ -146,7 +146,11 @@ abstract class AcceptanceSupport extends com.myblog.core.MySqlIntegrationSupport
     static String revision(ObjectNode value) { return value.path("revision").asText(); }
     static String safePath(String path) { return path.split("\\?", 2)[0]; }
     static Path temporaryRoot() {
-        try { return Files.createTempDirectory("my-blog-acceptance-fixture-").toRealPath(); }
+        try {
+            String ownedRuntime = System.getenv("BLOG_DATA_DIR");
+            if (ownedRuntime == null || ownedRuntime.isBlank()) throw new IOException("Use the owned local verification script to provide BLOG_DATA_DIR");
+            return Files.createDirectories(Path.of(ownedRuntime).resolve("acceptance-fixture-" + UUID.randomUUID())).toRealPath();
+        }
         catch (IOException ex) { throw new ExceptionInInitializerError(ex); }
     }
     static class Actor {

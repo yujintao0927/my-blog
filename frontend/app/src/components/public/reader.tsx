@@ -7,7 +7,7 @@ import { safeUrl } from '@/lib/safe-url';
 import type { PublicCard, ReadableContent } from '@/lib/types';
 import { cardTitle, type PublicMetadata, type PublicNavigation } from '@/lib/public';
 import { Markdown } from '@/components/markdown';
-import { Loading, Notice } from '@/components/ui';
+import { Loading, Notice, Pagination } from '@/components/ui';
 import { Card } from './cards';
 import { PublicImage } from './image';
 import { publicDate, publicImage } from '@/lib/public';
@@ -26,7 +26,9 @@ export function Reader({metadata: initialMetadata, body: initialBody, bodyError,
   const id = encodeURIComponent(initialMetadata.id); const endpoint = `/contents/${id}`;
   const navigation = useResource<PublicNavigation>(`${endpoint}/navigation${seriesId ? `?seriesId=${encodeURIComponent(seriesId)}` : ''}`);
   const directoryId = seriesId || metadata.series?.[0]?.id;
-  const directory = useResource<{name: string; items: PublicCard[]}>(directoryId ? `/series/${encodeURIComponent(directoryId)}?page=1&pageSize=100` : null);
+  const [directoryPosition, setDirectoryPosition] = useState({id: directoryId, number: 1});
+  const directoryPage = directoryPosition.id === directoryId ? directoryPosition.number : 1;
+  const directory = useResource<{name: string; items: PublicCard[]}>(directoryId ? `/series/${encodeURIComponent(directoryId)}?page=${directoryPage}&pageSize=100` : null);
   const relock = useCallback(() => {setBody(undefined); setToc([]); setExpiresAt(undefined); setMetadata(current => ({...current, locked: true}));}, []);
   const refresh = useCallback(async (password?: string) => {
     active.current?.abort(); const controller = new AbortController(); active.current = controller;
@@ -107,6 +109,7 @@ export function Reader({metadata: initialMetadata, body: initialBody, bodyError,
     {metadata.series?.length ? <nav aria-label="所属专题">{metadata.series.map(series => <Link key={series.id} href={`/series/${encodeURIComponent(series.id)}`}>{series.name}</Link>)}</nav> : null}
     {directoryId && <section aria-label="专题目录"><h2>{directory.data?.name || '专题目录'}</h2>
       {directory.loading ? <Loading /> : directory.error ? <Notice error={directory.error} retry={directory.reload} /> : directory.data?.items.map(card => <Card key={card.id} card={card} context={directoryId} />)}
+      {directory.page && <Pagination page={directory.page.number} size={directory.page.size} total={directory.page.total} onChange={number => setDirectoryPosition({id: directoryId, number})} />}
       <Link href={`/series/${encodeURIComponent(directoryId)}`}>完整专题目录</Link>
     </section>}
     <section aria-label={seriesId ? '专题内翻阅' : '内容翻阅'}>

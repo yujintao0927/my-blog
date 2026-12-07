@@ -10,7 +10,7 @@ export function Card({card, context}: {card: PublicCard; context?: string}) {
     <div><p className="muted">{typeLabels[card.type]} · <time dateTime={card.publishedAt}>{publicDate(card.publishedAt)}</time>{card.locked && ' · 需密码'}</p>
       <h2><Link prefetch={false} href={`${contentUrl(card)}${context ? `?seriesId=${encodeURIComponent(context)}` : ''}`}>{cardTitle(card)}</Link></h2>
       {card.summary && <p>{card.summary}</p>}
-      <p className="muted">{[card.category?.name, ...card.tags.map(tag => tag.name)].filter(Boolean).join(' / ')}</p>
+      <p className="muted">{[card.category?.name, ...(Array.isArray(card.tags) ? card.tags : []).map(tag => tag.name)].filter(Boolean).join(' / ')}</p>
     </div>
   </article>;
 }

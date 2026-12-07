@@ -51,6 +51,26 @@ describe('public rendering', () => {
     expect(screen.getByRole('link', {name: '查看短记录'}).getAttribute('href')).toBe('/c/one');
     fireEvent.error(screen.getByAltText('内容封面')); expect(screen.getByText('图片暂不可用')).toBeTruthy();
   });
+  it('renders a public card when the API omits optional tags', () => {
+    render(<Card card={{...card, tags: undefined} as unknown as PublicMetadata} />);
+    expect(screen.getByRole('link', {name: '查看短记录'})).toBeTruthy();
+  });
+  it('paginates the full series directory inside the locked reader without opening members', async () => {
+    const fallback = fetcher.getMockImplementation()! as (input: RequestInfo | URL) => Promise<Response>;
+    fetcher.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (!url.includes('/series/')) return fallback(input);
+      const number = new URL(url, 'https://blog.test').searchParams.get('page') === '2' ? 2 : 1;
+      return new Response(JSON.stringify({data: {name: '专题', items: [{...card, id: `member${number}`, slug: `member${number}`, title: `Member ${number}`}]}, page: {number, size: 100, total: 101}}));
+    });
+    render(<Reader metadata={{...card, series: [{id: 's1', name: '专题'}]}} />);
+    await screen.findByRole('link', {name: 'Member 1'});
+    expect((screen.getByRole('button', {name: '上一页'}) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', {name: '下一页'}));
+    await screen.findByRole('link', {name: 'Member 2'});
+    expect((screen.getByRole('button', {name: '下一页'}) as HTMLButtonElement).disabled).toBe(true);
+    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/body'))).toBe(false);
+  });
   it('locked mount never requests body or reads', async () => {
     render(<Reader metadata={card} />); await waitFor(() => expect(fetcher).toHaveBeenCalled());
     expect(fetcher.mock.calls.every(([url]) => !String(url).endsWith('/body') && !String(url).endsWith('/reads'))).toBe(true);

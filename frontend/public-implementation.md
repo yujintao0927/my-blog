@@ -2,6 +2,8 @@
 
 日期：2026-12-07。公开子工作区实现完成；只作为集成候选，不代表整站、真实 API 或安全验收完成。未创建 PR、未合并主线、未部署。
 
+最新预审修订代码为 `55df9d8ce1e5aabf23eb4e42e39a025f3b979d07`，检查及逐项回复见第7节；第6节的通过结论仅属于先前 `60ac1a3`，不自动覆盖本次新增代码，等待指定 reviewer 明确验收。
+
 ## 1. 基线、提交与差异
 
 - 工作区：`D:/orca/workspaces/my-blog/frontend-public`；分支 `yujintao0927/frontend-public`。
@@ -164,3 +166,110 @@ content-type: application/json
 > 集成时不得把 Home/About 回退到 type/kind/projectIds/url/title/period 等旧猜测字段，不得移除 404/reads/SSR/竞态测试。
 
 reviewer自身未做浏览器验收；本worker的有限无服务浏览器检查见上节。跨端reviewer和最终集成验收仍由协调者管理。本次使用 orchestration / orca-cli 技能进行收发与浏览器检查，技能入口为 `C:/Users/28795/.agents/skills/orchestration/SKILL.md` 和 `C:/Users/28795/.agents/skills/orca-cli/SKILL.md`。
+
+## 7. 后续预审逐项核验与修订
+
+本轮用户转来的预审以 `76c8e05` 为基线，其中一些描述来自较早的未完成阶段。当前代码已经过 `60ac1a3` 的公开子工作区审查；本轮核验当前实现后，只补实际剩余缺口，没有重复修改父工作区或共享文件。
+
+### 工作区、提交及差异
+
+- 工作区/分支仍为 `D:/orca/workspaces/my-blog/frontend-public` / `yujintao0927/frontend-public`。
+- 功能主线基线 `7477de3`，派发基线 `76c8e05`，已获准合入共享基线 `1c6eb26`。
+- 最新待审代码：`55df9d8ce1e5aabf23eb4e42e39a025f3b979d07`。
+- 本轮代码 diff：`git diff ef5a709..55df9d8`，7文件、62行新增/9行删除，范围只有 public.ts/public-server.ts 及其测试、public/cards.tsx、public/reader.tsx、public/public.test.tsx。
+- 全部公开实现 diff 仍可从 `git diff 1c6eb26..55df9d8` 审查。随后交接文档提交只改本文件，最终文档SHA在回报消息中提供。
+
+### 七项预审处理
+
+1. **SSR / Suspense**：已在此前 `60ac1a3` 实现，未倒退。首页、About、ContentList、SeriesList都有 async Server Page 先读公开首屏seed，交互组件虽是Client Component，仍使用seed在SSR输出内容。含useSearchParams的列表与专题页面有Suspense，公开layout强制dynamic；当前构建再次通过。阅读页单独服务端解析地址/元信息/正文，locked=true不取正文。现有SSR测试与失败seed/无重复hydrate请求/竞态测试保留。
+2. **canonical绝对同源地址**：API原文只列canonicalUrl，没有冻结相对或绝对形式，不能声称已确认“只返回相对地址”。本次兼容相对`/c/...`及显式`SITE_ORIGIN`同源的绝对http/https地址，统一归一化为本地`/c/...`路径；拒绝异源、携带用户名密码、query/hash或非法路径的目标。没有SITE_ORIGIN时不能推断绝对地址同源，仍拒绝；不把独立API_ORIGIN当站点域名。新增纯函数和server resolve回归，验证跨源不发生跳转。
+3. **专题完整目录**：此前已有阅读页前100条公开卡片及完整专题页入口。本次补阅读页内目录分页，可在正文仍锁定时直接翻阅全部公开成员；分页首尾禁用，成员仍保持逐篇密码，不请求任何成员正文。专题内上下篇继续走`navigation?seriesId=`。新增101条成员分页边界场景，确认切至第二页、下一页禁用且无body请求。
+4. **首页形状/顺序**：已在此前合入共享`site-profile-contracts.ts`，对应后端技术对齐文档`5032cba:backend/api/integration-shapes.md`；只读`id/enabled/items`，没有type/kind/contentIds别名。公开投影在public.ts集中处理。启用分区与显式项目顺序来自服务端site；精选取`contents?featured=true&sort=featuredOrder`，不在客户端另外存维护一份精选集合/顺序；超出首批100项的显式配置按服务端公开分区顺序补足。该超大集合的最终选取/排序协作仍属§10真实联调项。
+5. **无标题、alt、tags**：“查看短记录”只是无标题记录的中性阅读入口/可访问标题，不写回内容、不从正文取标题，不补虚构封面/摘要；原测试保留。封面有公开字段生成的替代文本及坏图占位；正文图alt由共享Markdown读取作者Markdown。本轮Card另外对缺省/非数组tags按空标签显示，覆盖未经过公开投影的navigation/series卡片，新增组件回归。
+6. **测试及搜索边界**：保留锁定→解锁→正文403回锁、改密/到期、公开404、非法条件、分页、SSR元信息及构建测试；本次另补SSR元信息可读但正文403时的回锁测试。前端只编码/发送q，显示“仅搜索标题、类型名称和标签”，不实现本地摘要/正文扫描；**服务端是否只匹配这三类字段尚未用真实API验证**，不能用fetch stub冒充真实搜索/权限验收。
+7. **门禁与未联调**：新代码SHA需重新提交指定reviewer，先前60ac1a3的子工作区通过不代表55df9d8已获接受。未创建/合并PR，未自行合并回frontend；向develop ZCode reviewer及父会话回报后等待明确验收。
+
+### 本轮实际原始输出
+
+运行目录：`D:/orca/workspaces/my-blog/frontend-public/frontend/app`。
+
+先增加三项回归后运行 `npm test -- src/lib/public.test.ts src/components/public/public.test.tsx`，修复前实际失败：
+
+```text
+Test Files  2 failed (2)
+     Tests  3 failed | 31 passed (34)
+normalizes an absolute same-origin canonical without trusting another host:
+  expected undefined to be '/c/hello'
+renders a public card when the API omits optional tags:
+  TypeError: Cannot read properties of undefined (reading 'map')
+paginates the full series directory inside the locked reader without opening members:
+  Unable to find an accessible element with the role "button" and name "下一页"
+```
+
+补实现后，同一命令实际通过34项；再补server resolve/SSR正文403两项并跑全量。中途新测试用getMockImplementation的联合类型导致TS2349，明确回调类型后重跑，没有改断言或关闭类型检查。
+
+最终 `npm test`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-public/frontend/app
+
+ Test Files  12 passed (12)
+      Tests  73 passed (73)
+   Start at  23:55:48
+   Duration  6.31s (environment 75%, import 20%, tests 4%, transform 1%)
+```
+
+最终 `npm run typecheck`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+```
+
+最终 `npm run build`，exit 0：
+
+```text
+> my-blog-frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 47ms
+  Creating an optimized production build ...
+✓ Compiled successfully in 310ms
+  Running TypeScript ...
+  Finished TypeScript in 1852ms ...
+  Collecting page data using 17 workers ...
+  Generating static pages using 17 workers (0/4) ...
+  Generating static pages using 17 workers (1/4)
+  Generating static pages using 17 workers (2/4)
+  Generating static pages using 17 workers (3/4)
+✓ Generating static pages using 17 workers (4/4) in 194ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /about
+├ ○ /admin
+├ ○ /admin/login
+├ ƒ /api/v1/[...path]
+├ ƒ /articles
+├ ƒ /c/[slug]
+├ ƒ /contents
+├ ƒ /notes
+├ ƒ /projects
+├ ƒ /rss.xml
+├ ƒ /series
+├ ƒ /series/[id]
+└ ƒ /sitemap.xml
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```
+
+### 仍未覆盖及风险
+
+第5节真实API、安全与视觉限制全部保留。本轮没有新跑真实HTTP/浏览器验收，也没有实现真实API。测试只验证前端请求/渲染/清除/分页行为，真实Cookie7天、服务端三字段搜索、媒体鉴权、缓存失效、排序与未发布404统一性仍待联调。SITE_ORIGIN必须由部署者提供真实站点源，未配置时绝对canonical保持失败关闭。父工作区最终集成测试及同一fixture的管理/公开配置闭环继续由父会话负责，本轮没有修改其共享文件。

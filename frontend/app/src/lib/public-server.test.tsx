@@ -3,14 +3,15 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 vi.mock('next/headers', () => ({cookies: async () => ({toString: () => 'content=cookie'})}));
 vi.mock('next/navigation', () => ({notFound: () => {throw new Error('HTTP404');}, permanentRedirect: (path: string) => {throw new Error(`HTTP308:${path}`);}}));
-import { contentMetadata, publicDetail, publicSeed } from './public-server';
+import { contentMetadata, publicDetail, publicSeed, resolvePublic } from './public-server';
 import Page from '../app/(public)/c/[slug]/page';
 const card = {id: 'c1', type: 'note', slug: 'one', url: '/c/one', tags: [], publishedAt: '2026-12-07', accessMode: 'password', locked: true} as const;
 let locked = true; let status = 200; let redirected = false;
+let canonicalUrl = '/c/one'; let bodyStatus = 200;
 let fetcher: ReturnType<typeof vi.fn>;
 beforeEach(() => {
-  vi.stubEnv('API_ORIGIN', 'https://api.test'); locked = true; status = 200; redirected = false;
-  fetcher = vi.fn(async (url: string) => new Response(JSON.stringify({data: url.includes('/links/resolve') ? {contentId: 'c1', canonicalUrl: '/c/one', redirected} : url.endsWith('/body') ? {...card, locked: false, bodyMarkdown: 'SSR saved content'} : {...card, locked}}), {status, headers: {'Content-Type': 'application/json'}}));
+  vi.stubEnv('API_ORIGIN', 'https://api.test'); locked = true; status = 200; redirected = false; canonicalUrl = '/c/one'; bodyStatus = 200;
+  fetcher = vi.fn(async (url: string) => new Response(JSON.stringify({data: url.includes('/links/resolve') ? {contentId: 'c1', canonicalUrl, redirected} : url.endsWith('/body') ? {...card, locked: false, bodyMarkdown: 'SSR saved content'} : {...card, locked}}), {status: url.endsWith('/body') ? bodyStatus : status, headers: {'Content-Type': 'application/json'}}));
   vi.stubGlobal('fetch', fetcher);
 });
 afterEach(() => {vi.unstubAllGlobals(); vi.unstubAllEnvs();});
@@ -27,6 +28,16 @@ it('old slug issues a permanent redirect before loading metadata/body', async ()
   redirected = true;
   await expect(Page({params: Promise.resolve({slug: 'old'}), searchParams: Promise.resolve({})})).rejects.toThrow('HTTP308:/c/one');
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('normalizes absolute canonical only against configured site origin, never API origin', async () => {
+  canonicalUrl = 'https://blog.test/c/one'; vi.stubEnv('SITE_ORIGIN', 'https://blog.test');
+  expect((await resolvePublic('one')).canonicalUrl).toBe('/c/one');
+  canonicalUrl = 'https://api.test/c/one'; await expect(resolvePublic('one')).rejects.toMatchObject({status: 502});
+});
+it('SSR body 403 clears readable content even when metadata was readable', async () => {
+  locked = false; bodyStatus = 403;
+  const detail = await publicDetail('c1'); expect(detail.metadata.locked).toBe(true); expect(detail.body).toBeUndefined();
+  expect(JSON.stringify(detail)).not.toContain('SSR saved content');
 });
 it('404 resolves to notFound, service failure stays unavailable', async () => {
   status = 404; await expect(Page({params: Promise.resolve({slug: 'one'}), searchParams: Promise.resolve({})})).rejects.toThrow('HTTP404');

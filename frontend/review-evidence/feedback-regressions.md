@@ -1,5 +1,19 @@
 # 五项反馈回归核对
 
+## content-length 风险更正（用户端到端复测）
+
+用户后续在真实 Next dev 13100 + gzip 上游复测：压缩50B、解压2058B，Next 输出 chunked、无 content-length、正文完整；HEAD 也无 content-length。故此前“当前运行时必然截断”的推断撤回，定为建议清理/防御性修正，不作为阻断。用户同次复测无Origin/恶意Origin POST403、路径穿越400/404；这些为用户提供的证据，不冒领为本会话运行结果。
+
+当前代码保留移除过期长度头及真实压缩上游测试。另新增 `tests/proxy-runtime.mjs`，实际启动 Next production runtime 与临时 HTTP 压缩上游，实测 gzip/Brotli GET完整6020B、HEAD空正文且无content-length、缺少/恶意Origin POST403，exit0。首次脚本错误地禁止Next合法重新压缩而失败，已纠正测试前提，不改产品代理；最终检查实际解码正文完整与长度头，而非禁止Next自行设置content-encoding。
+
+```text
+PASS real Next gzip: GET 6020 decoded bytes, no stale content-length; HEAD empty without content-length
+PASS real Next br: GET 6020 decoded bytes, no stale content-length; HEAD empty without content-length
+PASS real Next missing/evil Origin POST: 403
+```
+
+以下保留此前反馈核对记录；后续块级前缀和最终全量证据见 integration-review.md 与最终审查消息。
+
 日期：2026-12-08。工作区：`D:/orca/workspaces/my-blog/frontend`，运行目录：`frontend/app`。核对基线 `1aafdd9`；本记录所在提交仅补测试及记录，不修改产品行为。以下结果不构成 reviewer 最终验收，也不证明真实后端安全性。
 
 1. 图片弹窗：当前 `components/markdown.tsx` 已使用 `createPortal(..., document.body)`，dialog 有可访问名称。补强 SSR/hydrate 测试：打开后的 dialog 父节点为 body、不是 p 后代；关闭后 dialog 消失、焦点回触发按钮，完整打开/关闭过程没有 hydration/非法嵌套 console error。

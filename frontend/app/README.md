@@ -36,3 +36,5 @@ Markdown 使用块级标题前缀；公开正文采用稳定 `body-` 前缀，�
 `tests/fixtures/api.mjs` 是明确启用的本地前端测试替身，不是业务API，不由工程导入、不在生产失败时兜底。只有设置 `BLOG_FRONTEND_TEST_FIXTURE=1` 才能启动，默认只监听127.0.0.1:3031；可用FIXTURE_PORT改为测试专用端口。所有文章与资料明确标为测试，不包含真实个人内容；锁定测试项目始终拒绝正文，避免模拟安全实现被误用。
 
 浏览器验证时可临时把测试进程的API_ORIGIN指向这个监听地址，`/__test/requests`可只读核对请求记录。它只用于前端路由、SSR、布局、列表与锁定状态检查，不提供真实管理账号或后端业务能力，不能证明服务端密码、媒体权限、保存／发布、任务或备份安全。真实API联调仍需独立完成。
+
+`npm run build` 后可执行 `node tests/proxy-runtime.mjs`：自动启动仅监听回环地址的临时压缩上游及真实 Next production server，验证 gzip/Brotli GET 完整正文、HEAD 无错误长度头及同源拒绝，再清理测试进程。Next 可对自己的响应流重新压缩，因此不禁止其合法 content-encoding；重点是无过期 content-length 及解码正文完整。这是运行时防御性回归，不将旧 content-length 复制直接判定为当前 Next 16 必然截断。

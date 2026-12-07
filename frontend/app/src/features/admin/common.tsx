@@ -44,7 +44,7 @@ export function useWrite() {
   const feedback = <>{error !== undefined && <Notice error={error} />}{incompleteConfirmation && <Notice>公开媒体确认材料不完整，已阻止确认。请核对服务器返回的实际 ID 及公开原因。</Notice>}{saved && <Notice>操作已由服务器确认。</Notice>}{pending && <section className="admin-confirm" aria-label="公开媒体确认">
     <h3>这些文件将公开或已被公开使用</h3><p>文件传播后无法收回；密码内容中的复用无法使同一文件重新保密。请核对实际媒体 ID 和用途。</p>
     {pending.media.map(media => <div key={media.id}><strong>{media.id}</strong><ul>{media.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul></div>)}
-    <button type="button" disabled={busy} onClick={() => {const request = pending; void execute(request.path, {...request.options, idempotencyKey: crypto.randomUUID(), body: {...request.options.body as object, confirmPublicMediaIds: request.media.map(m => m.id)}}, request.done);}}>确认以上 ID 的公开用途并提交</button>
+    <button type="button" disabled={busy} onClick={() => {const request = pending; void execute(request.path, {...request.options, body: {...request.options.body as object, confirmPublicMediaIds: request.media.map(m => m.id)}}, request.done);}}>确认以上 ID 的公开用途并提交</button>
     <button type="button" onClick={() => setPending(undefined)}>取消确认</button>
   </section>}</>;
   return {busy, execute, feedback};

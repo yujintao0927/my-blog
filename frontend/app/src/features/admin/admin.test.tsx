@@ -37,7 +37,7 @@ describe('admin mutations', () => {
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
     const options = fetcher.mock.calls[1][1]; expect(JSON.parse(options.body)).toEqual({title: '原稿', confirmPublicMediaIds: ['m1']}); expect(new Headers(options.headers).get('If-Match')).toBe('"r1"');
     const initialHeaders = new Headers(fetcher.mock.calls[0][1].headers); const confirmedHeaders = new Headers(options.headers);
-    expect(initialHeaders.get('X-CSRF-Token')).toBe('test-csrf'); expect(confirmedHeaders.get('X-CSRF-Token')).toBe('test-csrf'); expect(initialHeaders.get('Idempotency-Key')).toBe('initial-write-key'); expect(confirmedHeaders.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/); expect(confirmedHeaders.get('Idempotency-Key')).not.toBe(initialHeaders.get('Idempotency-Key'));
+    expect(initialHeaders.get('X-CSRF-Token')).toBe('test-csrf'); expect(confirmedHeaders.get('X-CSRF-Token')).toBe('test-csrf'); expect(initialHeaders.get('Idempotency-Key')).toBe('initial-write-key'); expect(confirmedHeaders.get('Idempotency-Key')).toBe(initialHeaders.get('Idempotency-Key'));
     await screen.findByText('操作已由服务器确认。');
   });
   it('refuses writes without a revision before contacting the transport', async () => {

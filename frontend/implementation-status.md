@@ -1,5 +1,14 @@
 # 前端实施记录
 
+## 集成收敛（2026-12-08）
+
+- 冻结基线：admin `20e7e26`、public `1e636d8`（产品 `55df9d8`）、editor `b56f229`（产品 `ba14621`），均已收到 frontend reviewer 子工作区复核；子区通过不替代最终集成验收。
+- 用户直接批准“允许调整构图，支持模块重排”。本次 Home 允许调整桌面中的固定位置，使 articles/notes/projects/featured 可见性及顺序实际生效；仍沿用系统字体、纸张/电脑意象和石墨蓝灰配色。settings 的文章/短记录/项目内容选择同步，精选只在原有 curation 维护。
+- 真实浏览器开发模式复现 StrictMode 两项问题：格式化重复标题的 render 可变计数造成 hydration 不一致；已打开正文的唯一 reads 请求被 effect 探测清理取消。分别改为解析树阶段一次生成标题 ID 及不取消已打开阅读的一次 POST，新增 SSR/hydration 与实际组件行为回归。重新加载测试文章 console 无 hydration 错误。
+- 同一 fixture 贯穿实际 SettingsPage/sitePayload 与 Home/siteProjection、ProfileForm/profilePayload 与 About/profileProjection；隔离桥仅模拟已约定投影，不证明服务端授权或过滤已实现。四类模块排序、禁用容器、草稿/撤下/回收站过滤回归已先观察旧 Home 两项失败，等待修复。
+- 后端协调者确认 PUBLIC_MEDIA_CONFIRMATION_REQUIRED 为零写前置失败，回滚幂等 claim 而不固化失败键；原 path/method/revision/key 可仅追加 confirmPublicMediaIds 重试。已受理 202/成功的 key 仍绑定完整载荷，异 body 为 409。前端编辑和管理均冻结请求并保留原 key。此为技术约定，后端仍待实现/真实联调，最终材料保留该接缝。
+- 最终集成证据尚待补齐；当前不得创建实现 PR，不能声称完成真实 API、安全、读屏和全视口验收。
+
 ## 当前授权与基线
 
 - 2026-12-07 用户直接要求同步 origin/main，按 UI、功能及 API 文档开始前端开发，并允许拆分子工作区。此授权覆盖此前开发文档 `8d1b805` 的实现阶段，不将文档 PR 合并本身解释为批准。

@@ -12,8 +12,8 @@ type Row = {id: string; type: ContentType; title?: string; status: string; revis
 export default function ContentsPage() {
   const [filters, setFilters] = useState({type: '', status: '', q: '', year: '', categoryId: '', tagIds: [] as string[], scheduleStatus: ''});
   const [page, setPage] = useState(1);
-  const categories = useResource<NamedItem[]>('/admin/categories');
-  const tags = useResource<NamedItem[]>('/admin/tags');
+  const categories = useResource<{items: NamedItem[]; revision?: string}>('/admin/categories');
+  const tags = useResource<{items: NamedItem[]; revision?: string}>('/admin/tags');
   const resource = useResource<Collection<Row>>('/admin/contents' + query({...filters, page, pageSize: 20}));
   function filter(key: string, value: string | string[]) {setFilters(current => ({...current, [key]: value})); setPage(1);}
   return <div className="authoring"><PageHeading title="内容"><Link href="/admin/contents/new">新建内容</Link></PageHeading>
@@ -22,10 +22,10 @@ export default function ContentsPage() {
       <label>发布状态<select value={filters.status} onChange={event => filter('status', event.target.value)}><option value="">全部状态</option>{['draft', 'published', 'withdrawn'].map(key => <option key={key} value={key}>{statusLabels[key]}</option>)}</select></label>
       <label>关键词<input type="search" value={filters.q} maxLength={100} onChange={event => filter('q', event.target.value)} /></label>
       <label>年份<input type="number" min="1" max="9999" value={filters.year} onChange={event => filter('year', event.target.value)} /></label>
-      <label>分类<select value={filters.categoryId} onChange={event => filter('categoryId', event.target.value)}><option value="">全部分类</option>{categories.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label>分类<select value={filters.categoryId} onChange={event => filter('categoryId', event.target.value)}><option value="">全部分类</option>{categories.data?.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label>计划状态<select value={filters.scheduleStatus} onChange={event => filter('scheduleStatus', event.target.value)}><option value="">全部计划</option>{['pending', 'needs_confirmation', 'running', 'failed', 'succeeded', 'cancelled'].map(key => <option key={key} value={key}>{statusLabels[key]}</option>)}</select></label>
     </form><p className="muted">关键词仅匹配标题、类型名称和标签，不搜索摘要或正文。</p>
-    <fieldset><legend>标签交集（可多选）</legend><div className="editor-tags">{tags.data?.map(item => <label key={item.id}><input type="checkbox" checked={filters.tagIds.includes(item.id)} onChange={event => filter('tagIds', event.target.checked ? [...filters.tagIds, item.id] : filters.tagIds.filter(id => id !== item.id))} />{item.name}</label>)}</div></fieldset>
+    <fieldset><legend>标签交集（可多选）</legend><div className="editor-tags">{tags.data?.items.map(item => <label key={item.id}><input type="checkbox" checked={filters.tagIds.includes(item.id)} onChange={event => filter('tagIds', event.target.checked ? [...filters.tagIds, item.id] : filters.tagIds.filter(id => id !== item.id))} />{item.name}</label>)}</div></fieldset>
     {categories.error !== undefined && <Notice error={categories.error} retry={categories.reload} />}{tags.error !== undefined && <Notice error={tags.error} retry={tags.reload} />}
     <button type="button" onClick={() => {setFilters({type: '', status: '', q: '', year: '', categoryId: '', tagIds: [], scheduleStatus: ''}); setPage(1);}}>清空筛选</button>
     {resource.loading && <Loading />}{resource.error !== undefined && <Notice error={resource.error} retry={resource.reload} />}

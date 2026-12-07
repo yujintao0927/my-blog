@@ -38,6 +38,7 @@ export class SaveController {
   private lastInput = 0;
   private reconcile = false;
   private sent?: {copy: WorkingCopy; revision: string; generation: number};
+  private storedSnapshot?: string;
   constructor(content: EditableContent, private transport: Transport, private storage: Storage, private online: () => boolean = () => navigator.onLine) {
     this.key = DRAFT_PREFIX + content.id;
     this.view = {content, copy: editingFields(content.workingCopy), status: 'saved', dirty: false};
@@ -46,6 +47,7 @@ export class SaveController {
       if (raw) {
         const candidate = JSON.parse(raw) as Recovery;
         if (typeof candidate.revision === 'string' && candidate.workingCopy && typeof candidate.workingCopy === 'object') {
+          this.storedSnapshot = raw;
           this.view.recovery = {revision: candidate.revision, workingCopy: editingFields(candidate.workingCopy)};
         }
       }
@@ -55,13 +57,16 @@ export class SaveController {
   getSnapshot = () => this.view;
   private emit(patch: Partial<SaveView>) {this.view = {...this.view, ...patch}; if (!this.disposed) this.listeners.forEach(listener => listener());}
   private persist() {
-    try {this.storage.setItem(this.key, JSON.stringify({revision: this.view.content.revision, workingCopy: editingFields(this.view.copy)}));}
+    try {
+      const raw = JSON.stringify({revision: this.view.content.revision, snapshotId: crypto.randomUUID(), workingCopy: editingFields(this.view.copy)});
+      this.storage.setItem(this.key, raw); this.storedSnapshot = raw;
+    }
     catch {this.emit({storageError: '浏览器暂存失败，请保持页面打开并复制重要文字。'});}
   }
   private clearMatching(copy: WorkingCopy) {
     try {
       const raw = this.storage.getItem(this.key);
-      if (raw && equal((JSON.parse(raw) as Recovery).workingCopy, copy)) this.storage.removeItem(this.key);
+      if (raw && raw === this.storedSnapshot && equal((JSON.parse(raw) as Recovery).workingCopy, copy)) {this.storage.removeItem(this.key); this.storedSnapshot = undefined;}
     } catch {this.emit({storageError: '无法清理已保存的浏览器恢复稿。'});}
   }
   change(copy: WorkingCopy) {
@@ -86,9 +91,12 @@ export class SaveController {
     if (this.view.recovery) this.clearMatching(this.view.recovery.workingCopy);
     this.emit({recovery: undefined});
   }
+  markCopied() {this.clearMatching(this.view.copy); this.emit({dirty: false, status: 'saved'});}
+  freeze(error: unknown) {clearTimeout(this.timer); this.emit({status: 'conflict', error});}
   async loadLatest() {
     clearTimeout(this.timer);
     if (this.active) await this.active;
+    clearTimeout(this.timer);
     const latest = await this.transport.load();
     this.clearMatching(this.view.copy);
     if (this.view.recovery) this.clearMatching(this.view.recovery.workingCopy);
@@ -114,6 +122,7 @@ export class SaveController {
     try {
       if (this.reconcile) {
         const remote = await this.transport.load();
+        if (this.disposed) return false;
         if (remote.revision !== this.view.content.revision) {
           if (this.sent && equal(editingFields(remote.workingCopy), this.sent.copy)) {
             const clean = this.generation === this.sent.generation;

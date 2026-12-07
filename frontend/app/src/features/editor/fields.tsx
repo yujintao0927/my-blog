@@ -5,8 +5,8 @@ import {Notice} from '@/components/ui';
 import {beijingDate, beijingInput} from './contracts';
 
 export function CopyFields({type, copy, change, everPublished}: {type: ContentType; copy: WorkingCopy; change: (copy: WorkingCopy) => void; everPublished: boolean}) {
-  const categories = useResource<NamedItem[]>('/admin/categories');
-  const tags = useResource<NamedItem[]>('/admin/tags');
+  const categories = useResource<{items: NamedItem[]; revision?: string}>('/admin/categories');
+  const tags = useResource<{items: NamedItem[]; revision?: string}>('/admin/tags');
   const field = (name: keyof WorkingCopy, value: unknown) => change({...copy, [name]: value});
   const project = (name: keyof Project, value: unknown) => field('project', {...copy.project, [name]: value});
   return <>
@@ -26,11 +26,11 @@ export function CopyFields({type, copy, change, everPublished}: {type: ContentTy
       <label className="editor-field full">人工摘要<textarea value={copy.summary ?? ''} onChange={event => field('summary', event.target.value)} /></label>
       <label className="editor-check full"><input type="checkbox" checked={copy.summaryPublic ?? false} onChange={event => field('summaryPublic', event.target.checked)} />公开人工摘要（密码内容也可见）</label>
       <label className="editor-field">封面媒体 ID<input value={copy.coverMediaId ?? ''} onChange={event => field('coverMediaId', event.target.value || null)} /><span className="muted">从媒体库复制 ID；封面始终公开。</span></label>
-      <label className="editor-field">分类<select value={copy.categoryId ?? ''} onChange={event => field('categoryId', event.target.value || null)}><option value="">不分类</option>{categories.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label className="editor-field">分类<select value={copy.categoryId ?? ''} onChange={event => field('categoryId', event.target.value || null)}><option value="">不分类</option>{categories.data?.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <div className="full">{categories.error !== undefined && <Notice error={categories.error} retry={categories.reload} />}{tags.error !== undefined && <Notice error={tags.error} retry={tags.reload} />}
-        <fieldset><legend>标签（可多选）</legend><div className="editor-tags">{tags.data?.map(item => <label key={item.id}><input type="checkbox" checked={copy.tagIds?.includes(item.id) ?? false} onChange={event => field('tagIds', event.target.checked ? [...(copy.tagIds ?? []), item.id] : copy.tagIds?.filter(id => id !== item.id))} />{item.name}</label>)}</div>{tags.loading && <p>正在加载标签…</p>}</fieldset></div>
+        <fieldset><legend>标签（可多选）</legend><div className="editor-tags">{tags.data?.items.map(item => <label key={item.id}><input type="checkbox" checked={copy.tagIds?.includes(item.id) ?? false} onChange={event => field('tagIds', event.target.checked ? [...(copy.tagIds ?? []), item.id] : copy.tagIds?.filter(id => id !== item.id))} />{item.name}</label>)}</div>{tags.loading && <p>正在加载标签…</p>}</fieldset></div>
       {!everPublished && <label className="editor-field">首次发布地址建议<input value={copy.slug ?? ''} onChange={event => field('slug', event.target.value)} /><span className="muted">留空时由服务器生成稳定地址。</span></label>}
-      <label className="editor-field">发布日期（北京时间，可补录）<input type="datetime-local" value={beijingInput(copy.publishedAt)} onChange={event => field('publishedAt', beijingDate(event.target.value))} /><span className="muted">正文更新保留原发布日期，真实创建时间不会改变。</span></label>
+      <label className="editor-field">发布日期（北京时间，可补录）<input type="datetime-local" value={beijingInput(copy.publishedAt)} onChange={event => field('publishedAt', beijingDate(event.target.value))} /><span className="muted">留空保留服务器原日期；首次发布留空由服务器确定。真实创建时间不会改变。</span></label>
       <label className="editor-check"><input type="checkbox" checked={copy.showUpdatedAt ?? false} onChange={event => field('showUpdatedAt', event.target.checked)} />公开正文更新时间</label>
     </div></details>
   </>;

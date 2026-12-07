@@ -1,7 +1,8 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
 import { Markdown, mediaUrl } from './markdown';
 afterEach(cleanup);
 it('renders body and anchor links in server HTML and strips unsafe links and raw HTML', () => {
@@ -19,4 +20,22 @@ it('returns focus after image dialog closes', () => {
   const trigger = screen.getByRole('button', {name: '放大图片：配图'});
   fireEvent.click(trigger); fireEvent.click(screen.getByRole('button', {name: '关闭图片'}));
   expect(document.activeElement).toBe(trigger);
+});
+it('extracts formatted heading text and disambiguates repeated headings', () => {
+  const html = renderToStaticMarkup(<Markdown text={'## **加粗** 和 `代码`\n\n## **加粗** 和 `代码`'} />);
+  expect(html).toContain('id="加粗-和-代码"'); expect(html).toContain('id="加粗-和-代码-1"');
+  expect(html).not.toContain('[object');
+});
+it('hydrates image paragraphs without invalid dialog nesting and portals opened dialogs', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const rootElement = document.createElement('div');
+  rootElement.innerHTML = renderToStaticMarkup(<Markdown text="![SSR图](media:m_2)" />);
+  document.body.appendChild(rootElement);
+  let root: ReturnType<typeof hydrateRoot>;
+  await act(() => {root = hydrateRoot(rootElement, <Markdown text="![SSR图](media:m_2)" />);});
+  fireEvent.click(screen.getByRole('button', {name: '放大图片：SSR图'}));
+  expect(screen.getByRole('dialog').parentElement).toBe(document.body);
+  expect(screen.getByRole('dialog').closest('p')).toBe(null);
+  expect(errors.mock.calls.some(call => /hydration|cannot be a descendant/i.test(call.join(' ')))).toBe(false);
+  await act(() => root!.unmount()); rootElement.remove(); errors.mockRestore();
 });

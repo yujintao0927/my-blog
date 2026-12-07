@@ -37,5 +37,21 @@ h1, h2, h3 {font-weight: 550; line-height: 1.4; overflow-wrap: anywhere;}
 .data-table {width: 100%; border-collapse: collapse;}
 .data-table td, .data-table th {text-align: left; border-bottom: 1px solid var(--line); padding: 12px;}
 .table-scroll {overflow-x: auto;}
+.markdown {overflow-wrap: anywhere; line-height: 1.9;}
+.markdown h2, .markdown h3, .markdown h4 {margin-top: 1.8em; scroll-margin-top: 28px;}
+.markdown a {text-decoration: underline; text-underline-offset: 4px;}
+.markdown pre {overflow-x: auto; max-width: 100%; padding: 18px; border-radius: 6px; background: #e5e9e3; font-size: 14px; line-height: 1.7;}
+.markdown code {font-family: ui-monospace, SFMono-Regular, Consolas, monospace;}
+.markdown blockquote {margin-inline: 0; padding-inline: 20px; border-left: 3px solid #899e91; color: #4e6259;}
+.markdown table {display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse;}
+.markdown th, .markdown td {padding: 10px; border: 1px solid var(--line);}
+.markdown-image {padding: 0; max-width: 100%;}
+.hljs-keyword, .hljs-selector-tag, .hljs-literal {color: #734d83;}
+.hljs-string, .hljs-attr {color: #336c4c;}
+.hljs-number, .hljs-built_in {color: #8a4f27;}
+.hljs-comment {color: #596b64; font-style: italic;}
+.external-video {margin: 24px 0; padding: 16px; border: 1px solid var(--line); border-radius: 6px;}
+.external-video iframe {width: 100%; aspect-ratio: 16 / 9; border: 0; display: block;}
+.external-video figcaption {font-size: 13px; color: var(--muted); margin-top: 8px;}
 @media(max-width: 800px) {.admin-shell {grid-template-columns: 1fr;} .admin-sidebar {padding: 16px;} .admin-sidebar nav {display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0;} .admin-main {padding: 20px;} .app-page {padding: 22px;}}
 @media(prefers-reduced-motion: reduce) {*, *::before, *::after {animation: none !important; transition: none !important; scroll-behavior: auto !important;}}

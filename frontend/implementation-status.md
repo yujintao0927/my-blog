@@ -14,6 +14,16 @@
 3. 创作发布子工作区：三类编辑、3秒保存／断网／冲突、预览／发布／计划、历史与回收站。
 4. 后台维护子工作区：组织／专题／媒体／资料／网站／账号／记录／备份恢复与导出。
 
+独立子工作区均由 `76c8e05` 建立，当前协调Run为 `run_ca44b72798a9`：
+
+| 工作区／分支 | 会话ID | Dispatch | 交付物 |
+| --- | --- | --- | --- |
+| frontend-public / yujintao0927/frontend-public | d87f0ba5-42da-4c6f-a802-7ec8f3bce67d | ctx_1a1b7b4c3f6e | 公开路由、桌面、列表、阅读解锁、专题、资料与测试 |
+| frontend-editor / yujintao0927/frontend-editor | 429c74e8-531b-4cc8-8eca-fed12079b418 | ctx_e7690bf5d354 | 内容编辑、保存与冲突、发布计划、历史回收站与测试 |
+| frontend-admin / yujintao0927/frontend-admin | ae9dfba4-6f92-4079-a6a7-6c4aafa382fe | ctx_ebde67816792 | 组织媒体资料设置、账号、操作记录、备份恢复导出与测试 |
+
+主会话保留公共API、认证、Markdown及集成所有权，子会话仅编辑各自路径并提交，不自行提PR。最终放行人仍为 `3de70218`，develop reviewer `d685f98b`仅协助基础与跨端预审，不替代最终验收。
+
 ## 已与后端会话对齐的技术协议
 
 - `tagIds` 使用重复查询参数；Markdown 稳定媒体引用为 `media:ID`，展示解析为 `/api/v1/media/ID/file?contentId=ID`。服务端根据实际线上引用验证权限，调用方传 contentId 不构成授权。

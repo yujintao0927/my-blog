@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createServer } from 'node:http';
+import { gzipSync } from 'node:zlib';
+import { once } from 'node:events';
 vi.mock('next/headers', () => ({cookies: vi.fn()}));
 import { proxyRequest } from './proxy';
 
@@ -42,5 +45,26 @@ describe('same-origin proxy', () => {
   it('reports missing backend instead of returning sample content', async () => {
     vi.stubEnv('API_ORIGIN', '');
     expect((await proxyRequest(new Request('https://blog.example/api/v1/contents'), '/api/v1/contents')).status).toBe(503);
+  });
+  it('forwards real gzip JSON, XML and file bodies without stale compressed content-length', async () => {
+    const plain = '这是一份用于压缩代理测试的内容。'.repeat(30);
+    const compressed = gzipSync(Buffer.from(plain));
+    const server = createServer((request, response) => {
+      const type = request.url?.includes('rss') ? 'application/rss+xml' : request.url?.includes('file') ? 'application/octet-stream' : 'application/json';
+      response.writeHead(200, {'Content-Type': type, 'Content-Encoding': 'gzip', 'Content-Length': compressed.length});
+      response.end(compressed);
+    });
+    server.listen(0, '127.0.0.1'); await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Missing test server address');
+    vi.stubEnv('API_ORIGIN', `http://127.0.0.1:${address.port}`);
+    try {
+      for (const path of ['/api/v1/contents', '/api/v1/media/m_1/file', '/rss.xml', '/sitemap.xml']) {
+        const result = await proxyRequest(new Request(`https://blog.example${path}`), path);
+        expect(result.headers.has('Content-Length')).toBe(false);
+        expect(result.headers.has('Content-Encoding')).toBe(false);
+        expect(await result.text()).toBe(plain);
+      }
+    } finally {server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve()));}
   });
 });

@@ -41,7 +41,8 @@ export async function proxyRequest(request: Request, pathname: string) {
     upstream = await fetch(destination, init);
   } catch {return failure(503, 'API_UNAVAILABLE', '内容服务暂不可用，请稍后重试');}
   const output = new Headers({'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'});
-  for (const name of ['content-type', 'content-disposition', 'content-length', 'content-range', 'accept-ranges', 'retry-after', 'etag']) {
+  // fetch transparently decodes compressed bodies; an upstream compressed length is no longer valid.
+  for (const name of ['content-type', 'content-disposition', 'content-range', 'accept-ranges', 'retry-after', 'etag']) {
     const value = upstream.headers.get(name); if (value) output.set(name, value);
   }
   for (const cookie of upstream.headers.getSetCookie()) output.append('Set-Cookie', cookie);

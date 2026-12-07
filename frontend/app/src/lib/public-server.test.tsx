@@ -1,0 +1,40 @@
+import React from 'react';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
+vi.mock('next/headers', () => ({cookies: async () => ({toString: () => 'content=cookie'})}));
+vi.mock('next/navigation', () => ({notFound: () => {throw new Error('HTTP404');}, permanentRedirect: (path: string) => {throw new Error(`HTTP308:${path}`);}}));
+import { contentMetadata, publicDetail, publicSeed } from './public-server';
+import Page from '../app/(public)/c/[slug]/page';
+const card = {id: 'c1', type: 'note', slug: 'one', url: '/c/one', tags: [], publishedAt: '2026-12-07', accessMode: 'password', locked: true} as const;
+let locked = true; let status = 200; let redirected = false;
+let fetcher: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  vi.stubEnv('API_ORIGIN', 'https://api.test'); locked = true; status = 200; redirected = false;
+  fetcher = vi.fn(async (url: string) => new Response(JSON.stringify({data: url.includes('/links/resolve') ? {contentId: 'c1', canonicalUrl: '/c/one', redirected} : url.endsWith('/body') ? {...card, locked: false, bodyMarkdown: 'SSR saved content'} : {...card, locked}}), {status, headers: {'Content-Type': 'application/json'}}));
+  vi.stubGlobal('fetch', fetcher);
+});
+afterEach(() => {vi.unstubAllGlobals(); vi.unstubAllEnvs();});
+it('server locked metadata never triggers body fetch', async () => {
+  const detail = await publicDetail('c1'); expect(detail.body).toBeUndefined();
+  expect(fetcher).toHaveBeenCalledTimes(1); expect(fetcher.mock.calls[0][1]).toMatchObject({cache: 'no-store', headers: {Cookie: 'content=cookie'}});
+});
+it('server readable content includes saved body in rendered HTML', async () => {
+  locked = false; const output = await Page({params: Promise.resolve({slug: 'one'}), searchParams: Promise.resolve({})});
+  expect(renderToString(output)).toContain('SSR saved content');
+  expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/body'))).toBe(true);
+});
+it('old slug issues a permanent redirect before loading metadata/body', async () => {
+  redirected = true;
+  await expect(Page({params: Promise.resolve({slug: 'old'}), searchParams: Promise.resolve({})})).rejects.toThrow('HTTP308:/c/one');
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('404 resolves to notFound, service failure stays unavailable', async () => {
+  status = 404; await expect(Page({params: Promise.resolve({slug: 'one'}), searchParams: Promise.resolve({})})).rejects.toThrow('HTTP404');
+  vi.stubEnv('API_ORIGIN', ''); expect((await publicSeed('/site')).status).toBe(503);
+  await expect(Page({params: Promise.resolve({slug: 'one'}), searchParams: Promise.resolve({})})).rejects.toThrow('内容服务暂不可用');
+});
+it('share metadata selects only public fields and omits relative image without explicit origin', () => {
+  const result = contentMetadata({...card, tags: [], cover: {id: 'cover', url: '/cover.png'}, bodyMarkdown: 'SECRET', workingCopy: {title: 'draft'}} as never, '/c/one');
+  expect(JSON.stringify(result)).not.toMatch(/SECRET|workingCopy|draft|cover.png/);
+  expect(result.alternates).toEqual({canonical: '/c/one'});
+});

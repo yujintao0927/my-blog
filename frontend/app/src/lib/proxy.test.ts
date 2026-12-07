@@ -67,4 +67,29 @@ describe('same-origin proxy', () => {
       }
     } finally {server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve()));}
   });
+  it('streams an upload to a real HTTP upstream while preserving multipart headers', async () => {
+    const payload = new TextEncoder().encode('upload-test-data'.repeat(65536));
+    let received = 0;
+    const server = createServer(async (request, response) => {
+      expect(request.headers['content-type']).toBe('multipart/form-data; boundary=test-boundary');
+      expect(request.headers['x-csrf-token']).toBe('fixture-csrf');
+      for await (const part of request) received += part.length;
+      response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({data: {received}}));
+    });
+    server.listen(0, '127.0.0.1'); await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Missing test server address');
+    vi.stubEnv('API_ORIGIN', `http://127.0.0.1:${address.port}`);
+    const stream = new ReadableStream<Uint8Array>({start(controller) {
+      for (let offset = 0; offset < payload.length; offset += 8192) controller.enqueue(payload.slice(offset, offset + 8192));
+      controller.close();
+    }});
+    const init: RequestInit & {duplex: 'half'} = {method: 'POST', body: stream, duplex: 'half', headers: {
+      Origin: 'https://blog.example', 'Content-Type': 'multipart/form-data; boundary=test-boundary', 'X-CSRF-Token': 'fixture-csrf',
+    }};
+    try {
+      const result = await proxyRequest(new Request('http://next.internal/api/v1/admin/media', init), '/api/v1/admin/media');
+      expect(result.status).toBe(200); expect((await result.json()).data.received).toBe(payload.length);
+    } finally {server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve()));}
+  });
 });

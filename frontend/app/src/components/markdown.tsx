@@ -24,11 +24,14 @@ export function headingText(children: ReactNode): string {
 }
 function MarkdownImage({src, alt}: {src?: string | Blob; alt?: string}) {
   const [open, setOpen] = useState(false);
+  const [failedSource, setFailedSource] = useState<string>();
   const trigger = useRef<HTMLButtonElement | null>(null);
   function closePhoto() {setOpen(false); trigger.current?.focus();}
   if (typeof src !== 'string' || !src) return <span>图片地址不可用</span>;
-  return <span><button type="button" ref={trigger} className="markdown-image" aria-label={`放大图片：${alt || '正文图片'}`} onClick={() => setOpen(true)}>
-    <img src={src} alt={alt ?? ''} loading="lazy" onError={event => {event.currentTarget.alt = '图片暂不可用';}} /></button>
+  const failed = failedSource === src;
+  return <span><button type="button" ref={trigger} className="markdown-image" aria-label={`${failed ? '重新加载图片' : '放大图片'}：${alt || '正文图片'}`} onClick={() => failed ? setFailedSource(undefined) : setOpen(true)}>
+    {failed ? <span className="media-failure" role="img" aria-label={`${alt || '正文图片'}加载失败`}>图片暂不可用</span>
+      : <img src={src} alt={alt ?? ''} loading="lazy" onError={() => setFailedSource(src)} />}</button>
     {open && createPortal(<dialog ref={node => {if (node && !node.open) node.showModal();}} className="dialog" onClose={closePhoto} onCancel={closePhoto} aria-label="查看正文图片">
       <button type="button" autoFocus onClick={closePhoto}>关闭图片</button><img src={src} alt={alt ?? ''} />
     </dialog>, document.body)}

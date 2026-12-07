@@ -21,6 +21,13 @@ it('returns focus after image dialog closes', () => {
   fireEvent.click(trigger); fireEvent.click(screen.getByRole('button', {name: '关闭图片'}));
   expect(document.activeElement).toBe(trigger);
 });
+it('shows an accessible reserved placeholder and retry action for failed images', () => {
+  render(<Markdown text="![不可用配图](media:missing)" />);
+  fireEvent.error(screen.getByRole('img', {name: '不可用配图'}));
+  expect(screen.getByText('图片暂不可用')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', {name: '重新加载图片：不可用配图'}));
+  expect(screen.getByRole('img', {name: '不可用配图'})).toBeDefined();
+});
 it('extracts formatted heading text and disambiguates repeated headings', () => {
   const html = renderToStaticMarkup(<Markdown text={'## **加粗** 和 `代码`\n\n## **加粗** 和 `代码`'} />);
   expect(html).toContain('id="加粗-和-代码"'); expect(html).toContain('id="加粗-和-代码-1"');

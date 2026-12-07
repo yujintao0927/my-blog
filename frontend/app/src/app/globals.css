@@ -45,7 +45,8 @@ h1, h2, h3 {font-weight: 550; line-height: 1.4; overflow-wrap: anywhere;}
 .markdown blockquote {margin-inline: 0; padding-inline: 20px; border-left: 3px solid #899e91; color: #4e6259;}
 .markdown table {display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse;}
 .markdown th, .markdown td {padding: 10px; border: 1px solid var(--line);}
-.markdown-image {padding: 0; max-width: 100%;}
+.markdown-image {padding: 0; width: 100%; max-width: 100%;}
+.markdown-image > img, .media-failure {display: grid; width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: #e5e9e3; place-items: center;}
 .hljs-keyword, .hljs-selector-tag, .hljs-literal {color: #734d83;}
 .hljs-string, .hljs-attr {color: #336c4c;}
 .hljs-number, .hljs-built_in {color: #8a4f27;}

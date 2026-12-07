@@ -27,6 +27,7 @@ develop 旧 ZCode 已按用户要求关闭；新 reviewer 终端 term_08fa8b46-5
 - `core.ContentReader`：计划中的 publicCard/canRead/publishedContent/references 四方法，由 content 唯一实现，其他包依赖该端口而非业务类。
 - `core.ContentMediaPolicy`：`validateReferences(ObjectNode)`、`preflightContent(String,ObjectNode,String,Set<String>)`、`recordPublicExposure(Set<String>)`，media 唯一实现；前两者零写，最后者随实际公开事务提交。
 - `core.IdempotencyService.execute(HttpServletRequest,ObjectNode,Supplier<ObjectNode>)`：事务内 claim、副作用和结果重放；`core.AuditSink.record(String,String,String,ObjectNode)` 统一安全审计，生命周期同事务调用。详细冻结规则见 implementation-decisions.md。
+- `core.HttpResult`：record `(int status,ObjectNode body,Map<String,String> headers)`；`IdempotencyService.executeResponse(HttpServletRequest,ObjectNode,Supplier<HttpResult>)` 原子保存并重放状态、body与安全响应头，禁止缓存Set-Cookie。旧execute只作200适配；201/202端点使用完整结果接口。
 
 默认配置：MySQL URL/用户名/密码仅环境变量；数据目录 `BLOG_DATA_DIR`、备份目录 `BLOG_BACKUP_DIR` 必须独立；开发 HTTP 只 loopback，`BLOG_PUBLIC_ORIGIN` 明确同源。管理员密码通过 CLI 环境变量初始化，不放 YAML、文档或提交。
 

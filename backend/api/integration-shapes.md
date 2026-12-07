@@ -51,6 +51,12 @@ type MediaConfirmationField = { id: string; publicReasons: PublicReason[] };
 
 明确确认后只提交原端点已有的 `confirmPublicMediaIds`；服务端仍须重新检查权限、revision、目标稿及引用公开性，不能因前端带 ID 就直接公开。原因文本按纯文本显示，不解释为 HTML。公开原因只给管理员，不出现在访客错误或公共媒体投影。
 
+### 确认重试与幂等键
+
+`PUBLIC_MEDIA_CONFIRMATION_REQUIRED` 是零写前置校验失败；整个事务及幂等 claim 回滚，不持久化该失败键或失败响应。前端可保留原 path/method/revision/Idempotency-Key，仅在 body 追加用户明确确认的 `confirmPublicMediaIds` 重试；服务端仍重查权限、版本与引用。
+
+此规则不允许修改已受理或成功请求的键绑定：已有 202 或成功结果时，任何载荷变化（含追加确认 ID）均返回同键异载荷409。没有请求成功前，不得把等待确认当作已受理。发布、访问方式、资料、站点、专题等公开用途保持一致；不使用幂等键的写操作也须保证确认失败零副作用。此语义为与前端消息 msg_9a6cb905c0fc 的技术对齐，仍待实现测试证明。
+
 ## 决策状态与验证限制
 
 以上为协调者对前端提出字段形状的技术对齐，不改变需求、端点、通用 envelope 或权限边界。api-audit 的 F（资源结构）仅此部分已有记录，其余仍待定；D（媒体公开时机）、E（简历复用）、H（查询等细节）等没有因此结案。

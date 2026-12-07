@@ -4,7 +4,8 @@
 
 - User selected the personal desktop concept in `../previews/codex/round-02/desktop-type-refined.png`; preserve the physical open notebook, laptop, photos, and overall composition.
 - Replace the overly saturated blue/yellow with low-saturation slate blue-grey, stone ivory, and soft sage; use restrained Apple-system-like typography with platform fallbacks.
-- Build one interactive frontend for user review. Backend development starts only after explicit approval of this review; do not add a backend, authentication, or simulated password security here.
+- The user has approved the current muted interactive homepage and requested a frontend handoff and PR. This workspace stops after packaging the handoff; the main workspace will open a new frontend workspace for implementation. Do not continue backend, authentication, or product implementation as part of this handoff.
+- Start with `../FRONTEND-HANDOFF.md`, `../design-spec.md`, and `../frontend-integration.md`. The requirement source is PR #1, not the early backend notes inherited by this branch. Approval covers this homepage and demonstrated browsing interactions; other production and admin pages are not visually approved.
 - Article and project content are illustrative. Do not invent real achievements, contact details, or career history.
 - Other agents' files under `../previews/zcode/` are outside this implementation's ownership.
 

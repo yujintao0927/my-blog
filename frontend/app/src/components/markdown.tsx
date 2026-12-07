@@ -6,6 +6,8 @@ import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { safeUrl } from '@/lib/safe-url';
 import { ExternalVideo } from './external-video';
+import { rehypeHeadingIds } from '@/lib/markdown-headings';
+export { headingId } from '@/lib/markdown-headings';
 
 export function mediaUrl(value: string, contentId?: string) {
   if (value.startsWith('media:')) {
@@ -15,7 +17,6 @@ export function mediaUrl(value: string, contentId?: string) {
   }
   return safeUrl(value, true) ?? '';
 }
-export function headingId(text: string) {return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-');}
 export function headingText(children: ReactNode): string {
   return Children.toArray(children).map(child => {
     if (typeof child === 'string' || typeof child === 'number') return String(child);
@@ -38,15 +39,8 @@ function MarkdownImage({src, alt}: {src?: string | Blob; alt?: string}) {
   </span>;
 }
 export function Markdown({text, contentId}: {text: string; contentId?: string}) {
-  const anchors = new Map<string, number>();
-  function titleId(text: string) {
-    const base = headingId(text) || 'section';
-    const count = anchors.get(base) ?? 0;
-    anchors.set(base, count + 1);
-    return count ? `${base}-${count}` : base;
-  }
   return <div className="prose markdown">
-    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, {detect: false, ignoreMissing: true}]]}
+    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHeadingIds, [rehypeHighlight, {detect: false, ignoreMissing: true}]]}
       urlTransform={(url, key) => key === 'src' && url.startsWith('#') ? '' : mediaUrl(url, contentId)} components={{
         a: ({href, children}) => href ? <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
         img: MarkdownImage,
@@ -55,9 +49,9 @@ export function Markdown({text, contentId}: {text: string; contentId?: string}) 
           return isValidElement<{className?: string; children?: ReactNode}>(child) && child.props.className?.split(' ').includes('language-video')
             ? <ExternalVideo source={headingText(child.props.children).trim()} /> : <pre>{children}</pre>;
         },
-        h1: ({children}) => <h2 id={titleId(headingText(children))}>{children}</h2>,
-        h2: ({children}) => <h2 id={titleId(headingText(children))}>{children}</h2>,
-        h3: ({children}) => <h3 id={titleId(headingText(children))}>{children}</h3>,
+        h1: ({children, node}) => <h2 id={typeof node?.properties?.id === 'string' ? node.properties.id : undefined}>{children}</h2>,
+        h2: ({children, node}) => <h2 id={typeof node?.properties?.id === 'string' ? node.properties.id : undefined}>{children}</h2>,
+        h3: ({children, node}) => <h3 id={typeof node?.properties?.id === 'string' ? node.properties.id : undefined}>{children}</h3>,
       }}>{text}</ReactMarkdown>
   </div>;
 }

@@ -2,6 +2,7 @@
 .public-page {max-width:1000px;}
 .public-bottom {display:flex;flex-wrap:wrap;justify-content:center;gap:20px;padding:32px;color:var(--paper);}
 .public-bottom a {min-height:44px;display:inline-flex;align-items:center;}
+.public-root:has(.public-home) > .public-bottom {display:none;}
 .public-card {display:flex;gap:24px;padding:28px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;}
 .public-card h2 {font-size:23px;margin:8px 0;}
 .public-card p {line-height:1.9;}

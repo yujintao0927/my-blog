@@ -21,6 +21,7 @@ export function Reader({metadata: initialMetadata, body: initialBody, bodyError,
   const [busy, setBusy] = useState(false); const [expiresAt, setExpiresAt] = useState<number>();
   const [unavailable, setUnavailable] = useState(false);
   const counted = useRef(false);
+  const mounted = useRef(false);
   const [toc, setToc] = useState<{id: string; label: string}[]>([]);
   const container = useRef<HTMLDivElement>(null); const active = useRef<AbortController | undefined>(undefined);
   const id = encodeURIComponent(initialMetadata.id); const endpoint = `/contents/${id}`;
@@ -51,22 +52,21 @@ export function Reader({metadata: initialMetadata, body: initialBody, bodyError,
       setError(reason);
     } finally {if (!controller.signal.aborted) setBusy(false);}
   }, [endpoint, relock]);
-  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {mounted.current = true; return () => {mounted.current = false; active.current?.abort();};}, []);
   useEffect(() => {
     if (!body) return;
     setToc(Array.from(container.current?.querySelectorAll('.markdown h2[id], .markdown h3[id]') || []).map(node => ({id: node.id, label: node.textContent || ''})));
-    const controller = new AbortController();
     if (!counted.current) {
       counted.current = true;
-      api(`${endpoint}/reads`, {method: 'POST', signal: controller.signal}).catch(reason => {
-        if (!controller.signal.aborted && reason instanceof ApiError && [401, 403, 404].includes(reason.status)) {
+      // This already-opened view is counted once; StrictMode cleanup must not cancel its sole POST.
+      api(`${endpoint}/reads`, {method: 'POST'}).catch(reason => {
+        if (mounted.current && reason instanceof ApiError && [401, 403, 404].includes(reason.status)) {
           active.current?.abort(); setBusy(false);
           if (reason.status === 404) {setUnavailable(true); setBody(undefined); setToc([]); setExpiresAt(undefined);} else relock();
           setError(reason);
         }
       });
     }
-    return () => controller.abort();
   }, [body, endpoint, relock]);
   useEffect(() => {
     const check = () => {if (document.visibilityState === 'visible') void refresh(); else {active.current?.abort(); setBody(undefined); setToc([]);}};

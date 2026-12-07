@@ -4,6 +4,8 @@
 
 最新预审修订代码为 `55df9d8ce1e5aabf23eb4e42e39a025f3b979d07`，检查及逐项回复见第7节；指定reviewer已在消息 `msg_1f2ccc3b33c7` 明确通过本次public子工作区复核，取代先前 `60ac1a3`。最终集成仍须完成同fixture跨端测试并独立复核，不能据此放行整站PR。
 
+中文文案完整性检查及回归脚本随后在 `72ad39229fc9d41acec3c27e3955ddf921a6e3eb` 提交，只增加开发检查和测试，不修改上述产品行为；最新93项检查输出见第9节。
+
 ## 1. 基线、提交与差异
 
 - 工作区：`D:/orca/workspaces/my-blog/frontend-public`；分支 `yujintao0927/frontend-public`。
@@ -293,3 +295,61 @@ Route (app)
 父会话已收到消息 `msg_596b14e18843`（真实sitePayload→Home消费者的同fixture集成门禁）与 `msg_a8f2ccbed514`（同fixture追加profilePayload→About：公开/隐藏字段、联系人/社交链接、经历、顺序与安全href）。该集成测试必须使用管理保存输出驱动隔离的投影响应，再交真实公开组件断言；不能把独立手写的另一份公开对象或ID数组断言当成两端闭环。本public分支没有admin实现，不跨目录改其测试。父区是否已完成测试和最终SHA，由父会话交付原始输出并由指定reviewer验收。
 
 本节仅做源码/契约复核与交接，没有重复运行未变动的行为测试。代码仍为已复核的55df9d8；工作区中reviewer构建产生的next-env.d.ts自动变化恢复后不提交。最近一次推送被远端`remote rejected (failed)`拒绝，55df9d8及后继文档提交保留本地；不得把旧远端ef5a709当成本轮最新代码。
+
+## 9. 中文文案阻断核验与防回归检查（2026-12-08）
+
+用户指出的问号损坏确实发生在早期未完成编辑阶段，现行待审产品代码已经恢复。此次逐一用UTF-8读取layout/error、全部公开页面metadata与ContentList标题、About头像alt、Series封面alt，当前均为中文；没有把已正确的文案重写为另一套，也没有做无关全文件重排。
+
+- 导航：站点导航、桌面、文章、短记录、项目、归档、专题、关于。
+- 页面：桌面、长文章、短记录、项目作品、搜索与归档、系列专题、关于；详情元信息失败回退“内容”。
+- 错误页：“内容暂时无法加载”“内容服务暂不可用，请稍后重试。”。
+- About alt：昵称或“作者”加“的头像”；Series alt：实际名称或“专题”加“的封面”。
+
+新增检查提交 `72ad39229fc9d41acec3c27e3955ddf921a6e3eb`，仅两个文件：
+
+- `frontend/app/src/lib/public-copy-check.ts`：独立可执行、开发专用脚本，不被产品路由引用。严格UTF-8解码整个`app/(public)`、`components/public`及`lib/public*.ts[x]`的非测试源码，并拒绝替换字符。用TypeScript AST检查字符串、JSX文本及模板片段中仅由半角/全角问号组成的损坏文字，不将`??`、`?.`操作符误判；单个URL查询前缀模板`?`按查询代码识别，不作为用户文案。
+- `frontend/app/src/lib/public-copy.test.ts`：20项检查，包括故意构造损坏字符串/JSX/模板时必须报错、合法查询与操作符不误报、全公开源码扫描，以及13个已确认文件中的关键中文文案。损坏夹具在运行时构造，源码中不留下可能被误认为产品文字的问号占位。自动包含在现有npm test，不改共享package或新增依赖。
+
+运行目录：`D:/orca/workspaces/my-blog/frontend-public/frontend/app`。提交前实际执行：
+
+```text
+> node --experimental-strip-types src/lib/public-copy-check.ts
+Public copy check passed: 23 UTF-8 source files; no question-mark-only literals or replacement characters.
+
+> npm test
+> my-blog-frontend@0.1.0 test
+> vitest run
+
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-public/frontend/app
+
+ Test Files  13 passed (13)
+      Tests  93 passed (93)
+   Start at  00:04:25
+   Duration  5.65s (environment 69%, import 25%, tests 4%, transform 2%)
+
+> npm run typecheck
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+
+> npm run build
+> my-blog-frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 82ms
+  Creating an optimized production build ...
+✓ Compiled successfully in 554ms
+  Running TypeScript ...
+  Finished TypeScript in 2.2s ...
+  Collecting page data using 17 workers ...
+  Generating static pages using 17 workers (0/4) ...
+  Generating static pages using 17 workers (1/4)
+  Generating static pages using 17 workers (2/4)
+  Generating static pages using 17 workers (3/4)
+✓ Generating static pages using 17 workers (4/4) in 327ms
+  Finalizing page optimization ...
+```
+
+构建的公开/管理基础路由表与第7节相同，exit 0；typecheck/test/独立脚本均exit 0。仓库根目录执行 `git grep -n -F '???' -- 'frontend/app/src/app/(public)' frontend/app/src/components/public frontend/app/src/lib` 没有命中；`git diff --check` 通过。检查开发期间修正了单个查询`?`的误报及测试文件路径的Vite URL转换问题，未关闭任何有效检查，也未改产品文案以迎合检查。
+
+本次没有新增真实API或浏览器验收，既有联调/安全/全视口限制及同fixture最终集成门禁不变。新增检查和文档仍需交给指定reviewer及父会话纳入最终集成验证；不自行创建PR、合并或部署。

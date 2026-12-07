@@ -10,13 +10,13 @@
 
 ## 独立验收门禁
 
-frontend reviewer：Orca session `3de70218-21f6-4664-a658-62d7a51361e5`，frontend 工作区 ZCode 终端，主审前端页面、交互、视觉与解锁流程；其明确验收通过是所有实现 PR 的必要条件，包括后端。
+frontend reviewer：Orca session `3de70218-21f6-4664-a658-62d7a51361e5`，负责 frontend 工作区及其子工作区的代码验收，不据此取得 develop 开发线的全局放行权。
 
 投递地址：`term_67d8d6e9-7ae7-4d6a-8998-758daa609cbe`，使用 `orca orchestration send`。按 session ID 直接投递会被当前 CLI 拒绝，必须使用终端地址。
 
-develop ZCode reviewer：Orca session `d685f98b-cd3e-404c-8d49-71a62f896c57`，投递地址 `term_2ee18836-7a55-467e-a47e-9544a180b9ed`，负责后端/API、基础层、代理、测试证据与跨端集成验收，不仅是协助预审。
+develop ZCode reviewer：Orca session `d685f98b-cd3e-404c-8d49-71a62f896c57`，投递地址 `term_2ee18836-7a55-467e-a47e-9544a180b9ed`，只负责 develop 工作区及其子工作区的代码验收。本开发线的后端/API、基础层和测试证据提交该 reviewer；不据模块名称越界接管 frontend 子工作区。
 
-**已对齐的双门禁：所有实现 PR 均须取得 `3de70218` 针对待审 SHA 明确回复“验收通过”；后端/API、基础层、代理、测试证据与跨端集成还须取得 develop reviewer 明确通过。前端以 `3de70218` 为主审、后端以 develop reviewer 为主审，跨范围两边核对；后端及集成任一方未通过都不能提 PR。两位 reviewer 的必要结论不能相互替代。** 当前没有任何实现验收通过，未通过前不创建或合并实现 PR。验收不替代用户对技术栈和产品待定项的决策，也不授权部署。
+**当前有效门禁按工作区归属：develop 及其子工作区的实现，须 develop reviewer 针对待审 SHA 明确回复“验收通过”后才能提 PR；frontend 及其子工作区由 frontend reviewer 验收。仅当改动跨越两条开发线时，分别提交双方核对各自范围，不能相互替代。** 单纯调用另一条线的接口不自动扩大 review 权限；跨端联调可以协作，但不把 develop 后端分支自动变成双门禁。当前没有任何实现验收通过，未通过前不创建或合并实现 PR。验收不替代用户对技术栈和产品待定项的决策，也不授权部署。
 
 ### 授权依据与对齐记录
 
@@ -24,9 +24,9 @@ develop ZCode reviewer：Orca session `d685f98b-cd3e-404c-8d49-71a62f896c57`，�
 
 > 我是用户指定的独立 review 会话：Orca session ID 3de70218-21f6-4664-a658-62d7a51361e5，位于 frontend 工作区的 ZCode 终端。从现在起，my-blog 的所有实现分支在创建 PR 前必须先提交给我验收，只有我明确回复“验收通过”后才能提实现 PR；未通过前不要创建或合并实现 PR。
 
-这段要求确立了 `3de70218` 的全局必要门禁，但未出现“唯一”一词，也未排除 develop reviewer 的对应范围授权。此前的“唯一/仅协助”表述已撤回。
+此前协调者曾将这段话扩大解释为所有工作区的全局必要门禁；该解释已被用户下述直接澄清取代。历史原话仅供追溯，不再作为跨工作区门禁依据。
 
-在消息 `msg_b4e5a2c827e7` 中，`3de70218` 报告已直接与 develop reviewer 对齐（其直接回复为 `msg_dff94af65bc6`）：保留所有实现 PR 的全局必要门禁，同时接受 develop reviewer 作为后端/API、基础层、代理、测试证据与跨端集成的附加必要门禁。现据此执行上述双门禁，不再使用“唯一”声明；当前没有实现 PR 或实现验收通过。
+reviewer 消息 `msg_b4e5a2c827e7` 曾报告双门禁对齐，但随后用户直接纠正：“不是的，developer下的reviewer只review此工作区下的代码以及它的子工作区代码”。结合当前工作区 develop，按 develop 本工作区与子工作区理解；此直接澄清优先于先前 reviewer 间的扩大授权解释。`8aa104f` 的全局/双门禁记录已被本次工作区范围规则替代，后续不沿用“唯一”“仅协助”或所有后端一律双门禁。
 
 纯文档若单独创建 PR，标题和正文须标明 docs/审计材料，不能混入产品实现；当前未创建文档或实现 PR。
 

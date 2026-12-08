@@ -1,0 +1,12 @@
+{
+  "unit": 18,
+  "integration": 125,
+  "acceptance": 7,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "total": 150,
+  "source_files": 87,
+  "owned_database": "my_blog_test_acceptance_2c6e8af44f4744fb842b502ce6040114",
+  "cleanup": "cleaned"
+}

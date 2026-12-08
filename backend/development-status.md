@@ -16,7 +16,7 @@ frontend reviewer：Orca session `3de70218-21f6-4664-a658-62d7a51361e5`，负责
 
 投递地址：`term_67d8d6e9-7ae7-4d6a-8998-758daa609cbe`，使用 `orca orchestration send`。按 session ID 直接投递会被当前 CLI 拒绝，必须使用终端地址。
 
-develop 新 ZCode reviewer：Orca session `872b1e6d-85b5-49c6-84fe-e2956e2c34bc`，投递地址 `term_08fa8b46-5048-4e75-bf9f-b548fc76720d`，只负责 develop 工作区及其子工作区的代码验收。本开发线的后端/API、基础层和测试证据提交该 reviewer；不据模块名称越界接管 frontend 子工作区。
+develop 的独立 ZCode reviewer 由受跟踪任务 `ctx_5b2c7d24c7a5` 承载，只负责 develop 工作区及其子工作区的代码验收。本开发线的后端/API、基础层和测试证据提交该 reviewer；不据模块名称越界接管 frontend 子工作区。原 session `872b1e6d-85b5-49c6-84fe-e2956e2c34bc` 已退出、没有验收通过结论；替代终端 `term_df9eec70-83cf-42a4-9cac-f5253bcd8f9d` 完成861f5d4审查并指出B1–B5。其任务完成后已释放空闲进程降低本机内存占用，修复后通过dispatch后续任务恢复复审，不把关闭或投递当作通过。
 
 旧 develop reviewer `d685f98b` / `term_2ee18836` 已按用户要求关闭，CLI 确认 ptyKilled=true；新会话启动提示已明确禁止巡视 frontend，必须本开发线验收通过后才提后端 PR 交用户审批。
 
@@ -54,12 +54,16 @@ reviewer 消息 `msg_b4e5a2c827e7` 曾报告双门禁对齐，但随后用户直
 | backend-core-dev | yujintao0927/backend-core-dev | ee1c931a-451d-487d-b605-aedcf26f12e4 | 基线a0a7f12；core提交b486006/0ef90e3/3272917，追加独立验收d3c5ce4；均已集成 |
 | backend-content-dev | yujintao0927/backend-content-dev | 193f97e3-77fb-47c7-a064-e4b35d4289b3 | 基线a0a7f12；33端点业务fa97415、阅读计数修复6a0edb9已集成，见server/CONTENT.md |
 | backend-media-dev | yujintao0927/backend-media-dev | b3e5bf31-9028-4b73-af15-76097cd62d55 | 基线a0a7f12；媒体组织资料7bc8272/074e9f4/39842b0已集成，见media-organization-delivery.md |
+| backend-content-review | yujintao0927/backend-content-review | dispatch:ctx_d4494e7aabc3 | 基线861f5d4；内容修复2300a58已摘取为90517e6，真实跨模块回归已交，父区150项统一验证通过 |
+| backend-media-review | yujintao0927/backend-media-review | dispatch:ctx_35bf31f8d2f1 | 基线861f5d4；媒体修复efb9d1a已摘取为ed5896c，真实HTTP回归已交，父区150项统一验证通过 |
 
 两个分析工作区仅交分析，后续三个实现子工作区按独立包开发并通过各自测试后交协调者集成。原始worker SHA与develop摘取SHA不同，交付时以develop最终待审SHA和完整diff为准，不把各分支局部通过相加当最终通过。
 
 ## 下一步
 
-实现已整合，根工作区clean verify已通过：18单元、103集成、7 API验收，失败/错误/跳过均0；77/77端点被实际请求（schedule/retry仅拒绝边界，不据覆盖率宣称所有成功路径通过）。原始输出、源码哈希和限制见 [本地验收材料](verification/2026-12-08-review-package.md)。新ZCode最终review仍待明确结论，未据测试绿提前提PR。
+2026-12-08 独立 ZCode reviewer 对 `861f5d4` 已重跑全套并确认128项通过及证据一致，但因 B1–B5（发布元数据回退、Markdown误杀、引用错误码、历史缺失媒体漏报、公开媒体管理字段泄露）未验收通过。当前在两个基于该 SHA 的修复子区 backend-content-review / backend-media-review 补回归；develop 同时修复最后成功备份保留与补全白名单恢复验证。修复后需重新固定 SHA、全量验证并送同一工作区范围 ZCode 复审，当前不得创建 PR。原三个开发子区的交付已摘取集成，不需再次 merge。
+
+修复已整合，根工作区本轮clean verify已通过：18单元、125集成、7 API验收共150项，失败/错误/跳过均0；77/77端点被实际请求（schedule/retry仅拒绝边界，不据覆盖率宣称所有成功路径通过）。原始输出、87份源码哈希和限制见 [修复后验收材料](verification/2026-12-08-review-fixes-package.md)；原128项结果保留为历史。ZCode最终复审仍待明确结论，未据测试绿提前提PR。
 
 本地后端已用独立runtime jar在http://127.0.0.1:8080启动；浏览器Origin为http://127.0.0.1:3173，已通知前端独立联调。开发管理员由CLI init创建，凭据只在忽略目录backend/.local/development/admin-credentials.json且限制当前用户ACL，未在聊天/源码中披露。MySQL运行在既有mysql-dev容器，未重建容器、未接触服务器部署。
 
@@ -85,4 +89,4 @@ UTF-8: 3 documents OK
 
 第一次尝试使用 PowerShell 内联 `python -c` 因参数引号丢失产生 SyntaxError，未执行核验；改用临时脚本后取得上述结果。未将该失败误记为通过。
 
-端点集合核验不证明每项请求响应语义已被测试。单元、HTTP 集成、浏览器验收、真实恢复均未运行；无后端运行命令、测试通过或部署结论。
+以上“文档核验记录”仅描述原审计阶段，端点集合核验不证明每项请求响应语义已被测试。该阶段尚未实施；后续单元、HTTP 集成及隔离恢复的实际执行结果以 verification 材料和独立review结论为准。浏览器与部署未覆盖，不因后端测试通过推定通过。

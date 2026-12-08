@@ -1,6 +1,6 @@
 # 前后端联调字段补充
 
-依据：当前 `README.md` 契约草案及前端协调消息 `msg_1a26a13bea22`。本文件只统一数据形状，不代表服务已实现、功能已验收或用户批准了 §10 产品待定项。后端尚待选栈，默认公开、发布校验、媒体公开策略等仍按决策登记待确认。下述约定不新增端点。
+依据：当前 `README.md` 契约草案及前端协调消息 `msg_1a26a13bea22`。本文件统一数据形状，不代表独立验收通过或用户批准了 §10 产品待定项。后端技术栈已确认为 Java + Spring Boot + MySQL；其余业务选择的状态见 implementation-decisions.md。下述约定不新增端点。
 
 ## 首页分区
 
@@ -33,7 +33,9 @@ type AdminExperience = {
 
 `fields.avatar` 是媒体 ID，不是 Media 对象。`fields.contacts`、`fields.socialLinks` 均使用 AdminContact 数组；`experiences` 使用 AdminExperience 有序数组，不增加 `title`、`period`、`url` 别名。可空 avatar 的清除按原契约 PATCH/null 规则，日期精度与格式校验仍待确认，不据字段名默认允许任意字符串。
 
-`visibility` 控制字段整体公开性，逐项 `visible` 不能绕过整体关闭。公开 profile 的 `avatar` 是按公开媒体投影得到的 Media 对象；contacts/socialLinks 只保留可见项的 `{label,value}`；experiences 只保留可见项，保持业务字段及顺序并移除 visible。整体隐藏字段直接省略。Media 内部存储路径、原始引用和管理员信息不得公开；Media 的完整公共字段结构仍待固定，本文件不补造。
+`visibility` 控制字段整体公开性，逐项 `visible` 不能绕过整体关闭。公开 profile 的 `avatar` 是按公开媒体投影得到的 Media 对象；contacts/socialLinks 只保留可见项的 `{label,value}`；experiences 只保留可见项，保持业务字段及顺序并移除 visible。整体隐藏字段直接省略。
+
+所有公开封面、正文媒体、专题封面、头像及站点图片统一使用 `Media = {id: string, url: string, mime: string}`。url 可按正文权限携带真实 contentId 上下文，不能据此跳过文件鉴权。内部存储路径、引用/公开原因、原始文件名 name、管理员说明 description、size、variants 均不在公开投影白名单；管理媒体端点仍返回其管理字段。本次收窄修复独立审查 B5，沿用原 API 公开示例的最小字段，不把管理说明当作公开 caption。
 
 此形状支持原需求的逐项公开能力，不决定用户实际填写值或任何公开开关默认值。外链协议仍需校验，不能把任意 value 无条件当作可点击 URL。
 
@@ -61,4 +63,4 @@ type MediaConfirmationField = { id: string; publicReasons: PublicReason[] };
 
 以上为协调者对前端提出字段形状的技术对齐，不改变需求、端点、通用 envelope 或权限边界。api-audit 的 F（资源结构）仅此部分已有记录，其余仍待定；D（媒体公开时机）、E（简历复用）、H（查询等细节）等没有因此结案。
 
-后续实施需用真实测试证明：管理/公开分区字段隔离、隐藏资料与条目过滤、密码卡片投影、错误形状不完整时禁止确认、确认后服务端重检及无公开原因泄漏。目前没有后端实现或可执行测试，未运行单元、真实 HTTP 或验收测试。
+实现与已有测试证据见 backend/verification 下的验收材料；独立审查发现的公开 Media 白名单问题正在补充真实回归，修复、复测及新 SHA 通过前不得视为已验收。管理/公开分区字段隔离、隐藏资料与条目过滤、密码卡片投影、确认后重检等仍须按实际测试文件与原始输出核对，不能据本字段说明推定通过。

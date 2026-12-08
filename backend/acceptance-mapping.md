@@ -69,7 +69,7 @@ $env:BLOG_BACKUP_DIR = Join-Path $acceptanceEnvironmentRoot 'backups'
 
 完整依赖最终运行：`acceptance-full-1.log`，2026-12-08 00:48:43 +08:00，Maven退出0、BUILD SUCCESS。Surefire阶段46项既有检查通过（其中含28项真实SQL媒体服务检查，不能称为46项纯单元）；Failsafe阶段本任务7项跨模块真实HTTP验收通过，0失败、0错误、0跳过。JUnit通过不等于矩阵所有组合已完成，未覆盖边界仍按上表保留。
 
-请求记录为77/77方法路径，76项见到2xx成功响应；`POST /admin/contents/{id}/schedule/retry`只有409拒绝，未请求到202成功受理。恢复期间 `GET /admin/operations/{operationId}` 记录6次503、1次旧会话401，重新真实登录后观察到实际succeeded；这是预期写闸门过渡，不以202当完成。R确实在备份后改变正文、媒体原文件字节、内容密码和管理员密码，恢复后核对原文件/旧内容密码返回且新管理员密码保留，旧凭证/旧revision不复活。未发现本七场景的生产缺陷。
+请求记录为77/77方法路径，76项见到2xx成功响应；`POST /admin/contents/{id}/schedule/retry`只有409拒绝，未请求到202成功受理。恢复期间 `GET /admin/operations/{operationId}` 曾观察到503及旧会话401，重新真实登录后观察到实际succeeded；轮询次数随执行时序变化，精确计数以相应运行生成的TSV为准，根工作区已保存版本见 verification/2026-12-08-acceptance-coverage.tsv。这是预期写闸门过渡，不以202当完成。R确实在备份后改变正文、媒体原文件字节、内容密码和管理员密码，恢复后核对原文件/旧内容密码返回且新管理员密码保留，旧凭证/旧revision不复活。未发现本七场景的生产缺陷。
 
 拥有记录：本轮数据根为 `$env:TEMP/my-blog-acceptance-fixture-2289498118521819000/runtime`，备份根为同随机父目录的 `backups`；附属既有测试的环境根为 `$env:TEMP/my-blog-acceptance-env-a6d3/runtime` 与其同父 `backups`。媒体既有服务测试使用 `$env:TEMP/my-blog-media-tests/my_blog_test_acceptance_a6d3`。`target/acceptance-fixture.txt` 仅含拥有库/目录；raw日志与生成TSV不提交，只在本表提交不含秘密的状态摘要。
 
@@ -156,5 +156,5 @@ $env:BLOG_BACKUP_DIR = Join-Path $acceptanceEnvironmentRoot 'backups'
 | POST | `/admin/backups/{backupId}/restore-check` | {200=2, 403=1} | 观察到成功请求；所属场景PASSED |
 | POST | `/admin/backups/{backupId}/restore` | {202=1, 409=1, 422=1} | 观察到成功请求；所属场景PASSED |
 | POST | `/admin/exports` | {202=1} | 观察到成功请求；所属场景PASSED |
-| GET | `/admin/operations/{operationId}` | {200=3, 401=1, 503=6} | 实际终态成功；503闸门/401旧会话后重新登录 |
+| GET | `/admin/operations/{operationId}` | 以相应运行TSV为准（轮询次数随时序变化） | 实际终态成功；503闸门/401旧会话后重新登录 |
 | GET | `/admin/exports/{operationId}/download` | {200=1, 401=1} | 观察到成功请求；所属场景PASSED |

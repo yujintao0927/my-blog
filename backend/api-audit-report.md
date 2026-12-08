@@ -254,6 +254,6 @@
 
 没有运行应用、请求API、执行测试/构建/功能或安全测试、数据库/缓存/任务竞态验证、媒体实际处理、真实备份或恢复演练，没有验证远程PR或部署状态；本报告只说明文档分析与端点集合覆盖，不证明实现存在或测试通过。没有选择语言/框架/数据库/存储/缓存/调度/部署方案；第10节与上述接缝按决策登记逐项确认。
 
-review 权限按工作区及其子工作区归属划分。用户已关闭原develop reviewer，新ZCode session为 `872b1e6d-85b5-49c6-84fe-e2956e2c34bc`，终端 `term_08fa8b46-5048-4e75-bf9f-b548fc76720d`，只验收develop及其子工作区，实现PR须其针对待审SHA明确“验收通过”。frontend reviewer不替本线放行，接口协作不扩大权限。
+review 权限按工作区及其子工作区归属划分。develop 独立 ZCode reviewer 通过受跟踪任务 `ctx_5b2c7d24c7a5` 负责本线验收（当前通信及进程状态见 development-status.md）；原 session872b1e6d已退出且没有放行结论。实现PR须由该工作区 reviewer 针对待审SHA明确“验收通过”。frontend reviewer不替本线放行，接口协作不扩大权限。
 
 用户关于工作区范围的直接澄清及旧授权解释撤回，见 [授权依据与对齐记录](development-status.md#授权依据与对齐记录)。用户随后已明确技术栈并授权本地开发，当前实现和测试状态见development-status；未取得本线新reviewer明确通过前仍不创建实现PR，不自行合并或部署。

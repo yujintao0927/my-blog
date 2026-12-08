@@ -8,7 +8,7 @@
 
 工程位置 backend/server，包 com.myblog。独立工作区开发公共基础与账号、内容生命周期、媒体组织资料；协调者整合并补齐备份导出和整体验收。只改 backend 及必要根忽略文件，不写 frontend 或 ui。
 
-develop 旧 ZCode 已按用户要求关闭；新 reviewer 终端 term_08fa8b46-5048-4e75-bf9f-b548fc76720d 仅验收 develop 及其子工作区，不巡视 frontend。通过其明确验收后才提后端实现 PR 交用户审批，不自行合并或部署。
+develop 旧 ZCode 已按用户要求关闭；独立 reviewer 仅验收 develop 及其子工作区，不巡视 frontend。当前通过受跟踪任务 ctx_5b2c7d24c7a5 复核，原 term_08fa8b46 已退出且没有放行结论；后续通信及审查记录见 development-status.md。通过其明确验收后才提后端实现 PR 交用户审批，不自行合并或部署。
 
 ## 共享接口（各工作线按此开发）
 

@@ -109,8 +109,10 @@ class OperationsRestoreIT extends MySqlIntegrationSupport {
     @Test void actualRestoreRoundTripsEveryWhitelistedKindAndExcludesCredentials() throws Exception {
         store.create("admin", "main", Jsons.object().put("username", "local-admin").put("generation", 1)
                 .put("passwordHash", passwords.hash("Current-admin-test-123")));
+        java.util.Set<String> expectedKinds = java.util.Set.of("content", "media", "profile", "site", "category", "tag",
+                "series", "curation", "audit", "content-version", "content-link", "collection");
         java.util.Map<String, com.myblog.core.Document> originals = new java.util.HashMap<>();
-        for (String kind : BackupArchive.BUSINESS_KINDS) {
+        for (String kind : expectedKinds) {
             originals.put(kind, store.create(kind, "fixture_" + kind,
                     Jsons.object().put("roundTripCanary", kind).put("nullable", (String) null)
                             .set("items", Jsons.object().putArray("list").add("中文").add(42))));
@@ -122,7 +124,7 @@ class OperationsRestoreIT extends MySqlIntegrationSupport {
         assertThat(backup.data().path("status").asText()).isEqualTo("succeeded");
         var snapshot = new BackupArchive(new com.fasterxml.jackson.databind.ObjectMapper())
                 .read(ROOT.resolve("backups").resolve(backup.id() + ".zip"));
-        assertThat(snapshot.documents().keySet()).containsExactlyInAnyOrderElementsOf(BackupArchive.BUSINESS_KINDS);
+        assertThat(snapshot.documents().keySet()).containsExactlyInAnyOrderElementsOf(expectedKinds);
         assertThat(snapshot.documents().toString()).doesNotContain("EXCLUDED_CREDENTIAL_CANARY");
         for (var entry : originals.entrySet()) {
             var original = entry.getValue();

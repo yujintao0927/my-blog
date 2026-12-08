@@ -1,0 +1,10 @@
+**
+!frontend/
+!frontend/app/
+!frontend/app/**
+frontend/app/node_modules
+frontend/app/.next
+frontend/app/.env*
+frontend/app/coverage
+frontend/app/tests
+frontend/app/*.tsbuildinfo

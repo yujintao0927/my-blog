@@ -12,18 +12,35 @@ Java 21字节码、Spring Boot 3.5.16、MySQL、Maven。业务依据为 [需求]
 
 需要本机JDK21+与Maven（可通过MavenPath参数指定）；脚本默认从PATH或本机Maven wrapper缓存发现Maven。本机已使用JDK22和Maven3.9.11验证。数据库/网络不可用时测试失败，不跳过。
 
-`mvn test` 执行纯单元 *Test；`mvn verify` 另执行真实MySQL/随机端口HTTP *IT，其中 `acceptance/CrossDomainAcceptanceIT` 的7个场景独立统计。媒体SQL服务测试已命名MediaOrganizationIT，不能作为纯单元数。生产没有测试路由或替身数据兜底。
+`mvn verify` 执行单元 *Test 与真实MySQL/随机端口HTTP *IT，其中 `acceptance/CrossDomainAcceptanceIT` 的7个场景独立统计。媒体SQL服务测试已命名MediaOrganizationIT，不能作为纯单元数。生产没有测试路由或替身数据兜底。
 
-## 本地启动
+## 本地启动与配置
+
+完整说明见 [环境入口与迁移](../../deploy/ENVIRONMENTS.md)。所有启动入口显式选择 local/test/prod，没有默认 local。后端工作目录固定为仓库根；Maven Spring Boot 插件、IDEA 共享配置和 PowerShell 入口保持一致。
+
+首次选择一种方式准备项目私有配置：
 
 ```powershell
-# 首次初始化，拒绝覆盖已有管理员。密码只写受控忽略文件，不回显。
-./backend/scripts/start-local.ps1 -InitializeAdministrator -InitializeOnly
-# 持久运行根与临时测试根分离，运行独立jar副本，不阻塞后续Maven clean。
-./backend/scripts/start-local.ps1 -PublicOrigin http://127.0.0.1:3173
+./backend/scripts/init-local-config.ps1
+# 或首次明确选择一次性导入个人 MySQL 配置：
+# ./backend/scripts/init-local-config.ps1 -ImportPersonalMySql
 ```
 
-后端默认http://127.0.0.1:8080，前端API_ORIGIN指向它；BLOG_PUBLIC_ORIGIN必须等于实际浏览器Origin。启动脚本仅用my_blog_dev。凭据来源为个人受控local-services.toml，不提交数据库密码；开发管理员文件位于backend/.local/development/admin-credentials.json且只允许当前用户读取。
+忽略文件 `backend/.local/development/backend.properties` 使用 Spring 原生 `spring.datasource.url/username/password`。已存在文件绝不覆盖；在个人编辑器核对，勿把真实密码发回或提交。准备 UTF-8 的 `my_blog_dev` 与适用权限，应用/IDEA 不读取个人全局配置。
+
+IDEA 在仓库根导入 Maven server 模块后选择共享 **BlogLocal**，无需先运行脚本。命令行也可在仓库根运行 `mvn -f backend/server/pom.xml spring-boot:run -Dspring-boot.run.profiles=local`。
+
+```powershell
+# 已构建 jar 时的可选入口；首次管理员初始化拒绝覆盖已有账号。
+./backend/scripts/start-local.ps1 -InitializeAdministrator -InitializeOnly
+./backend/scripts/start-local.ps1
+```
+
+默认后端 http://127.0.0.1:8080、前端 http://127.0.0.1:3000。私有配置可覆盖端口/Origin；脚本也可传 `-Port`、`-PublicOrigin`。前端对应设置 API_ORIGIN 与 SITE_ORIGIN，浏览器只请求同源 /api/v1。保留 3173 开发服务时参见环境文档的显式覆盖说明，不终止其他工作区服务。
+
+运行/备份目录仍是 `backend/.local/development/runtime`、`backups`。脚本使用 jar 副本避免锁住 Maven 产物。管理员文件为同目录 `admin-credentials.json`，受 ACL 保护；改密码后该文件不会自动同步。原 BLOG_DB_* 环境变量不再充当 local 凭据来源，迁移时清理进程内旧配置，保留数据目录。
+
+test 配置只存在测试 classpath，基类及重启子 JVM 显式激活，保留 `my_blog_test_` 命名防护、独立运行目录、基类每场景清理。任务默认关闭，调度专项测试单独开启。注意 `TestIsolationIT` 同时匹配 Surefire 的 Test* 规则，因此当前 `mvn test` 也需要隔离 MySQL；`local-mysql.ps1` 是完整验证入口。
 
 ## 文档与边界
 

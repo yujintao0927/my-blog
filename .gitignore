@@ -1,4 +1,5 @@
 # Local backend data, credentials and build/test output
+.idea/
 backend/.local/
 backend/server/target/
 backend/server/.env

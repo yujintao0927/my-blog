@@ -1,18 +1,10 @@
 import { cookies } from 'next/headers';
 import type { ApiResponse } from './types';
+import { apiOrigin } from './server-config';
+export { apiOrigin } from './server-config';
 
 export class ServerApiError extends Error {
   constructor(public status: number, message: string) {super(message);}
-}
-export function apiOrigin(): string | undefined {
-  const value = process.env.API_ORIGIN;
-  if (!value) return;
-  try {
-    const url = new URL(value);
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
-      (url.pathname !== '/' && url.pathname !== '') || url.search || url.hash) return;
-    return url.origin;
-  } catch { return; }
 }
 export async function serverApi<T>(path: string): Promise<ApiResponse<T>> {
   const origin = apiOrigin();

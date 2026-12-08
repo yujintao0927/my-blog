@@ -6,12 +6,14 @@ React + TypeScript + Next.js；位于独立 `frontend/app/`，原型保持不变
 
 Node 22.12 以上，当前使用 Node 22.23.2。在此目录执行 `npm ci`、`npm run dev`，访问 `http://127.0.0.1:3000`。`npm run test` 执行前端行为回归，`npm run typecheck` 检查类型，`npm run build` 构建，`npm start` 启动已构建工程。
 
-复制 `.env.example` 为 `.env.local` 后设置真实 `API_ORIGIN`（业务API服务器的 origin，不带 `/api/v1`）与 `SITE_ORIGIN`（浏览器访问的站点 origin）。示例地址不是实际已运行服务。缺少API配置时明确返回503，不启用演示／mock兜底。业务服务和账号初始化由后端工作区提供。
+本地默认前端 3000、后端 8080。复制 `.env.example` 为忽略且不进入镜像的 `.env.local` 后设置真实 `API_ORIGIN`（业务API服务器的 origin，不带 `/api/v1`）与 `SITE_ORIGIN`（浏览器访问的站点 origin）。示例地址不是实际已运行服务。缺少API配置时明确返回503，不启用演示／mock兜底。业务服务和账号初始化由后端工作区提供。
+
+配置统一由 `src/lib/server-config.ts` 在服务端运行时读取校验，以 `server-only` 防止客户端误导入；不使用 NEXT_PUBLIC_API_ORIGIN，不在 next.config.ts 编译注入地址或密码。NODE_ENV 只使用 Next 标准值。完整后端启动与服务器迁移见 [环境说明](../../deploy/ENVIRONMENTS.md)。
 
 ## 代理与部署前置条件
 
 - 浏览器始终访问同源 `/api/v1`，前端代理按白名单转发 Cookie、CSRF、If-Match、幂等键及文件Range；文件流不全量缓冲。所有响应private/no-store，避免跨身份缓存。
-- 生产写请求必须设置 `SITE_ORIGIN`；其值用于校验浏览器Origin，因此支持TLS在外部反向代理终止，不依赖内网request.url猜测公网站点。
+- 写请求必须设置合法的 `SITE_ORIGIN`（开发环境也不根据请求地址推测）；其值用于校验浏览器Origin，因此支持TLS在外部反向代理终止，不依赖内网request.url猜测公网站点。
 - Next的通用Request不能安全获知原始连接IP。若前面有可信入口，设置 `TRUSTED_CLIENT_IP_HEADER=x-real-ip`：入口必须覆盖该头且禁止绕过入口直连Next；业务服务器只信任来自本前端代理的X-Forwarded-For。未配置不转发调用者可伪造的XFF，正式上线前必须验证原始IP限流链路，不能默认为准确。
 - Cookie须由后端设置适当HttpOnly、Secure、SameSite与Path，不设置后端内部Domain；业务服务器识别可信转发Host/Proto及站点Origin，CSRF令牌与来源都要验证，前端校验不替代业务端授权。
 - CSP需在实际资源域名、外部视频平台和Next脚本策略确定后与部署共同配置并验证；当前没有声称通过完整部署安全验收。Permissions-Policy默认禁用摄像头、麦克风和定位。

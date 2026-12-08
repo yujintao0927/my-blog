@@ -2,6 +2,36 @@
 
 用户已批准交接中的框架原生配置方案；本会话在 deploy 工作区执行，用户最终审阅。基线 `4d2ffe2`，不连接服务器、不合并、不发布、不启用部署。
 
+## 当前审阅状态
+
+代码候选 `61a67d578b8fecf4ff527502757cf80c3bf98237` 的 [完整 CI 48013220517](https://github.com/yujintao0927/my-blog/actions/runs/48013220517) 已成功。本次后续提交只补充本审阅记录与启动参数迁移说明；最终提交的 CI 以 PR #10 Checks 和会话交付链接为准，不将旧 SHA 的通过结果冒充最终提交结果。
+
+| 检查 | 实际结果 |
+| --- | --- |
+| 前端全部行为测试 | 31 文件、221 项通过，maxWorkers=2 |
+| 前端生产构建、类型检查 | 通过 |
+| 真实 Next production 代理运行时 | gzip/Brotli 完整字节、HEAD、缺失/恶意 Origin 拒绝通过 |
+| 后端 Surefire | 25 项通过，含 5 项新增配置测试及 2 项原场景隔离测试；不是全部纯单元 |
+| 后端 Failsafe | 134 项真实 MySQL/HTTP/子 JVM 集成测试通过，无跳过 |
+| 部署配置与迁移 | 23 项通过；Linux 权限、PowerShell 准备器、最终 Compose 渲染与拒绝路径 |
+| 原真实容器验证 | 2 项通过，bootstrap/TLS 代理与 MySQL 实际资源约束保留 |
+| 两份真实应用镜像 | Linux amd64 构建成功，后端运行身份 10001:10001，前端镜像无本机 env 文件 |
+| 完整生产 Compose | 使用临时证书、MySQL 与目录、随机回环端口和独立项目，在生产内存约束下通过下述流程 |
+
+完整 Compose 原始 PASS 证据位于上述 CI 的 `application-images / Real production Compose acceptance (isolated Linux)`：
+
+- 实际 UID/GID 10001 可只读应用 secret，root secret 不可见；源文件改成不可读后真实容器拒绝，恢复正确模式后继续。
+- 真实数据库迁移、一次性管理员 init 正常退出、重复 init 拒绝。
+- HTTPS Nginx → Next → Java → MySQL 登录；Secure/HttpOnly/SameSite/七天 Cookie；匿名管理拒绝、错误 CSRF 与恶意 Origin 拒绝。
+- 新建、编辑、发布及公开正文；真实 PDF 上传、管理员完整字节下载、匿名私有文件拒绝；检查运行容器未 OOM。
+- MySQL/Java/Next 重启后，已发布正文、管理员会话、附件字节和私有鉴权仍成立。
+
+镜像保存为本次 workflow 的验证产物，PR 的 registry 发布和 SSH deploy job 均跳过。没有合并、触发 main workflow、连接服务器或远程迁移。
+
+开发自查结论：批准范围内未发现已知阻塞项，保留业务功能与全部有效断言。独立 reviewer 尚未审查最终提交，用户也尚未批准。审阅入口为 [草稿 PR #10](https://github.com/yujintao0927/my-blog/pull/10)，当前配置/启动/迁移入口为 [ENVIRONMENTS.md](ENVIRONMENTS.md)。
+
+未验证：IDEA 图形界面实际点击运行；目标服务器 Linux bind mount/SELinux 与资源峰值；GHCR 实际认证和镜像层下载；首次线上业务验收、真实常驻续期 timer、异地备份与生产恢复。已有证书状态以用户提供的初始化输出为准，不据本机 CI 声称服务器已就绪上线。
+
 ## 执行顺序与验收
 
 1. 后端 common/local/test/prod 配置、集中校验、IDEA 与本地准备/启动入口。保留测试数据库命名保护和场景清理，验证错误配置拒绝启动。
@@ -18,7 +48,7 @@
 - 发布、续期、快照必须使用 shared + release 两个 env；bootstrap 只使用 shared。
 - CI 的镜像运行和发布必须使用同一构建产物，PR 无 registry/SSH 凭据。
 
-## 状态
+## 执行与失败修正记录（按时间）
 
 - 已核对基线、干净工作树、前端规则、现有启动与部署脚本。
 - 实现已落地，尚未完成最终验证/独立审查。

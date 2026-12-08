@@ -36,6 +36,8 @@ Spring 配置按标准优先级覆盖；不要保留旧的全局 `BLOG_*` / `SPR
 
 两条是二选一。已存在文件时不覆盖、不导入；如需迁移旧配置，请在自己的编辑器核对后编辑该文件。导入支持旧平铺格式和 `[mysql]`，不改个人配置，不打印秘密。个人配置路径可用 `-ServicesFile` 指定；应用、IDEA 和正常启动脚本不再读取它。Windows 新建私有文件只授予当前用户访问。
 
+旧 `start-local.ps1` 的 `-Container`、`-ServicesFile` 参数已移除：`-ServicesFile` 改在首次准备器使用，`-Container` 仍可用于隔离验证脚本 `local-mysql.ps1`；日常启动直接读取项目 properties，不再依赖 Docker exec 或个人凭据导入。
+
 在 MySQL 中准备 `my_blog_dev`（UTF-8），并为配置的用户授予此库所需权限。脚本不再隐式创建数据库，连接参数可以在私有文件用 `spring.datasource.url/username/password` 覆盖。不能将真实密码放到运行参数或共享 IDEA 配置。
 
 导入 `backend/server/pom.xml` Maven 模块，在 IDEA 打开仓库根目录，选择共享 **BlogLocal** 配置运行。检查工作目录为 `$PROJECT_DIR$`，模块为 `server`。IDEA 不需要先执行启动脚本。

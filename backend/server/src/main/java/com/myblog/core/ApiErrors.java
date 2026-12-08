@@ -14,6 +14,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @Component
 @RestControllerAdvice
@@ -39,7 +41,8 @@ public class ApiErrors {
         if (ex instanceof RateLimitException rate) { builder.header("Retry-After", Long.toString(rate.retryAfter())); }
         return builder.body(envelope(ex));
     }
-    @ExceptionHandler({HttpMessageNotReadableException.class, MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    @ExceptionHandler({HttpMessageNotReadableException.class, MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class,
+            MissingServletRequestPartException.class, MultipartException.class})
     ResponseEntity<ObjectNode> invalid(Exception ex) { return api(new ApiException(400, "INVALID_REQUEST", "Invalid request")); }
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ObjectNode> notFound(Exception ex) { return api(new ApiException(404, "NOT_FOUND", "Resource not found")); }

@@ -90,6 +90,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s deploy/tests -v
+      # Alibaba Cloud Linux 3 currently supplies Python 3.6; exercise the real subprocess API there.
+      - run: docker run --rm --network none --mount type=bind,source="$PWD",target=/repo,readonly -w /repo python:3.6.15-slim python deploy/tests/test_python36_processes.py
       - run: for script in deploy/scripts/*.sh; do bash -n "$script"; done
       - run: |
           docker pull nginx:1.28.0-alpine

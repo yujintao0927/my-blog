@@ -27,7 +27,7 @@ spec.loader.exec_module(validation)
 
 
 def run(*command, check=True, env=None):
-    result = subprocess.run(command, capture_output=True, text=True, env=env)
+    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env)
     if check and result.returncode:
         # Deliberately omit captured output: application errors may contain request credentials.
         raise AssertionError("Command failed: " + " ".join(command[:3]))

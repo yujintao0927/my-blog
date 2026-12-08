@@ -13,7 +13,7 @@ def prepare_images(model):
         image = services[role]["image"]
         result = subprocess.run(
             ["docker", "image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", image],
-            capture_output=True, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
         )
         if result.returncode:
             raise RuntimeError("Load the required offline image before deployment: " + image)

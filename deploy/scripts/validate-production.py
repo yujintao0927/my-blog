@@ -107,7 +107,8 @@ def main():
             require(re.fullmatch(r"ghcr\.io/yujintao0927/my-blog/" + role + r"@sha256:[a-f0-9]{64}", images[role.upper() + "_IMAGE"]),
                     "Release images must be digest-pinned")
         command = compose_command(args.directory, args.shared, args.release)
-        rendered = subprocess.run([*command, "config", "--format", "json"], capture_output=True, text=True)
+        rendered = subprocess.run([*command, "config", "--format", "json"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
         require(rendered.returncode == 0, "Compose rendering failed")
         validate_model(json.loads(rendered.stdout), settings)
         validate_secret_files(settings)
@@ -115,7 +116,7 @@ def main():
             # Real Linux bind-mount access, using the runtime image's UID/GID. No secret bytes leave the container.
             result = subprocess.run([*command, "run", "--rm", "--no-deps", "-T", "--user", "10001:10001", "--entrypoint", "bash", "backend", "-ec",
                 "test -r /run/secrets/spring.datasource.password && test ! -w /run/secrets/spring.datasource.password && test ! -e /run/secrets/mysql_root_password"],
-                capture_output=True, text=True)
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
             require(result.returncode == 0, "Non-root secret access check failed")
     except (ValueError, KeyError, OSError, TypeError):
         raise SystemExit("Production validation failed; inspect configuration keys, shell overrides, mounts and secret permissions locally. Values redacted.")

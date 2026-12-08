@@ -4,7 +4,7 @@
 
 ## 当前审阅状态
 
-代码候选 `61a67d578b8fecf4ff527502757cf80c3bf98237` 的 [完整 CI 48013220517](https://github.com/yujintao0927/my-blog/actions/runs/48013220517) 已成功。后续文档提交 `ac0edec` 仅补充审阅记录与参数迁移说明；随后最终自查又修复首次配置导入器的解析失败回显，详见下方记录。最终提交的 CI 以 PR #10 Checks 和会话交付链接为准，不将旧 SHA 的通过结果冒充最终提交结果。
+最终实现提交为 `3ef6ab70e4d8ba5aa00ec13d87fb76cbcf29f706`，对应的 [完整 CI 48015295364](https://github.com/yujintao0927/my-blog/actions/runs/48015295364) 已成功。下表及完整 Compose 证据均对应这一实现 SHA。本次收尾仅更新本审阅文档，不修改实现；后续文档提交与该实现 SHA 的区别可通过 Git 差异核对。
 
 | 检查 | 实际结果 |
 | --- | --- |
@@ -13,7 +13,7 @@
 | 真实 Next production 代理运行时 | gzip/Brotli 完整字节、HEAD、缺失/恶意 Origin 拒绝通过 |
 | 后端 Surefire | 25 项通过，含 5 项新增配置测试及 2 项原场景隔离测试；不是全部纯单元 |
 | 后端 Failsafe | 134 项真实 MySQL/HTTP/子 JVM 集成测试通过，无跳过 |
-| 部署配置与迁移 | 该代码候选 23 项通过；随后补充脱敏错误回归，当前本地套件 24 项通过，最终 CI 见 PR Checks |
+| 部署配置与迁移 | 最终 CI 24 项通过，包含 Linux 权限、PowerShell 导入成功/脱敏失败路径、最终 Compose 渲染与拒绝路径 |
 | 原真实容器验证 | 2 项通过，bootstrap/TLS 代理与 MySQL 实际资源约束保留 |
 | 两份真实应用镜像 | Linux amd64 构建成功，后端运行身份 10001:10001，前端镜像无本机 env 文件 |
 | 完整生产 Compose | 使用临时证书、MySQL 与目录、随机回环端口和独立项目，在生产内存约束下通过下述流程 |
@@ -28,7 +28,7 @@
 
 镜像保存为本次 workflow 的验证产物，PR 的 registry 发布和 SSH deploy job 均跳过。没有合并、触发 main workflow、连接服务器或远程迁移。
 
-开发自查结论：批准范围内未发现已知阻塞项，保留业务功能与全部有效断言。独立 reviewer 尚未审查最终提交，用户也尚未批准。审阅入口为 [草稿 PR #10](https://github.com/yujintao0927/my-blog/pull/10)，当前配置/启动/迁移入口为 [ENVIRONMENTS.md](ENVIRONMENTS.md)。
+开发对 `3ef6ab7` 的最终自查确认：批准范围内未发现已知阻塞项，保留业务功能与全部有效断言。指定独立 reviewer 已审查 `4d2ffe2..3ef6ab7` 的实现及最终 CI 证据，重跑部署 24 项通过，反馈未发现本轮阻塞缺陷；其要求补齐本文档中的最终版本与历史状态说明，本次文档提交仍待其复审。用户尚未人工批准，本次审查不构成上线批准。审阅入口为 [草稿 PR #10](https://github.com/yujintao0927/my-blog/pull/10)，当前配置/启动/迁移入口为 [ENVIRONMENTS.md](ENVIRONMENTS.md)。
 
 未验证：IDEA 图形界面实际点击运行；目标服务器 Linux bind mount/SELinux 与资源峰值；GHCR 实际认证和镜像层下载；首次线上业务验收、真实常驻续期 timer、异地备份与生产恢复。已有证书状态以用户提供的初始化输出为准，不据本机 CI 声称服务器已就绪上线。
 
@@ -50,20 +50,23 @@
 
 ## 执行与失败修正记录（按时间）
 
+以下保留各实施阶段当时的结果与待办；“当时尚未完成”不代表当前状态。最终实现及验证结果以上述 `3ef6ab7` 和 CI 48015295364 为准。
+
 - 已核对基线、干净工作树、前端规则、现有启动与部署脚本。
-- 实现已落地，尚未完成最终验证/独立审查。
+- 首个实现里程碑时，代码已落地，当时尚未完成最终验证或独立审查。
 - 本地 `npm --prefix frontend/app test -- --maxWorkers=1`：31 文件、221 项通过。
 - 本地 `python -m unittest discover -s deploy/tests -v`：22 项通过，包含真实 Compose 渲染、迁移/冲突/幂等、PowerShell 隔离准备器、生产最终模型拒绝路径。
 - 本地 `mvn ... -Dtest=BlogPropertiesTest test`：5 项通过。新增“无效配置不能触碰数据库”回归修复前失败（SchemaMigrations 已调用 getConnection），增加迁移依赖后通过。
 - actionlint 1.7.7 与 shellcheck 0.10.0 本地容器检查通过；Python 语法检查通过。
 - 首次完整本地 `backend/scripts/local-mysql.ps1`：Surefire 25 项通过，Failsafe 134 项有 1 失败；失败为管理员 CLI 子 JVM 未显式激活 test。修复时只补启动参数，全部原鉴权/退出码/秘密不回显断言保留。
-- 修复后隔离重跑 `local-mysql.ps1 -MavenArguments @('verify','-Dtest=BlogPropertiesTest','-Dit.test=ProcessPersistenceIT')`：5 项配置测试、2 项真实进程测试通过，owned 数据库已清理。完整套件将由下一次 Linux CI 重新执行。
+- 修复后隔离重跑 `local-mysql.ps1 -MavenArguments @('verify','-Dtest=BlogPropertiesTest','-Dit.test=ProcessPersistenceIT')`：5 项配置测试、2 项真实进程测试通过，owned 数据库已清理。当时完整套件仍待下一次 Linux CI 重跑；最终已全部通过。
 - 首次提交 `8933320` 的 [CI 48011841993](https://github.com/yujintao0927/my-blog/actions/runs/48011841993)：前端（全部测试、build、typecheck、真实 Next 代理）、部署（22 项及 2 项容器）通过；后端与本地同一 CLI 测试失败，所以镜像 job 正确未启动。
-- PR 完整 Linux 应用镜像和全部后端真实 MySQL 套件仍待修复后 SHA 的 CI 证明，不能引用旧基线结果。
+- 首次 CI 失败后，PR 完整 Linux 应用镜像和全部后端真实 MySQL 套件当时仍待修复后 SHA 的 CI 证明，未引用旧基线结果作为通过依据。
 - `8718148` 的 [CI 48012404460](https://github.com/yujintao0927/my-blog/actions/runs/48012404460)：后端 Surefire 25 / Failsafe 134 全通过；部署通过；前端恢复稿用例在恢复点击后立即读 DOM 时偶发读到旧正文，阻止后续镜像 job。本地单独用例通过。测试改为在默认时限内等待同一精确正文结果，不删除或降低任何业务断言，不修改编辑器产品代码；本地完整前端以 CI 相同的 maxWorkers=2 重跑 221 项通过。
 - Linux 临时容器新增复现：将迁移旧配置备份权限放宽到 0644 后重跑，原实现未修复权限而失败。修复后 3 项迁移测试通过；重跑会收紧 shared/secrets 目录所有权与 0700、备份 root:root 0600，不改密码内容。Windows 全部 22 项部署测试仍通过。
 - 补充新服务器初始化边界：即使传入 --initialize，存在 server-ready 标记或已有 MySQL 数据时，也拒绝为缺失凭据重新生成密码。先复现两条拒绝路径均未生效，再修复；部署套件增加为 23 项。
 - 最终自查用合成的格式错误密码复现：PowerShell ConvertFrom-Json 会在错误消息回显输入。新增回归先失败；捕获解析异常并只输出固定脱敏消息后通过，且失败时不创建私有配置。全部本地部署套件增至 24 项通过。未操作或回显真实个人密码。
+- 最终实现 `3ef6ab7` 的 CI 48015295364 全部验证通过；独立 reviewer 随后完成实现与证据审查，未发现阻塞缺陷。本次依其反馈仅收尾审阅文档，待文档复审后由 reviewer 整理用户人工 review 方案。
 
 ## 实施决定与自查
 

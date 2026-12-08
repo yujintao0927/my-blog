@@ -69,7 +69,15 @@ def migrate(shared, set_owner=True, initialize=False):
                 stream.flush()
                 os.fsync(stream.fileno())
     directory.mkdir(mode=0o700, exist_ok=True)
+    if set_owner:
+        os.chown(shared, 0, 0)
+        os.chown(directory, 0, 0)
+    os.chmod(shared, 0o700)
     os.chmod(directory, 0o700)
+    if backup.exists():
+        if set_owner:
+            os.chown(backup, 0, 0)
+        os.chmod(backup, 0o600)
     for index, (path, password) in enumerate(zip(files, passwords)):
         if not path.exists():
             descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o400)

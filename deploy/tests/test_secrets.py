@@ -27,6 +27,10 @@ class SecretMigration(unittest.TestCase):
             if os.name != "nt":
                 self.assertEqual((shared / "secrets/mysql_app_password").stat().st_mode & 0o777, 0o440)
                 self.assertEqual((shared / "secrets/mysql_root_password").stat().st_mode & 0o777, 0o400)
+                backup = shared / "deploy.env.before-secrets"
+                backup.chmod(0o644)
+                migrate.migrate(shared, set_owner=False)
+                self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
 
     def test_conflict_or_unsupported_value_never_rewrites_configuration(self):
         for value in ["'quoted-value'", "same", "a" * 64]:

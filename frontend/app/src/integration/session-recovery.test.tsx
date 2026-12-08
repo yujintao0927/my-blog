@@ -37,5 +37,7 @@ it('persists the latest text before a real API 401 unmounts the editor and offer
   expect(await screen.findByRole('heading', {name: '发现浏览器恢复稿'})).toBeDefined();
   expect(writes).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button', {name: '恢复本地文字'}));
-  expect((screen.getByLabelText('正文（Markdown）') as HTMLTextAreaElement).value).toBe('未满三秒、尚未保存的最新文字');
+  // Recovery publishes an external-store update from an async click handler.
+  // Observe the committed UI, while retaining the exact recovered-text assertion.
+  await waitFor(() => expect((screen.getByLabelText('正文（Markdown）') as HTMLTextAreaElement).value).toBe('未满三秒、尚未保存的最新文字'));
 });

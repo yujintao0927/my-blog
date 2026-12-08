@@ -30,6 +30,8 @@
 - 修复后隔离重跑 `local-mysql.ps1 -MavenArguments @('verify','-Dtest=BlogPropertiesTest','-Dit.test=ProcessPersistenceIT')`：5 项配置测试、2 项真实进程测试通过，owned 数据库已清理。完整套件将由下一次 Linux CI 重新执行。
 - 首次提交 `8933320` 的 [CI 48011841993](https://github.com/yujintao0927/my-blog/actions/runs/48011841993)：前端（全部测试、build、typecheck、真实 Next 代理）、部署（22 项及 2 项容器）通过；后端与本地同一 CLI 测试失败，所以镜像 job 正确未启动。
 - PR 完整 Linux 应用镜像和全部后端真实 MySQL 套件仍待修复后 SHA 的 CI 证明，不能引用旧基线结果。
+- `8718148` 的 [CI 48012404460](https://github.com/yujintao0927/my-blog/actions/runs/48012404460)：后端 Surefire 25 / Failsafe 134 全通过；部署通过；前端恢复稿用例在恢复点击后立即读 DOM 时偶发读到旧正文，阻止后续镜像 job。本地单独用例通过。测试改为在默认时限内等待同一精确正文结果，不删除或降低任何业务断言，不修改编辑器产品代码；本地完整前端以 CI 相同的 maxWorkers=2 重跑 221 项通过。
+- Linux 临时容器新增复现：将迁移旧配置备份权限放宽到 0644 后重跑，原实现未修复权限而失败。修复后 3 项迁移测试通过；重跑会收紧 shared/secrets 目录所有权与 0700、备份 root:root 0600，不改密码内容。Windows 全部 22 项部署测试仍通过。
 
 ## 实施决定与自查
 

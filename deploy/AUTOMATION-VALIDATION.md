@@ -16,6 +16,8 @@
 
 GitHub workflow 固定最多 2 个测试 worker，在独立 Ubuntu runner 上执行完整前端检查；后端使用独立 MySQL 服务执行全部 `mvn verify`。PR 上的 Actions 状态是这一整合版本的远端验证依据，不将本机环境失败冒充应用通过。
 
+PR #10 首轮远端运行 `47997737971` 中，前端 30 个文件、219 项测试，以及生产构建、类型检查、proxy-runtime 全部通过。部署配置的 11 项回归和 MySQL 小内存初始化通过，但较旧 Docker Engine 不允许在未显式配置 subnet 的网络上为测试容器指定 IP。测试改为将 Docker 自动分配的 subnet 显式重新创建，保持强制换 IP 的有效断言；本地该 TLS/代理回归重新运行通过。后续完整结果以 PR Checks 为准。
+
 首次配置交付的本地真实 Nginx/MySQL 容器回归详见 [原验证记录](VALIDATION.md)，自动化接续并不把原测试重复计为应用端到端验收。
 
 ## 审查与未完成项

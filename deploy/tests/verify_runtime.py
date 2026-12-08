@@ -76,6 +76,11 @@ class RuntimeChecks(unittest.TestCase):
         network = self.prefix + "-network"
         docker("network", "create", network)
         self.networks.append(network)
+        # Older Engines allow --ip only with an explicitly configured subnet.
+        # Reuse Docker's allocated pool, rather than hardcoding a host-wide subnet.
+        allocated = json.loads(docker("network", "inspect", network).stdout)[0]["IPAM"]["Config"][0]["Subnet"]
+        docker("network", "rm", network)
+        docker("network", "create", "--subnet", allocated, network)
         acme = self.directory / "acme" / ".well-known" / "acme-challenge"
         acme.mkdir(parents=True)
         (acme / "probe").write_text("local-acme-probe", encoding="utf-8")

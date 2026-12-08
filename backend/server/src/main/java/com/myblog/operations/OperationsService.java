@@ -160,6 +160,7 @@ public class OperationsService {
         List<Document> backups = store.list("backup").stream()
                 .filter(doc -> doc.data().path("status").asText().equals("succeeded"))
                 .sorted(Comparator.comparing(doc -> doc.data().path("createdAt").asText())).toList();
+        String newestSuccessfulId = backups.isEmpty() ? null : backups.getLast().id();
         backups.forEach(doc -> {
             LocalDate week = Instant.parse(doc.data().path("createdAt").asText()).atZone(ZoneId.of("Asia/Shanghai"))
                     .toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -177,6 +178,8 @@ public class OperationsService {
                 }
                 continue;
             }
+            // A prolonged outage must not age the final successful recovery point out of existence.
+            if (backup.id().equals(newestSuccessfulId)) { continue; }
             try {
                 Files.deleteIfExists(backupPath(backup.id()));
                 store.delete("backup", backup.id(), backup.revision());

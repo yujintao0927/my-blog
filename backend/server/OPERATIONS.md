@@ -6,7 +6,7 @@
 
 备份仅白名单 content/media/profile/site/category/tag/series/curation/audit/content-version/content-link/collection；上传根为 BLOG_DATA_DIR/uploads。备份目录独立，ZIP 含业务 records.json、uploads 和逐项 SHA-256 manifest。账号、session、解锁/限流/阅读去重、幂等记录和确认令牌不入包；内容密码摘要保留，这是用户明确确认的范围。校验和验证完整性，不声称提供本机文件篡改对手下的加密认证。
 
-备份每天北京时间03:00执行，轮换最近7个自然日及最近4周各一个成功档。retentionClass 为 daily / weekly / daily+weekly。失败保留安全状态供管理列表观察，不伪报成功；图片与上传由媒体服务先在 uploads 外 staging 处理，成功后移入，避免采集半文件。
+备份每天北京时间03:00执行，轮换最近7个自然日及最近4周各一个成功档。retentionClass 为 daily / weekly / daily+weekly。额外保留最新成功档：即使连续失败超过4周也不删除最后的成功归档，其既有分类保留；待有更新的成功档后才按窗口淘汰旧档，失败记录不能替代成功档。失败保留安全状态供管理列表观察，不伪报成功；图片与上传由媒体服务先在 uploads 外 staging 处理，成功后移入，避免采集半文件。
 
 ## 恢复
 

@@ -65,6 +65,22 @@ class OperationsPolicyIT extends MySqlIntegrationSupport {
         for (var entry : ids.entrySet()) { assertThat(Files.exists(ROOT.resolve("backups").resolve(entry.getValue() + ".zip"))).isEqualTo(expected.contains(entry.getKey())); }
     }
 
+    @Test void retentionKeepsNewestRecoverableArchiveAfterLongBackupOutage() throws Exception {
+        var oldest = fixed(NOW.minusSeconds(70L * 86400)).backupNow("outage-fixture");
+        var newest = fixed(NOW.minusSeconds(60L * 86400)).backupNow("outage-fixture");
+        store.create("backup", "b_recent_failed", Jsons.object().put("status", "failed").put("createdAt", NOW.toString()));
+
+        fixed(NOW).retainBackups();
+
+        assertThat(store.find("backup", oldest.id())).isEmpty();
+        assertThat(store.find("backup", newest.id())).isPresent();
+        assertThat(store.find("backup", "b_recent_failed")).isPresent();
+        assertThat(ROOT.resolve("backups").resolve(oldest.id() + ".zip")).doesNotExist();
+        Path retained = ROOT.resolve("backups").resolve(newest.id() + ".zip");
+        assertThat(retained).exists();
+        assertThat(new BackupArchive(mapper).read(retained).documents()).isNotNull();
+    }
+
     @Test void confirmationExpiresExactlyAtFiveMinutesAndCreatesNoRestoreOperation() {
         store.create("admin", "main", Jsons.object().put("username", "policy-admin").put("passwordHash", passwords.hash("Policy-admin-pass-123")).put("generation", "g1"));
         var fixed = fixed(NOW);

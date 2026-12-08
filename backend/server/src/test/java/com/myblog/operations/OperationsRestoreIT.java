@@ -106,6 +106,48 @@ class OperationsRestoreIT extends MySqlIntegrationSupport {
                 confirmation.path("currentDataRevision").asText(), "local-admin")).isInstanceOf(com.myblog.core.ApiException.class);
     }
 
+    @Test void actualRestoreRoundTripsEveryWhitelistedKindAndExcludesCredentials() throws Exception {
+        store.create("admin", "main", Jsons.object().put("username", "local-admin").put("generation", 1)
+                .put("passwordHash", passwords.hash("Current-admin-test-123")));
+        java.util.Map<String, com.myblog.core.Document> originals = new java.util.HashMap<>();
+        for (String kind : BackupArchive.BUSINESS_KINDS) {
+            originals.put(kind, store.create(kind, "fixture_" + kind,
+                    Jsons.object().put("roundTripCanary", kind).put("nullable", (String) null)
+                            .set("items", Jsons.object().putArray("list").add("中文").add(42))));
+        }
+        for (String kind : new String[]{"admin-session", "content-unlock", "content-read", "admin-login-limit", "content-unlock-attempt", "restore-confirmation"}) {
+            store.create(kind, "excluded_" + kind, Jsons.object().put("secret", "EXCLUDED_CREDENTIAL_CANARY"));
+        }
+        var backup = operations.backupNow("all-kinds-fixture");
+        assertThat(backup.data().path("status").asText()).isEqualTo("succeeded");
+        var snapshot = new BackupArchive(new com.fasterxml.jackson.databind.ObjectMapper())
+                .read(ROOT.resolve("backups").resolve(backup.id() + ".zip"));
+        assertThat(snapshot.documents().keySet()).containsExactlyInAnyOrderElementsOf(BackupArchive.BUSINESS_KINDS);
+        assertThat(snapshot.documents().toString()).doesNotContain("EXCLUDED_CREDENTIAL_CANARY");
+        for (var entry : originals.entrySet()) {
+            var original = entry.getValue();
+            store.update(entry.getKey(), original.id(), original.revision(), Jsons.object().put("roundTripCanary", "changed"));
+            store.create(entry.getKey(), "post_backup_" + entry.getKey(), Jsons.object().put("afterBackup", true));
+        }
+        var checked = restores.check(backup.id(), "Current-admin-test-123", "local-admin");
+        var accepted = restores.accept(backup.id(), checked.path("confirmationToken").asText(), true,
+                checked.path("currentDataRevision").asText(), "local-admin");
+        String operationId = accepted.path("operationId").asText();
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(20))
+                .until(() -> java.util.Set.of("succeeded", "failed").contains(operations.operation(operationId).data().path("status").asText()));
+        assertThat(operations.operation(operationId).data().path("status").asText()).isEqualTo("succeeded");
+        for (var entry : originals.entrySet()) {
+            var restored = store.find(entry.getKey(), entry.getValue().id()).orElseThrow();
+            assertThat(restored.data()).as(entry.getKey()).isEqualTo(entry.getValue().data());
+            assertThat(restored.version()).as(entry.getKey()).isGreaterThan(entry.getValue().version() + 1);
+            assertThat(store.find(entry.getKey(), "post_backup_" + entry.getKey())).isEmpty();
+        }
+        assertThat(store.list("admin-session")).isEmpty();
+        assertThat(store.list("content-unlock")).isEmpty();
+        assertThat(store.list("restore-confirmation")).isEmpty();
+        assertThat(store.find("admin", "main").orElseThrow().data().path("username").asText()).isEqualTo("local-admin");
+    }
+
     @Test void failedPreRestoreBackupLeavesCurrentBusinessDataAndFilesUnchanged() throws Exception {
         store.create("admin", "main", Jsons.object().put("username", "local-admin").put("generation", 1)
                 .put("passwordHash", passwords.hash("Current-admin-test-123")));

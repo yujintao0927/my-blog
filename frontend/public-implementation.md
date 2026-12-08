@@ -6,6 +6,8 @@
 
 中文文案完整性检查及回归脚本随后在 `72ad39229fc9d41acec3c27e3955ddf921a6e3eb` 提交，只增加开发检查和测试，不修改上述产品行为；最新93项检查输出见第9节。
 
+后续组件级北京时间回归为 `1e636d866463c9785137bd24e84b68729b45ad07`，仍只增加测试，不修改产品代码；最新97项检查与构建结果见第10节。
+
 ## 1. 基线、提交与差异
 
 - 工作区：`D:/orca/workspaces/my-blog/frontend-public`；分支 `yujintao0927/frontend-public`。
@@ -353,3 +355,62 @@ Public copy check passed: 23 UTF-8 source files; no question-mark-only literals 
 构建的公开/管理基础路由表与第7节相同，exit 0；typecheck/test/独立脚本均exit 0。仓库根目录执行 `git grep -n -F '???' -- 'frontend/app/src/app/(public)' frontend/app/src/components/public frontend/app/src/lib` 没有命中；`git diff --check` 通过。检查开发期间修正了单个查询`?`的误报及测试文件路径的Vite URL转换问题，未关闭任何有效检查，也未改产品文案以迎合检查。
 
 本次没有新增真实API或浏览器验收，既有联调/安全/全视口限制及同fixture最终集成门禁不变。新增检查和文档仍需交给指定reviewer及父会话纳入最终集成验证；不自行创建PR、合并或部署。
+
+## 10. 北京时间跨组件一致性回归（2026-12-08）
+
+用户反馈Reader/Home仍截取原始ISO字符串后，实际核验本分支当前源码：Reader的publishedAt/updatedAt、Home笔记本publishedAt及项目publishedAt/updatedAt均已经调用publicDate；recent-index是`publicDate(card.publishedAt).slice(5)`，先按Asia/Shanghai换日再取月日。`cards.slice(0,3)`只是取最近索引的条目数量，不是日期处理。此次没有对已正确的产品代码重复改写。
+
+新增测试提交 `1e636d866463c9785137bd24e84b68729b45ad07` 只有 `components/public/dates.test.tsx` 一个文件。用同一份UTC时间fixture实际渲染真实组件，检查：
+
+1. Card：`2026-12-07T20:00:00Z`的可见日期为`2026-12-08`；time.datetime保留原始机器可读RFC3339值。
+2. Reader SSR：发布日期为`2026-12-08`，`2026-12-08T20:00:00Z`更新时间为`2026-12-09`。
+3. Home SSR：笔记本发布日期为`2026-12-08`，最近索引月日为`12-08`。
+4. Home真实交互：点击“进展”后，项目发布时间/更新时间显示`2026-12-08`/`2026-12-09`；已有server seed，不发生API请求。
+
+若回退为原始ISO的slice，这些断言将显示12-07/12-08而失败；测试覆盖真实组件，而非仅重测publicDate函数。只用隔离测试数据，没有往生产内容添加样例。
+
+实际运行目录 `D:/orca/workspaces/my-blog/frontend-public/frontend/app`：
+
+```text
+> node --experimental-strip-types src/lib/public-copy-check.ts
+Public copy check passed: 23 UTF-8 source files; no question-mark-only literals or replacement characters.
+
+> npm test -- src/components/public/dates.test.tsx
+> vitest run src/components/public/dates.test.tsx
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  00:07:05
+   Duration  1.97s (environment 48%, import 42%, tests 6%, transform 4%)
+
+> npm run typecheck
+> my-blog-frontend@0.1.0 typecheck
+> tsc --noEmit
+
+> npm test
+> my-blog-frontend@0.1.0 test
+> vitest run
+ RUN  v5.1.2 D:/orca/workspaces/my-blog/frontend-public/frontend/app
+ Test Files  14 passed (14)
+      Tests  97 passed (97)
+   Start at  00:07:20
+   Duration  5.35s (environment 74%, import 21%, tests 4%, transform 1%)
+
+> npm run build
+> my-blog-frontend@0.1.0 build
+> next build
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 38ms
+  Creating an optimized production build ...
+✓ Compiled successfully in 435ms
+  Running TypeScript ...
+  Finished TypeScript in 1821ms ...
+  Collecting page data using 17 workers ...
+  Generating static pages using 17 workers (0/4) ...
+  Generating static pages using 17 workers (1/4)
+  Generating static pages using 17 workers (2/4)
+  Generating static pages using 17 workers (3/4)
+✓ Generating static pages using 17 workers (4/4) in 173ms
+  Finalizing page optimization ...
+```
+
+以上命令均exit 0，构建路由与第7节相同。连续三个问号的git grep仍无命中，UTF-8/中文检查20项已包含在97项中；指定reviewer已在 `msg_b0665651f912` 明确复核通过72ad392的检查增量，不能继续把早期问号文件当成当前分支状态。此新增日期测试需与最终集成一起交指定reviewer；真实API/完整浏览器和同fixture跨端门禁没有因此结案。

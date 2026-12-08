@@ -96,7 +96,7 @@ class ProcessPersistenceIT extends MySqlIntegrationSupport {
     }
     int runAdmin(String command, String password) throws Exception {
         Path log = Files.createTempFile("core-admin-command-", ".log");
-        var builder = process(BlogApplication.class, "--blog.admin-command=" + command, "--logging.level.root=ERROR", "--spring.main.banner-mode=off");
+        var builder = process(BlogApplication.class, "--spring.profiles.active=test", "--blog.admin-command=" + command, "--logging.level.root=ERROR", "--spring.main.banner-mode=off");
         builder.environment().put("BLOG_ADMIN_PASSWORD", password);
         var child = builder.redirectOutput(log.toFile()).start();
         try {

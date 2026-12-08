@@ -26,8 +26,10 @@
 - 本地 `python -m unittest discover -s deploy/tests -v`：22 项通过，包含真实 Compose 渲染、迁移/冲突/幂等、PowerShell 隔离准备器、生产最终模型拒绝路径。
 - 本地 `mvn ... -Dtest=BlogPropertiesTest test`：5 项通过。新增“无效配置不能触碰数据库”回归修复前失败（SchemaMigrations 已调用 getConnection），增加迁移依赖后通过。
 - actionlint 1.7.7 与 shellcheck 0.10.0 本地容器检查通过；Python 语法检查通过。
-- 完整本地 `backend/scripts/local-mysql.ps1` 正在独立随机库运行，保留 my_blog_test_ 命名保护、owned marker 和清理；结果待补。
-- PR 完整 Linux 应用镜像、构建/类型检查、真实 MySQL 与完整 Compose 流程尚待本次推送的 CI 证明，不能引用旧基线结果。
+- 首次完整本地 `backend/scripts/local-mysql.ps1`：Surefire 25 项通过，Failsafe 134 项有 1 失败；失败为管理员 CLI 子 JVM 未显式激活 test。修复时只补启动参数，全部原鉴权/退出码/秘密不回显断言保留。
+- 修复后隔离重跑 `local-mysql.ps1 -MavenArguments @('verify','-Dtest=BlogPropertiesTest','-Dit.test=ProcessPersistenceIT')`：5 项配置测试、2 项真实进程测试通过，owned 数据库已清理。完整套件将由下一次 Linux CI 重新执行。
+- 首次提交 `8933320` 的 [CI 48011841993](https://github.com/yujintao0927/my-blog/actions/runs/48011841993)：前端（全部测试、build、typecheck、真实 Next 代理）、部署（22 项及 2 项容器）通过；后端与本地同一 CLI 测试失败，所以镜像 job 正确未启动。
+- PR 完整 Linux 应用镜像和全部后端真实 MySQL 套件仍待修复后 SHA 的 CI 证明，不能引用旧基线结果。
 
 ## 实施决定与自查
 

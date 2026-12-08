@@ -51,3 +51,19 @@ class SecretMigration(unittest.TestCase):
             with self.assertRaises(ValueError):
                 migrate.migrate(shared, set_owner=False)
             self.assertFalse((shared / "secrets/mysql_app_password").exists())
+
+    def test_initialize_never_replaces_missing_passwords_after_server_or_database_initialization(self):
+        for marker in ("server-ready", "mysql-data"):
+            with self.subTest(marker=marker), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                shared, state = root / "shared", root / "state"
+                shared.mkdir()
+                (state / "mysql").mkdir(parents=True)
+                (shared / "deploy.env").write_text("BLOG_STATE_DIR=" + state.as_posix() + "\n")
+                if marker == "server-ready":
+                    (shared / marker).touch()
+                else:
+                    (state / "mysql/ibdata1").touch()
+                with self.assertRaises(ValueError):
+                    migrate.migrate(shared, set_owner=False, initialize=True)
+                self.assertFalse((shared / "secrets/mysql_app_password").exists())

@@ -48,6 +48,11 @@ def migrate(shared, set_owner=True, initialize=False):
         if all(path.is_file() for path in files):
             passwords = [path.read_text() for path in files]
         elif initialize and not any(path.exists() for path in files) and not backup.exists():
+            state = Path(values.get("BLOG_STATE_DIR", ""))
+            database = state / "mysql"
+            if (shared / "server-ready").exists() or not state.is_absolute() or database.is_symlink() or (
+                    database.exists() and (not database.is_dir() or any(database.iterdir()))):
+                raise ValueError("Server or database already initialized; refusing replacement passwords")
             passwords = [secrets.token_hex(32), secrets.token_hex(32)]
         else:
             raise ValueError("Existing secrets missing; refusing to generate replacement passwords")

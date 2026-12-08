@@ -8,7 +8,7 @@
 2. 合并 main 后，同样验证通过才构建 amd64 镜像，发布至 `ghcr.io/yujintao0927/my-blog/frontend` 与 `/backend`。镜像标签是完整提交 SHA，部署引用使用不可变 digest，同时验证 OCI revision 标签。
 3. `DEPLOY_ENABLED=true` 时通过 SSH 部署；关闭时仅验证和发布镜像。首次可在 main 上手动运行 workflow，勾选 `deploy=true`，无需提前开启后续自动部署。
 4. Actions 下载当前提交的 deploy 配置到服务器 release 目录，用本次 GITHUB_TOKEN 临时登录 GHCR。令牌走 SSH stdin，Docker 登录文件结束后删除，不保留 PAT。
-5. 拉取成功、证书有效且磁盘足够后，升级前停机快照，再启动候选版本。匿名 HTTPS 页面、真实 API envelope、匿名管理接口拒绝检查成功，才标记此次发布成功并启用证书续期 timer。
+5. 先确认 Nginx/MySQL 基础镜像已离线导入且为 linux/amd64，只从 GHCR 拉取两份应用镜像。拉取成功、证书有效且磁盘足够后，升级前停机快照，再启动候选版本。匿名 HTTPS 页面、真实 API envelope、匿名管理接口拒绝检查成功，才标记此次发布成功并启用证书续期 timer。
 
 生产 job 串行、不取消已开始的升级；执行前核对 main HEAD，已被更新取代的提交跳过部署。存在失败标记则停止下一次自动部署，避免不断覆盖现场。
 
@@ -27,6 +27,19 @@
 GitHub 连接工具未提供 secret/variable 写入能力，相关配置通过已登录的官方 `gh` CLI 处理。Actions 发布使用 `GITHUB_TOKEN` 的 `packages:write`，部署 job 只申请 `packages:read`。PR 不执行发布或 SSH job，不接触服务器密钥。参考：[GitHub 容器发布](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images)。
 
 首次 GHCR 包默认可能为 private；同一工作流的令牌应有包读取权限。若权限失败，检查包与仓库的关联及 Actions access，不改为公开包掩盖授权问题。服务器能否访问 GHCR 尚需实际验证；若拉取失败，现有应用保持不变。
+
+### 已确认的 Docker Hub 网络限制
+
+用户服务器访问 `registry-1.docker.io` 连接超时，GHCR 返回 HTTP 响应。前后端继续经 GHCR 发布；后者的完整认证/镜像层下载仍待首次发布验证。服务器采用官方基础镜像的离线导入方式，脚本不会执行会强制重新访问 Docker Hub 的全栈 `compose pull`。
+
+当前需要缓存 `nginx:1.28.0-alpine`、`mysql:8.4.8`、`certbot/certbot:v5.4.0`。Nginx 已下载，Certbot 已离线导入并完成签发；MySQL 离线包由本次交付提供。上传至服务器 `/root/` 后：
+
+```bash
+docker load -i /root/mysql-8.4.8-linux-amd64.tar.gz
+docker image inspect mysql:8.4.8 --format '{{.Os}}/{{.Architecture}}'
+```
+
+预期 `linux/amd64`。基础镜像缺失或架构错误会在停机前拒绝部署；应用拉取失败也不会停止现有服务。后续更换基础镜像版本需先导入相应的受信版本并验证，不能只修改标签后直接发布。离线包保存在本地忽略的 `deploy/state/transfer/`，不提交 Git。
 
 ## 服务器首次初始化
 

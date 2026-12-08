@@ -24,7 +24,9 @@ export DOCKER_CONFIG
 DOCKER_CONFIG=$(mktemp -d)
 trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
 docker login ghcr.io --username "$actor" --password-stdin > /dev/null
-"${compose[@]}" pull
+# The server cannot reach Docker Hub. Foundation images are provisioned offline;
+# preflight them before downtime and pull only the two digest-pinned GHCR images.
+"${compose[@]}" config --format json | python3 "$directory/scripts/prepare_images.py"
 for image in "$frontend" "$backend"; do
   [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image") == "$release" ]] || {
     echo 'Image revision does not match release' >&2; exit 1;

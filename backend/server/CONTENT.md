@@ -2,6 +2,28 @@
 
 本模块只修改 `com.myblog.content` 与对应测试，基于 core 共享 JDBC 工程；没有增加第二套仓库、认证、幂等框架或 Maven 工程。
 
+## 独立评审修复约定（2026-12-08）
+
+发布请求中的 `publishedAt`、`showUpdatedAt` 同步进入 workingCopy 与 liveVersion；再次发布、回收恢复后发布及工作稿导出保持一致。正文更新的服务端 `updatedAt` 仍只在 liveVersion/history 中；工作稿不允许客户端编辑它。默认更新发布保留原发布日期，显式 publish 请求可改为过去时间；workingCopy 日期在保存/预览/发布/计划校验时均不得晚于服务器当前时间。publish 返回的 `historyVersionId` 与 `publishedVersionId` 指向同一个发布历史快照，二者有意同值。
+
+Markdown 安全策略按字段实施：bodyMarkdown 及 project 的三项 Markdown 描述适用校验，title/summary/name 等按纯文本传输与转义，sourceUrl/demoUrl 独立执行现有 HTTP(S) URL 校验。不再扫描整个 JSON。围栏代码、缩进代码和匹配反引号行内代码中的脚本、事件字符串及示例链接按代码数据保留；普通 prose 的 `one=1`、`onclick=example` 与 HTTPS URL 查询参数不视为可执行内容。代码以外拒绝原始 HTML 标签及 Markdown 内联链接、引用式链接定义和自动链接中的 javascript/vbscript/data 协议，包含数值实体及冒号/控制字符实体形式。
+
+服务端返回的是 Markdown JSON 数据，**不生成正文 HTML**。此校验器不是完整 CommonMark 解析器或 HTML sanitizer；浏览器 Markdown 渲染器仍必须禁用原始 HTML、按安全协议白名单处理解析后的所有链接/图片、禁止任意外部嵌入，并以文本节点呈现代码，不能把 Markdown 直接赋给 innerHTML。RSS 与 `/c/{slug}` 继续只输出 XML/HTML 转义后的公开元信息，不输出正文。前端渲染验收不属于这次后端修复。
+
+历史 `missingMediaIds` 为只读诊断：媒体文档不存在、非 ready（含 tombstone）、原始/必需派生文件缺失、大小不符、变体声明不完整或不安全的文件路径均列出；读取 BLOG_DATA_DIR/uploads 中的真实 variants，不授予媒体公开权限，也不修改文件。恢复历史仍仅生成工作稿，线上快照和访问配置不变；缺图须修复后才能发布。
+
+内容封面、预览及公开/解锁正文的 Media 仅含 `{id,url,mime}`，不得公开 name/description/size/variants；媒体管理响应不变。其他公开模块由媒体线同步同一投影。withdraw 返回 `schedule:null`；content.access 审计只增加安全的 accessMode 枚举，绝不记录密码或密码摘要。
+
+回归 `ContentReviewIT` 使用真实随机端口 HTTP、认证、媒体上传/强制历史删除与导出下载，没有媒体策略替身。原始输出目录为 `C:/Users/28795/AppData/Local/Temp/my-blog-api-coordination`；先前章节是历史交付记录。
+
+本轮通过协调脚本创建全新隔离库，凭据由脚本读取，不测试/清理 my_blog_dev。JDK 为 `C:/Users/28795/.jdks/openjdk-22.0.1`，Maven 为 `C:/Users/28795/.m2/wrapper/dists/apache-maven-3.9.11-bin/6mqf5t809d9geo83kj4ttckcbc/apache-maven-3.9.11/bin/mvn.cmd`；进程级临时使用 `JAVA_TOOL_OPTIONS=-Xms32m -Xmx192m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC` 与 `MAVEN_OPTS=-Xms32m -Xmx192m -XX:+UseSerialGC`，不更改持久配置。
+
+实际红灯 `local-mysql.ps1 -MavenPath <上述路径> -MavenArguments 'verify','-Dit.test=ContentReviewIT,MediaContentReviewHttpIT'`：`content-review-red-integrated.log` 中 18 单测通过、12 IT 为 12 failures / 0 errors / 0 skipped；覆盖媒体线额外提供的真实历史强删 missingMediaIds 和公开/解锁 canary。生产修复前缺图、元数据与安全行为均实际失败。更早 `content-review-red.log` 是测试编译误用，`content-review-red-behavior.log` 有 10 个断言失败但强删用例先被过期媒体 revision 拦下；修正测试删除前读当前 revision 后，集成红灯才完整到达历史缺图路径。原始日志保留，未将编译失败当行为红灯。
+
+同一定向命令修复后退出 0，`content-review-green-integrated-2.log` 为 18 单测 + 12 IT 全通过、0 skipped；`content-review-green-integrated.log` 首次因旧测试未补 ContentQueries 数据目录构造参数而编译失败，已同步调用点，无断言删除或放宽。B1 的 article/note 均经两次发布、回收恢复再发布与真实导出 ZIP 元信息验证；B2 保存/预览/发布/正文 JSON 与转义 RSS/稳定页、真实不安全链接 422 和零副作用均有断言；B4 分别覆盖 tombstone、processing 与 ready 但磁盘 thumbnail 丢失，恢复不改变 live，失败发布不推进 revision/历史/审计；B5 覆盖密码封面、预览、解锁正文、严格三字段白名单及管理员元数据保留。N1/N2/N11/N14 由同组 HTTP 测试验证。
+
+最终实际执行 `local-mysql.ps1 -MavenPath <上述路径> -MavenArguments 'clean','verify'`，原始日志 `content-review-clean-verify.log`：退出 0，18 Surefire 单测 + 130 Failsafe IT（共 148）全部 0 failures / 0 errors / 0 skipped，`Acceptance request coverage: 77/77`，`BUILD SUCCESS`，耗时 04:46 min。本轮新库 `my_blog_test_acceptance_e8c40c5b4ebf46089ae27ec6a5aa337a` 已由脚本清理并保留 ownership 记录。验证基于 861f5d4，加媒体线 efb9d1a（本地摘取 7f79a5f）与本线内容修改，不包含父区尚未摘取的运维修复；父区整合后仍需统一验证和独立复审，不能以本轮测试代替验收、PR 或部署授权。
+
 ## 数据与事务
 
 内容 kind 为 `content`，工作稿与线上快照分离。正文及 project 结构中的媒体引用使用 `media:ID`，封面使用 `coverMediaId`。新草稿默认 public，但保存不发布；三类内容发布校验采用 API §10 建议：文章需标题及正文，短记录需正文/图片/链接，项目需名称及至少一项描述。Markdown 不在服务端渲染，拒绝明显脚本链接/可执行嵌入，浏览器仍须使用安全 Markdown 渲染器。

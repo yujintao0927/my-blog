@@ -132,6 +132,10 @@ public class ContentService implements ContentReader {
         if (parseTime(publishedAt).isAfter(clock.instant())) throw invalid("发布日期不能在未来");
         version.put("publishedAt", publishedAt).put("updatedAt", now()); version.remove("slug");
         if (input.has("showUpdatedAt")) { bool(input.get("showUpdatedAt")); version.set("showUpdatedAt", input.get("showUpdatedAt")); }
+        // Publish-time editor metadata is canonical in workingCopy as well as the live snapshot.
+        ObjectNode working = object(data.get("workingCopy"));
+        working.set("publishedAt", version.get("publishedAt").deepCopy());
+        if (version.has("showUpdatedAt")) working.set("showUpdatedAt", version.get("showUpdatedAt").deepCopy());
         data.set("liveVersion", version); data.put("status", "published").put("hasUnpublishedChanges", false);
         String versionId = history(doc.id(), version, "publish", null).id();
         data.put("publishedVersionId", versionId);
@@ -166,7 +170,7 @@ public class ContentService implements ContentReader {
         data.put("accessMode", mode); bumpGeneration(data); pause(data);
         Document updated = store.update("content", id, revision, data);
         if (state(doc, "published")) policy().recordPublicExposure(publicReferences(object(data.get("liveVersion")), mode));
-        record("content.access", id); return updated;
+        record("content.access", id, Jsons.object().put("accessMode", mode)); return updated;
     }
 
     @Transactional
@@ -549,7 +553,7 @@ public class ContentService implements ContentReader {
     }
     private ObjectNode publicMedia(String id, String contentId) {
         ObjectNode out = Jsons.object().put("id", id).put("url", "/api/v1/media/" + id + "/file" + (contentId == null ? "" : "?contentId=" + contentId));
-        store.find("media", id).ifPresent(doc -> { for (String field : List.of("name", "mime", "description")) if (doc.data().has(field)) out.set(field, doc.data().get(field)); });
+        store.find("media", id).ifPresent(doc -> { if (doc.data().has("mime")) out.set("mime", doc.data().get("mime")); });
         return out;
     }
     private ObjectNode organization(Document row) {
@@ -568,9 +572,10 @@ public class ContentService implements ContentReader {
         }
         for (String tag : ids(version.get("tagIds"))) if (store.find("tag", tag).isEmpty()) throw invalid("标签不存在");
         if (version.hasNonNull("categoryId") && store.find("category", version.path("categoryId").asText()).isEmpty()) throw invalid("分类不存在");
-        String markdown = version.toString().toLowerCase(Locale.ROOT);
-        if (markdown.matches("(?s).*(<script|\\]\\(\\s*(?:javascript|vbscript|data)\\s*:|(?:href|src)\\s*=\\s*[\\\"']?\\s*(?:javascript|vbscript|data)\\s*:|\\s+on[a-z]+\\s*=).*")) throw invalid("内容包含不安全链接或嵌入");
-        if (version.has("publishedAt")) parseTime(version.path("publishedAt").asText());
+        MarkdownSafety.validate(version.path("bodyMarkdown").asText());
+        for (String field : List.of("backgroundMarkdown", "responsibilityMarkdown", "resultMarkdown"))
+            MarkdownSafety.validate(version.path("project").path(field).asText());
+        if (version.has("publishedAt") && parseTime(version.path("publishedAt").asText()).isAfter(clock.instant())) throw invalid("发布日期不能在未来");
     }
     private List<String> publicationErrors(Document doc, ObjectNode working) {
         List<String> errors = new ArrayList<>(); String type = doc.data().path("type").asText();
@@ -604,7 +609,8 @@ public class ContentService implements ContentReader {
     private static boolean activeSchedule(ObjectNode data) { return Set.of("pending", "running", "needs_confirmation").contains(data.path("schedule").path("status").asText()); }
     private static void pause(ObjectNode data) { if (activeSchedule(data)) object(data.get("schedule")).put("status", "needs_confirmation"); }
     private ContentMediaPolicy policy() { ContentMediaPolicy value = media.getIfAvailable(); if (value == null) throw new ApiException(503, "TEMPORARILY_UNAVAILABLE", "媒体服务暂不可用"); return value; }
-    private void record(String action, String id) { AuditSink sink = audit.getIfAvailable(); if (sink == null) throw new ApiException(503, "TEMPORARILY_UNAVAILABLE", "审计服务暂不可用"); sink.record(action, id, "succeeded", Jsons.object()); }
+    private void record(String action, String id) { record(action, id, Jsons.object()); }
+    private void record(String action, String id, ObjectNode details) { AuditSink sink = audit.getIfAvailable(); if (sink == null) throw new ApiException(503, "TEMPORARILY_UNAVAILABLE", "审计服务暂不可用"); sink.record(action, id, "succeeded", details); }
     public boolean isAdmin(HttpServletRequest request) { AuthService value = auth.getIfAvailable(); return value != null && request != null && value.isAdmin(request); }
     public void requireAdmin(HttpServletRequest request, boolean write) { AuthService value = auth.getIfAvailable(); if (value == null) throw new ApiException(503, "TEMPORARILY_UNAVAILABLE", "认证服务暂不可用"); if (write) value.requireWrite(request); else value.requireAdmin(request); }
     private boolean showReadCount() { return store.find("site", "main").map(site -> site.data().path("showReadCount").asBoolean()).orElse(false); }

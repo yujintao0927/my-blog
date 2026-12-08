@@ -226,7 +226,7 @@ class ContentLifecycleIT extends com.myblog.core.MySqlIntegrationSupport {
         project = contents.access(project.id(), project.revision(), object("mode", "password", "password", "content-password-123"));
         publish(project);
         MockHttpServletRequest query = request(); query.setParameter("q", "hidden-project-title-unique");
-        ContentQueries queries = new ContentQueries(store, contents, "http://127.0.0.1:8080");
+        ContentQueries queries = new ContentQueries(store, contents, "http://127.0.0.1:8080", System.getenv("BLOG_DATA_DIR"));
         assertThat(queries.list(query, false, false).path("data").path("items")).isEmpty();
     }
 

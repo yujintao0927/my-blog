@@ -57,12 +57,12 @@ services:
     mem_limit: 640m
     init: true
     environment:
+      SPRING_PROFILES_ACTIVE: prod
       SERVER_ADDRESS: 0.0.0.0
       SERVER_PORT: "8080"
       SERVER_FORWARD_HEADERS_STRATEGY: native
-      BLOG_DB_URL: jdbc:mysql://mysql:3306/my_blog?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&connectionTimeZone=UTC
-      BLOG_DB_USERNAME: blog
-      BLOG_DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      BLOG_DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:?Set DB_NAME}?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&connectionTimeZone=UTC
+      BLOG_DB_USERNAME: ${DB_USER:?Set DB_USER}
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
       SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
       BLOG_PUBLIC_ORIGIN: ${SITE_ORIGIN:?Set HTTPS SITE_ORIGIN}
@@ -71,6 +71,9 @@ services:
       BLOG_BACKUP_DIR: /var/lib/my-blog/backups
       TZ: Asia/Shanghai
       JAVA_TOOL_OPTIONS: -Xms64m -Xmx320m -XX:MaxDirectMemorySize=64m -XX:+ExitOnOutOfMemoryError
+    secrets:
+      - source: mysql_app_password
+        target: spring.datasource.password
     volumes:
       - ${BLOG_STATE_DIR}/runtime:/var/lib/my-blog/runtime
       - ${BLOG_STATE_DIR}/backups:/var/lib/my-blog/backups
@@ -91,16 +94,17 @@ services:
     image: ${MYSQL_IMAGE:-mysql:8.4.8}
     mem_limit: 448m
     environment:
-      MYSQL_DATABASE: my_blog
-      MYSQL_USER: blog
-      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:?Set DB_NAME}
+      MYSQL_USER: ${DB_USER:?Set DB_USER}
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql_app_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
       TZ: Asia/Shanghai
+    secrets: [mysql_app_password, mysql_root_password]
     volumes:
       - ${BLOG_STATE_DIR}/mysql:/var/lib/mysql
       - ./mysql/my.cnf:/etc/mysql/conf.d/my-blog.cnf:ro
     healthcheck:
-      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP --host=127.0.0.1 --user=blog --database=my_blog --execute="SELECT 1" >/dev/null']
+      test: [CMD-SHELL, 'MYSQL_PWD="$$(cat /run/secrets/mysql_app_password)" mysql --protocol=TCP --host=127.0.0.1 --user="$$MYSQL_USER" --database="$$MYSQL_DATABASE" --execute="SELECT 1" >/dev/null']
       interval: 15s
       timeout: 5s
       retries: 10
@@ -113,3 +117,9 @@ networks:
     internal: true
   database:
     internal: true
+
+secrets:
+  mysql_app_password:
+    file: ${BLOG_SECRETS_DIR:?Set BLOG_SECRETS_DIR}/mysql_app_password
+  mysql_root_password:
+    file: ${BLOG_SECRETS_DIR}/mysql_root_password

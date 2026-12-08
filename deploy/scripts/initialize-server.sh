@@ -23,16 +23,9 @@ install -d -m 700 /opt/my-blog/state/letsencrypt /opt/my-blog/state/certbot-work
 chmod 644 "$directory/mysql/my.cnf"
 if [[ ! -e /opt/my-blog/shared/deploy.env ]]; then
   cp "$directory/.env.example" /opt/my-blog/shared/deploy.env
-  python3 - /opt/my-blog/shared/deploy.env <<'PY'
-from pathlib import Path
-import secrets, sys
-path = Path(sys.argv[1])
-text = path.read_text()
-text = text.replace('\nDB_PASSWORD=\n', '\nDB_PASSWORD=' + secrets.token_hex(32) + '\n')
-text = text.replace('\nDB_ROOT_PASSWORD=\n', '\nDB_ROOT_PASSWORD=' + secrets.token_hex(32) + '\n')
-path.write_text(text)
-PY
+  python3 "$directory/scripts/migrate_secrets.py" --initialize
 fi
+python3 "$directory/scripts/migrate_secrets.py"
 chmod 600 /opt/my-blog/shared/deploy.env
 if [[ -e "$directory/.env" && ! -L "$directory/.env" ]]; then
   echo 'Existing bootstrap .env: reconcile it manually; credentials were not overwritten' >&2; exit 1
@@ -49,26 +42,26 @@ chmod 600 /root/.ssh/authorized_keys
 key="restrict $BLOG_ACTIONS_PUBLIC_KEY"
 grep -Fqx -- "$key" /root/.ssh/authorized_keys || printf '%s\n' "$key" >> /root/.ssh/authorized_keys
 cd "$directory"
-docker compose -f compose.bootstrap.yml config --quiet
+docker compose --env-file /opt/my-blog/shared/deploy.env -f compose.bootstrap.yml config --quiet
 read -r -p 'Certificate notification email: ' certificate_email
 [[ $certificate_email == *@* && $certificate_email != -* && $certificate_email != *$'\n'* ]] || exit 1
-docker compose -f compose.bootstrap.yml up -d nginx
+docker compose --env-file /opt/my-blog/shared/deploy.env -f compose.bootstrap.yml up -d nginx
 if [[ ! -s /opt/my-blog/state/letsencrypt/live/139.224.75.93/fullchain.pem ]]; then
-  docker compose -f compose.bootstrap.yml run --rm --no-deps certbot certonly \
+  docker compose --env-file /opt/my-blog/shared/deploy.env -f compose.bootstrap.yml run --rm --no-deps certbot certonly \
     --staging --non-interactive --agree-tos --email "$certificate_email" \
     --preferred-profile shortlived --webroot --webroot-path /var/www/acme \
     --ip-address 139.224.75.93 --cert-name my-blog-ip-staging
-  docker compose -f compose.bootstrap.yml run --rm --no-deps certbot certonly \
+  docker compose --env-file /opt/my-blog/shared/deploy.env -f compose.bootstrap.yml run --rm --no-deps certbot certonly \
     --non-interactive --agree-tos --email "$certificate_email" \
     --preferred-profile shortlived --webroot --webroot-path /var/www/acme \
     --ip-address 139.224.75.93 --cert-name 139.224.75.93
-  docker compose -f compose.bootstrap.yml run --rm --no-deps certbot delete \
+  docker compose --env-file /opt/my-blog/shared/deploy.env -f compose.bootstrap.yml run --rm --no-deps certbot delete \
     --non-interactive --cert-name my-blog-ip-staging
 fi
 # Initialization may be retried days later, before the application timer exists.
 # Refresh an existing near-expiry production lineage, not just its dry-run copy.
-docker compose -f compose.bootstrap.yml run --rm --no-deps certbot renew --quiet
-docker compose -f compose.bootstrap.yml run --rm --no-deps certbot renew --dry-run
+docker compose --env-file /opt/my-blog/shared/deploy.env -f compose.bootstrap.yml run --rm --no-deps certbot renew --quiet
+docker compose --env-file /opt/my-blog/shared/deploy.env -f compose.bootstrap.yml run --rm --no-deps certbot renew --dry-run
 openssl x509 -in /opt/my-blog/state/letsencrypt/live/139.224.75.93/fullchain.pem -noout -checkend 86400
 # Keep bootstrap HTTP running until the first release takes over; do not start its renewal timer yet.
 touch /opt/my-blog/shared/server-ready

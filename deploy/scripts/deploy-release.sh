@@ -15,10 +15,10 @@ directory=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 }
 exec 9>/opt/my-blog/deployment.lock
 flock -n 9 || { echo 'Another deployment is running' >&2; exit 1; }
-python3 "$directory/scripts/release_env.py" /opt/my-blog/shared/deploy.env "$directory/.env" "$frontend" "$backend"
+python3 "$directory/scripts/release_env.py" /opt/my-blog/shared/deploy.env "$directory/../release.env" "$frontend" "$backend"
 chmod 644 "$directory/mysql/my.cnf"
-compose=(docker compose --project-directory "$directory" --env-file "$directory/.env" -f "$directory/compose.yml")
-"${compose[@]}" config --quiet
+compose=(docker compose --project-directory "$directory" --env-file /opt/my-blog/shared/deploy.env --env-file "$directory/../release.env" -f "$directory/compose.yml")
+python3 "$directory/scripts/validate-production.py" --release "$directory/../release.env"
 openssl x509 -in /opt/my-blog/state/letsencrypt/live/139.224.75.93/fullchain.pem -noout -checkend 86400
 export DOCKER_CONFIG
 DOCKER_CONFIG=$(mktemp -d)
@@ -27,6 +27,7 @@ docker login ghcr.io --username "$actor" --password-stdin > /dev/null
 # The server cannot reach Docker Hub. Foundation images are provisioned offline;
 # preflight them before downtime and pull only the two digest-pinned GHCR images.
 "${compose[@]}" config --format json | python3 "$directory/scripts/prepare_images.py"
+python3 "$directory/scripts/validate-production.py" --release "$directory/../release.env" --check-secret-container
 for image in "$frontend" "$backend"; do
   [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image") == "$release" ]] || {
     echo 'Image revision does not match release' >&2; exit 1;
@@ -40,7 +41,13 @@ if [[ -f /opt/my-blog/shared/admin-initialized && $current != "$directory" ]]; t
   available=$(df -Pk /opt/my-blog | awk 'NR==2 {print $4}')
   (( available > needed )) || { echo 'Insufficient disk space for upgrade snapshot' >&2; exit 1; }
   install -d -m 700 "$snapshot"
-  old=(docker compose --project-directory "$current" --env-file "$current/.env" -f "$current/compose.yml")
+  # Legacy releases used a private .env. Keep that snapshot path usable during transition.
+  old=(docker compose --project-directory "$current" -f "$current/compose.yml")
+  if [[ -f "$current/../release.env" ]]; then
+    old+=(--env-file /opt/my-blog/shared/deploy.env --env-file "$current/../release.env")
+  else
+    old+=(--env-file "$current/.env")
+  fi
   "${old[@]}" stop --timeout 120 nginx frontend backend mysql
   mysql_container=$("${old[@]}" ps -aq mysql)
   if [[ -z $mysql_container || $(docker inspect --format '{{.State.ExitCode}} {{.State.OOMKilled}}' "$mysql_container") != '0 false' ]]; then
@@ -50,7 +57,9 @@ if [[ -f /opt/my-blog/shared/admin-initialized && $current != "$directory" ]]; t
   fi
   # On snapshot failure, restore the unchanged old stack; the new app has not run yet.
   if ! (tar --numeric-owner -C /opt/my-blog/state -czf "$snapshot/data.tar.gz" mysql runtime &&
-        cp "$current/.env" "$snapshot/deploy.env" &&
+        cp /opt/my-blog/shared/deploy.env "$snapshot/deploy.env" &&
+        cp -a /opt/my-blog/shared/secrets "$snapshot/secrets" &&
+        if [[ -f "$current/../release.env" ]]; then cp "$current/../release.env" "$snapshot/release.env"; else cp "$current/.env" "$snapshot/legacy.env"; fi &&
         sha256sum "$snapshot/data.tar.gz" > "$snapshot/data.tar.gz.sha256"); then
     "${old[@]}" up -d
     exit 1
@@ -60,7 +69,7 @@ fi
 touch /opt/my-blog/shared/deployment-failed
 ln -sfn "$directory" /opt/my-blog/deploy.next
 mv -Tf /opt/my-blog/deploy.next /opt/my-blog/deploy
-docker compose --project-directory /opt/my-blog/bootstrap/deploy -f /opt/my-blog/bootstrap/deploy/compose.bootstrap.yml stop nginx
+docker compose --project-directory /opt/my-blog/bootstrap/deploy --env-file /opt/my-blog/shared/deploy.env -f /opt/my-blog/bootstrap/deploy/compose.bootstrap.yml stop nginx
 "${compose[@]}" up -d --wait --wait-timeout 180 mysql
 if [[ ! -f /opt/my-blog/shared/admin-initialized ]]; then
   if [[ ! -f /opt/my-blog/shared/admin-credentials.env ]]; then

@@ -1,4 +1,4 @@
-import { apiOrigin } from './server-api';
+import { apiOrigin, siteOrigin, trustedClientIpHeader } from './server-config';
 import { isIP } from 'node:net';
 
 const failure = (status: number, code: string, message: string) => Response.json({error: {code, message}}, {
@@ -8,9 +8,7 @@ export async function proxyRequest(request: Request, pathname: string) {
   const origin = apiOrigin();
   if (!origin) return failure(503, 'API_UNAVAILABLE', '内容服务暂不可用');
   const inbound = new URL(request.url);
-  let publicOrigin: string | undefined;
-  try { publicOrigin = process.env.SITE_ORIGIN ? new URL(process.env.SITE_ORIGIN).origin : undefined; } catch { /* Fail closed below. */ }
-  if (!publicOrigin && process.env.NODE_ENV !== 'production') publicOrigin = inbound.origin;
+  const publicOrigin = siteOrigin();
   const writing = !['GET', 'HEAD'].includes(request.method);
   // A cookie-authenticated reverse proxy must not turn cross-site writes into same-origin writes.
   const sourceOrigin = request.headers.get('origin');
@@ -30,7 +28,7 @@ export async function proxyRequest(request: Request, pathname: string) {
   headers.set('X-Forwarded-Host', external.host);
   headers.set('X-Forwarded-Proto', external.protocol.slice(0, -1));
   // Enable only behind an ingress that overwrites this header and blocks direct access to Next.
-  const clientIpHeader = process.env.TRUSTED_CLIENT_IP_HEADER;
+  const clientIpHeader = trustedClientIpHeader();
   const clientIp = clientIpHeader ? request.headers.get(clientIpHeader)?.trim() : undefined;
   if (clientIp && isIP(clientIp)) headers.set('X-Forwarded-For', clientIp);
   let upstream: Response;

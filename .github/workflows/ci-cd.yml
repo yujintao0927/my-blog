@@ -97,11 +97,60 @@ jobs:
           docker pull mysql:8.4.8
           python3 deploy/tests/verify_runtime.py
 
-  images:
+  application-images:
     needs: [frontend, backend, deployment-config]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: deploy/docker/frontend.Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: my-blog-frontend:verified
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: deploy/docker/backend.Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: my-blog-backend:verified
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Real production Compose acceptance (isolated Linux)
+        run: |
+          docker pull nginx:1.28.0-alpine
+          docker pull mysql:8.4.8
+          sudo python3 deploy/tests/verify_application.py my-blog-frontend:verified my-blog-backend:verified
+      - name: Save the verified images for publishing without rebuilding
+        run: docker save my-blog-frontend:verified my-blog-backend:verified | gzip > verified-images.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-amd64-images
+          path: verified-images.tar.gz
+          compression-level: 0
+          retention-days: 2
+
+  images:
+    needs: application-images
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -109,52 +158,29 @@ jobs:
       frontend: ${{ steps.refs.outputs.frontend }}
       backend: ${{ steps.refs.outputs.backend }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          persist-credentials: false
-      - id: names
-        shell: bash
-        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+          name: verified-amd64-images
+      - run: docker load -i verified-images.tar.gz
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: frontend
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: deploy/docker/frontend.Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.names.outputs.prefix }}/frontend:${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,mode=max,scope=frontend
-      - id: backend
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: deploy/docker/backend.Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.names.outputs.prefix }}/backend:${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
       - id: refs
-        env:
-          PREFIX: ${{ steps.names.outputs.prefix }}
-          FRONTEND_DIGEST: ${{ steps.frontend.outputs.digest }}
-          BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
+        shell: bash
         run: |
-          echo "frontend=$PREFIX/frontend@$FRONTEND_DIGEST" >> "$GITHUB_OUTPUT"
-          echo "backend=$PREFIX/backend@$BACKEND_DIGEST" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for role in frontend backend; do
+            image="$prefix/$role:$GITHUB_SHA"
+            test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "my-blog-$role:verified")" = "$GITHUB_SHA"
+            docker tag "my-blog-$role:verified" "$image"
+            docker push "$image"
+            digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
+            [[ $digest == "$prefix/$role@sha256:"* ]]
+            echo "$role=$digest" >> "$GITHUB_OUTPUT"
+          done
 
   deploy:
     needs: images

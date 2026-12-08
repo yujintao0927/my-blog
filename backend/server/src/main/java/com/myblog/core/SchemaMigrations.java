@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 /** Additive, restartable migrations. MySQL DDL commits implicitly; each script must be restart-safe. */
 @Component("schemaMigrations")
+@org.springframework.context.annotation.DependsOn("blog-com.myblog.config.BlogProperties")
 public class SchemaMigrations implements InitializingBean {
     private static final List<String> SCRIPTS = List.of("V1__documents.sql", "V2__idempotency.sql", "V3__write_barrier.sql");
     private final DataSource source;

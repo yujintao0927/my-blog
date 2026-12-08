@@ -13,8 +13,9 @@ VALUES = {
     "BLOG_STATE_DIR": "/opt/my-blog/state",
     "FRONTEND_IMAGE": "example.invalid/blog/frontend:verification",
     "BACKEND_IMAGE": "example.invalid/blog/backend:verification",
-    "DB_PASSWORD": "compose-test-only-not-a-secret",
-    "DB_ROOT_PASSWORD": "compose-test-only-different-not-a-secret",
+    "DB_NAME": "my_blog",
+    "DB_USER": "blog",
+    "BLOG_SECRETS_DIR": "/opt/my-blog/shared/secrets",
 }
 
 
@@ -65,7 +66,11 @@ class ComposeContract(unittest.TestCase):
         self.assertEqual(backend["BLOG_COOKIE_SECURE"], "true")
         self.assertEqual(backend["SERVER_ADDRESS"], "0.0.0.0")
         self.assertEqual(frontend["API_ORIGIN"], "http://backend:8080")
-        self.assertEqual(backend["BLOG_DB_PASSWORD"], services["mysql"]["environment"]["MYSQL_PASSWORD"])
+        self.assertEqual(backend["SPRING_PROFILES_ACTIVE"], "prod")
+        self.assertNotIn("BLOG_DB_PASSWORD", backend)
+        self.assertEqual(services["mysql"]["environment"]["MYSQL_PASSWORD_FILE"], "/run/secrets/mysql_app_password")
+        self.assertEqual(len(services["backend"]["secrets"]), 1)
+        self.assertEqual(services["backend"]["secrets"][0]["target"], "spring.datasource.password")
         # Compose config re-escapes dollars for round-trip serialization.
         filter_value = services["nginx"]["environment"]["NGINX_ENVSUBST_FILTER"]
         self.assertEqual(filter_value.replace("$$", "$"), "^PUBLIC_IP$")
@@ -77,7 +82,7 @@ class ComposeContract(unittest.TestCase):
         self.assertNotIn("edge", self.model["services"]["backend"]["networks"])
 
     def test_missing_credentials_or_images_fail_closed(self):
-        for missing in ("DB_PASSWORD", "DB_ROOT_PASSWORD", "FRONTEND_IMAGE", "BACKEND_IMAGE"):
+        for missing in ("DB_NAME", "DB_USER", "BLOG_SECRETS_DIR", "FRONTEND_IMAGE", "BACKEND_IMAGE"):
             with self.subTest(missing=missing):
                 self.assertNotEqual(render(missing=missing).returncode, 0)
 

@@ -11,6 +11,7 @@ import org.springframework.test.context.DynamicPropertySource;
 /** Random-port HTTP and a caller-created, explicitly isolated MySQL database. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"blog.content.scheduler-enabled=false", "blog.jobs.enabled=false"})
+@org.springframework.test.context.ActiveProfiles("test")
 public abstract class MySqlIntegrationSupport {
     @Autowired private JdbcTemplate isolationJdbc;
 

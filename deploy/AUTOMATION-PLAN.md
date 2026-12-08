@@ -1,3 +1,5 @@
+> 历史计划/验证记录，不能证明本轮 SHA。当前配置与迁移以 [ENVIRONMENTS.md](ENVIRONMENTS.md)、本轮证据以 [ENVIRONMENT-REVIEW.md](ENVIRONMENT-REVIEW.md) 为准。
+
 # 自动部署接续计划
 
 用户于 2026-12-08 授权补齐 GitHub Actions、镜像发布、部署连接及首次初始化流程。目标 `139.224.75.93`、root；用户选择自己执行服务器初始化命令，异地备份尚未准备。此轮不通过 SSH 远程操作，也不自行合并 main。

@@ -1,3 +1,5 @@
+> 当前配置职责、已有服务器迁移和手工命令以 [ENVIRONMENTS.md](ENVIRONMENTS.md) 为准。用户已完成证书初始化，不能重建数据库或重复生成密码；DEPLOY_ENABLED 保持 false。
+
 # GitHub Actions 自动部署接续
 
 目标仍为 root@139.224.75.93、单机 Compose、IP HTTPS。用户选择在服务器手工执行初始化，异地备份尚未准备。本次只在本机和 GitHub 准备；没有获得服务器连接凭据，不远程执行命令。
@@ -5,7 +7,7 @@
 ## 流程
 
 1. PR 执行前端全部测试（最多 2 worker）、生产构建、类型检查、代理运行时回归；后端在独立 MySQL 8.4.8 服务执行 `mvn verify`；部署配置回归也必须通过。
-2. 合并 main 后，同样验证通过才构建 amd64 镜像，发布至 `ghcr.io/yujintao0927/my-blog/frontend` 与 `/backend`。镜像标签是完整提交 SHA，部署引用使用不可变 digest，同时验证 OCI revision 标签。
+2. PR 和 main 都构建两份 amd64 应用镜像并运行隔离完整 Compose 验收；合并 main 后，同样验证通过才加载已验证镜像产物（不重建），发布至 `ghcr.io/yujintao0927/my-blog/frontend` 与 `/backend`。镜像标签是完整提交 SHA，部署引用使用不可变 digest，同时验证 OCI revision 标签。
 3. `DEPLOY_ENABLED=true` 时通过 SSH 部署；关闭时仅验证和发布镜像。首次可在 main 上手动运行 workflow，勾选 `deploy=true`，无需提前开启后续自动部署。
 4. Actions 下载当前提交的 deploy 配置到服务器 release 目录，用本次 GITHUB_TOKEN 临时登录 GHCR。令牌走 SSH stdin，Docker 登录文件结束后删除，不保留 PAT。
 5. 先确认 Nginx/MySQL 基础镜像已离线导入且为 linux/amd64，只从 GHCR 拉取两份应用镜像。拉取成功、证书有效且磁盘足够后，升级前停机快照，再启动候选版本。匿名 HTTPS 页面、真实 API envelope、匿名管理接口拒绝检查成功，才标记此次发布成功并启用证书续期 timer。
@@ -54,20 +56,22 @@ bash deploy/scripts/initialize-server.sh
 
 完整含提交 SHA 与实际公钥的复制命令由本次交付聊天提供。命令依赖 `docker compose`、`python3`、`openssl`、`curl`、`tar`、`flock`、`ssh-keygen`、`systemctl`，缺少则先按系统包管理器安装。脚本会提示输入证书通知邮箱，不要求粘贴数据库或管理员密码。
 
-脚本生成并保留两份不同的随机数据库密码，权限为 600；为 root 追加带 `restrict` 的专用 Actions 公钥，不覆盖现有 authorized_keys。它启动只提供 ACME 的 HTTP 入口，先通过 staging，再申请真实 IP 证书并验证续期 dry-run。重跑时也执行真实 renew，避免尚未启用 timer 的证书临近过期而无法接续。成功后打印主机**公钥**和 SSH 监听信息，用户可以将其发回以完成 GitHub 配置；不要发送密码或私钥。
+全新服务器生成两份不同密码到 shared/secrets；已有旧 deploy.env 只迁移原密码并备份，绝不重新生成。权限与手工迁移见 [环境说明](ENVIRONMENTS.md)；为 root 追加带 `restrict` 的专用 Actions 公钥，不覆盖现有 authorized_keys。它启动只提供 ACME 的 HTTP 入口，先通过 staging，再申请真实 IP 证书并验证续期 dry-run。重跑时也执行真实 renew，避免尚未启用 timer 的证书临近过期而无法接续。成功后打印主机**公钥**和 SSH 监听信息，用户可以将其发回以完成 GitHub 配置；不要发送密码或私钥。
 
 若已存在其他 active deploy，脚本拒绝覆盖。初始化失败应读取具体错误再重试；不要删除已有数据库或账号。没有实际服务器输出之前，不能认定证书或 SSH 链路已经完成。
 
 ## 文件布局与首次管理员
 
 ```text
-/opt/my-blog/shared/deploy.env               固定数据库配置；不被每次发布覆盖
+/opt/my-blog/shared/deploy.env               固定普通配置，无密码/镜像；不被每次发布覆盖
 /opt/my-blog/shared/admin-credentials.env    首次随机管理员凭据，600
 /opt/my-blog/shared/admin-initialized        仅 init 成功后创建
 /opt/my-blog/shared/server-ready             初始化成功标记
 /opt/my-blog/shared/deployment-failed        发布失败或中断的诊断标记
 /opt/my-blog/bootstrap/deploy/               首次 ACME 配置
-/opt/my-blog/releases/<完整 SHA>/deploy/     每次发布的配置与私有 .env
+/opt/my-blog/shared/secrets/                原数据库密码（应用组只读/root 专属）
+/opt/my-blog/releases/<完整 SHA>/release.env 仅两份镜像 digest
+/opt/my-blog/releases/<完整 SHA>/deploy/     每次发布的配置，无私有 .env
 /opt/my-blog/deploy -> 当前尝试的配置目录
 /opt/my-blog/last-successful -> 最近成功配置目录
 /opt/my-blog/state/                         数据库、上传、备份、证书
@@ -80,7 +84,7 @@ bash deploy/scripts/initialize-server.sh
 
 ## 更新与失败处理
 
-升级会有维护窗口。脚本先拉取所有镜像并验证 revision，再检查空间；旧栈干净停止、确认 MySQL ExitCode=0 且未 OOM 后才打包 mysql/runtime。快照失败时启动未改变的旧栈并退出。快照包含数据库凭据摘要与管理员资料，应保持目录权限并另行准备异地存储。
+升级会有维护窗口。脚本先检查离线基础镜像、只拉取 GHCR 应用镜像并验证 revision，再检查空间；旧栈干净停止、确认 MySQL ExitCode=0 且未 OOM 后才打包 mysql/runtime。快照失败时启动未改变的旧栈并退出。快照包含数据库凭据摘要与管理员资料，应保持目录权限并另行准备异地存储。
 
 启动新应用后数据库可能已迁移，失败时**不自动降级、不自动覆盖数据库**。`deploy` 指向实际尝试的配置，`last-successful` 保留旧版，`deployment-failed` 保留现场。检查 Actions、`docker compose ps -a`、服务日志和具体迁移兼容性后，再决定修复候选版本、兼容回退或隔离恢复。解决根因并确认数据状态后才人工移除失败标记并重新运行；不要只删标记反复重试。
 

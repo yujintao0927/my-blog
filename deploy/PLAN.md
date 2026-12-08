@@ -1,3 +1,5 @@
+> 历史计划/验证记录，不能证明本轮 SHA。当前配置与迁移以 [ENVIRONMENTS.md](ENVIRONMENTS.md)、本轮证据以 [ENVIRONMENT-REVIEW.md](ENVIRONMENT-REVIEW.md) 为准。
+
 # IP 单机部署配置实施记录
 
 用户已选择：现有 Alibaba Cloud Linux 3 / x86_64 服务器，约 2 GB 内存、40 GB 系统盘、4 GB Swap；公网 IP `139.224.75.93`，不依赖域名。此次只交付部署配置和文档，不远程执行、不签发实际证书、不发布网站。

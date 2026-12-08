@@ -24,7 +24,7 @@ BACKEND = "ghcr.io/yujintao0927/my-blog/backend@sha256:" + "b" * 64
 
 
 class ReleaseEnvironment(unittest.TestCase):
-    def test_preserves_credentials_without_modifying_shared_file(self):
+    def test_keeps_only_image_digests_without_modifying_shared_file(self):
         with tempfile.TemporaryDirectory() as directory:
             source, destination = Path(directory) / "shared.env", Path(directory) / "release.env"
             text = "DB_PASSWORD=test-only\nFRONTEND_IMAGE=old\nBACKEND_IMAGE=old\nSITE_ORIGIN=https://139.224.75.93\n"
@@ -32,7 +32,8 @@ class ReleaseEnvironment(unittest.TestCase):
             release_env.write_release_env(source, destination, FRONTEND, BACKEND)
             self.assertEqual(source.read_text(), text)
             output = destination.read_text()
-            self.assertIn("DB_PASSWORD=test-only\n", output)
+            self.assertNotIn("DB_PASSWORD", output)
+            self.assertNotIn("SITE_ORIGIN", output)
             self.assertEqual(output.count("FRONTEND_IMAGE="), 1)
             self.assertIn("FRONTEND_IMAGE=" + FRONTEND, output)
             self.assertIn("BACKEND_IMAGE=" + BACKEND, output)

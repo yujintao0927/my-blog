@@ -1,3 +1,5 @@
+> 历史计划/验证记录，不能证明本轮 SHA。当前配置与迁移以 [ENVIRONMENTS.md](ENVIRONMENTS.md)、本轮证据以 [ENVIRONMENT-REVIEW.md](ENVIRONMENT-REVIEW.md) 为准。
+
 # 自动部署验证记录
 
 2026-12-08，基于 main `23b9d9f` 接续。仅准备配置、本机专用密钥与 GitHub 仓库设置；没有通过 SSH 连接或修改服务器。

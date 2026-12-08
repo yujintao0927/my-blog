@@ -1,3 +1,5 @@
+> 历史计划/验证记录，不能证明本轮 SHA。当前配置与迁移以 [ENVIRONMENTS.md](ENVIRONMENTS.md)、本轮证据以 [ENVIRONMENT-REVIEW.md](ENVIRONMENT-REVIEW.md) 为准。
+
 # 配置验证记录
 
 日期：2026-12-08（Asia/Shanghai）。范围为本地 Docker Engine 上的部署配置验证，未连接 `139.224.75.93`，未签发证书、初始化服务器数据库或发布应用。

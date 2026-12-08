@@ -4,7 +4,9 @@
 
 ## 打开设计
 
-- 将 [Tidepool.fig](Tidepool.fig) 拖入 Figma 的文件浏览器。选择桌面或手机页面，在 Present 中选「访客阅读」「站主创作」或「异常走查」。
+- 完整交互稿已导入 Figma 草稿区。[在线设计稿](https://www.figma.com/design/geIQrjo1Ixd1meAAkGUN90/Tidepool)
+- 在 Figma 演示模式直接打开相应起点。[桌面访客](https://www.figma.com/proto/geIQrjo1Ixd1meAAkGUN90/Tidepool?page-id=1%3A6&node-id=1-1679&starting-point-node-id=1%3A1679) · [手机访客](https://www.figma.com/proto/geIQrjo1Ixd1meAAkGUN90/Tidepool?page-id=1%3A12432&node-id=1-13735&starting-point-node-id=1%3A13735) · [站主创作](https://www.figma.com/proto/geIQrjo1Ixd1meAAkGUN90/Tidepool?page-id=1%3A6&node-id=1-2147&starting-point-node-id=1%3A2147) · [异常走查](https://www.figma.com/proto/geIQrjo1Ixd1meAAkGUN90/Tidepool?page-id=1%3A6&node-id=1-1784&starting-point-node-id=1%3A1784)
+- [Tidepool.fig](Tidepool.fig) 可作为本地副本。将文件拖入 Figma 文件浏览器即可导入。
 - 双击 [本地交互预览](preview.html) 即可在现代浏览器里走查。保留同目录的三张插画。右下角「演示入口」属于评审播放器。
 - [查看首页首屏](cover.jpg)。宽屏采用左右对开封面，手机采用竖向封面。读者可以沿专题顺序在三类内容间切换。
 
@@ -35,7 +37,7 @@
 - 文件经过独立的 OpenPencil 解析与场景树重建，得到 3 个 Figma 页面、424 张交互画板、6 个演示起点。桌面与手机各展示相同的 212 个页面或状态。
 - 核对 3,919 条原型连线的目标，所有交互画板均从演示入口可达。检查了 9 个本地主组件、2,048 个实例、4,879 个独立文字图层和 3 张内嵌插画的引用。
 - 在浏览器实际走通了站主登录到新建长文、定时失败重试、回收站恢复草稿，以及 390 像素宽布局的单篇解锁和附件路径。桌面与手机首页均核对过水平溢出。
-- 云端草稿只接收了部分素材和组件。Figma Starter 连接器额度用尽，浏览器需要用户登录，完整稿以本目录的文件为准。Figma 官方客户端导入及播放尚待实机复核。
+- Figma 网页确认完整文件导入成功。使用支持 WebGL 的 Chrome 打开官方演示，检查首屏文字和插画，并点击首页按钮进入项目目录。Orca 内嵌浏览器提示 WebGL 不可用，可用 Chrome 或 Edge 打开在线链接。
 
 ## 插画来源
 

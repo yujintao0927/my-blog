@@ -1,6 +1,6 @@
 # 环境配置、迁移与审阅入口
 
-本轮用户批准范围为环境配置整理。当前不连接服务器、不执行迁移、不发布、不启用 `DEPLOY_ENABLED`。独立 reviewer 为会话 `bb37284d-10b8-49ce-956c-382158204269`，最终仍由用户人工审阅。
+本文最初对应环境配置整理。PR #10 合并后，用户已另行授权首次生产部署，当前网站已上线，执行记录与续期修复见 [首次生产部署记录](FIRST-PRODUCTION.md)。`DEPLOY_ENABLED` 仍为 false，后续自动部署尚未开启。
 
 ## 文件职责
 
@@ -73,15 +73,15 @@ python3 /path/to/reviewed/deploy/scripts/migrate_secrets.py
 生产 Compose 每次显式加载两个文件，不再默认寻找发布目录 `.env`：
 
 ```bash
-cd /opt/my-blog/deploy
+cd -P /opt/my-blog/deploy
 docker compose --env-file /opt/my-blog/shared/deploy.env \
-  --env-file /opt/my-blog/deploy/../release.env -f compose.yml ps
-python3 scripts/validate-production.py --release /opt/my-blog/deploy/../release.env
+  --env-file ../release.env -f compose.yml ps
+python3 scripts/validate-production.py --release ../release.env
 ```
 
-实际路径中的 `deploy` 是指向 `releases/<SHA>/deploy` 的链接。发布脚本写 release.env、脱敏校验，再验证本地 Nginx/MySQL amd64 缓存，只拉 GHCR 两份应用镜像。拉取和非 root 权限检查通过后才进入停机窗口，保留 Docker Hub 不通时的离线基础镜像能力。PR 不登录 GHCR、不 SSH；main 在全部验证通过后才发布已验证的镜像。`DEPLOY_ENABLED=false` 保持关闭，合并/首次生产运行均需用户另外决定。
+实际路径中的 `deploy` 是指向 `releases/<SHA>/deploy` 的链接。先用 `cd -P` 进入实际发布目录，再加载其父目录的 release.env；不要将符号链接与 `..` 拼接后交给 Compose，否则路径规范化可能指向 `/opt/my-blog/release.env`。发布脚本写 release.env、脱敏校验，再验证本地 Nginx/MySQL amd64 缓存，只拉 GHCR 两份应用镜像。拉取和非 root 权限检查通过后才进入停机窗口，保留 Docker Hub 不通时的离线基础镜像能力。PR 不登录 GHCR、不 SSH；main 在全部验证通过后才发布已验证的镜像。`DEPLOY_ENABLED=false` 保持关闭，合并/首次生产运行均需用户另外决定。
 
-证书 bootstrap/renew 使用 shared 配置；生产 Nginx reload 另加载 release.env。现有证书、staging 删除和 dry-run 成功是用户报告的事实，证书到期 2026-12-14；timer 仍只在首次成功发布后安装启用，不声称已经常驻。首次发布前应由用户检查证书剩余时间并按原 bootstrap 配置执行真实 renew 和 dry-run。
+证书 bootstrap/renew 使用 shared 配置；生产 Nginx reload 另加载实际发布目录父级的 release.env。2026-12-08 已核验正式证书到期 2026-12-14，并在首次生产上线后启用 timer，真实续期 service 成功。日后应检查 timer、service journal 与证书剩余时间，不能只依赖历史到期日。
 
 升级脚本干净停止 MySQL 后备份 mysql/runtime，并保存 shared deploy.env、secret 文件（保留所有权和模式）、release.env 或 legacy.env。快照目录 0700，包含账号和敏感数据；异地备份尚待配置。恢复时先在隔离机器/独立目录恢复整套快照，按其原版本配置启动并验证登录、发布内容、附件字节、密码与会话失效策略。恢复后端业务备份沿用 `backend/server/OPERATIONS.md`，不改变已有账号/内容密码恢复边界。不得在线 tar MySQL、清空 state、盲目降级或覆盖生产数据。
 
@@ -89,4 +89,4 @@ python3 scripts/validate-production.py --release /opt/my-blog/deploy/../release.
 
 本次命令、SHA、CI 和独立审查结果集中记录于 [实施与审阅记录](ENVIRONMENT-REVIEW.md)。PR 的完整 Compose 测试包括真实迁移、一次性管理员退出/重复拒绝、HTTPS 登录 Cookie/CSRF、编辑发布、私有附件字节/鉴权和重启持久化；使用临时证书、目录、随机项目与回环端口，保留生产容器资源限制。Socket 健康检查只用于调度就绪，不作为业务验收。
 
-目标机 Linux/SELinux、GHCR 实际认证与层下载、首次上线内存峰值、真实续期 timer、异地备份和生产恢复仍待用户审阅后的实际操作。CI 和 reviewer 通过都不代表用户已批准发布。
+目标机隔离验证及首次生产上线已经执行，版本、实际 GHCR 拉取与 SSH 缓存补充、真实续期 timer 结果见 [首次生产部署记录](FIRST-PRODUCTION.md) 和 [此前现场记录](SITE-VERIFICATION.md)。目标机原为 SELinux Disabled，未改设置；全量 GHCR 直连下载速度、生产大负载资源、真实定时备份、异地备份和生产恢复仍需后续验收。

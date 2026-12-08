@@ -1,5 +1,29 @@
 # 媒体、组织与资料实现记录
 
+## 2026-12-08 独立 review 修复（基线 861f5d4）
+
+- B3：仅在引用校验 `requireReady` 内将不存在或格式无效的媒体 ID 转为 422 `VALIDATION_FAILED`，保留事务内锁、ready 状态及实际文件完整性校验。真实 URL 目标缺失仍为 404。HTTP 回归覆盖 content PATCH/publish、series 创建/更新、profile avatar/resume、site icon/share image；逐次比较业务文档、revision、历史、审计及文件 SHA-256，失败零写。
+- B5：`MediaService.publicMedia` 统一只返回 `{id,url,mime}`，管理 GET 保留 name/description/size/variants。真实上传带 name/description canary，匿名 series 列表/详情、profile、site 检查白名单和无 canary；实际 content 匿名/解锁回归单独交父区，依赖内容线同步修复 `ContentService.publicMedia`。
+- N3：经协调者追加单文件授权修改 `core/ApiErrors.java`，缺少 file part 和截断 multipart 均返回安全 400 `INVALID_REQUEST`，不回显输入，不写业务文档或文件；原有超限 413 的专用 handler 保留。
+- B4：新增真实上传→发布→移除引用并再次发布→确认历史强删→GET 历史→恢复→发布失败的完整交互测试，核验 tombstone、文件删除、GET/restore 的 missingMediaIds 及失败零写。本区不改 ContentQueries，绿灯依赖内容线 B4。
+- N12 未扩展；N15 未扩展。已核对 upload 的 `Files.move` 先于 ready 更新及审计，若随后数据库异常导致事务回滚，已移动的文件仍可能孤立；未引入补偿删除或 afterCommit 清理，也未做该故障点注入，不能宣称该风险已解决。
+
+新增 `MediaReviewHttpIT` 8 项本区回归与 `MediaContentReviewHttpIT` 2 项跨包回归，均使用真实 TCP HTTP、数据库、磁盘、登录 Cookie 和 CSRF，无权限/内容 stub。原始日志和 XML 保留在 `C:/Users/28795/AppData/Local/Temp/my-blog-api-coordination/media-review-*`：
+
+- `media-review-environment-failure.log`：最初 JVM native allocation 失败，停在 javac；不是业务红灯。隔离库已由脚本清理，崩溃诊断另存同前缀文件。
+- `media-review-red.log`：4 项 CoreContractTest 通过；10 项新 IT 全部按预期断言失败（8 项 B3/B5/N3，2 项内容 B4/B5），0 errors、0 skipped。隔离运行 `f33fe07426b84782aeb1dc01aaa30749` 已 cleaned。
+- `media-review-green.log`：4 项 CoreContractTest、6 项现有 MediaHttpIT、28 项现有 MediaOrganizationIT、8 项 MediaReviewHttpIT 全绿，合计 46 项，0 failures/errors/skipped，BUILD SUCCESS。隔离运行 `390a7b8fb6a644e1807821c09270b5c9` 已 cleaned。
+- `MediaContentReviewHttpIT` 两项在基线上的原始红灯已保存，未放宽断言；本区定向绿灯不包含这两项，不代表整合后全量验收通过。协调者因整机内存约束要求本区跑完定向立即交还 Maven 时段，由父区整合内容线后统一执行完整 `clean verify`，本区未重复全量执行。
+
+两次有效运行均通过 `backend/scripts/local-mysql.ps1` 自动生成隔离库与受控文件目录，未将开发库用于测试或清理。工具：指定 Maven 3.9.11、`JAVA_HOME=C:/Users/28795/.jdks/openjdk-22.0.1`；仅对子进程设置 `JAVA_TOOL_OPTIONS=-Xms16m -Xmx192m -XX:+UseSerialGC -Xss256k -XX:ReservedCodeCacheSize=32m`、`MAVEN_OPTS=-Xms16m -Xmx160m`，未改持久环境配置。
+
+```powershell
+./backend/scripts/local-mysql.ps1 -MavenPath 'C:/Users/28795/.m2/wrapper/dists/apache-maven-3.9.11-bin/6mqf5t809d9geo83kj4ttckcbc/apache-maven-3.9.11/bin/mvn.cmd' -MavenArguments 'verify','-Dtest=CoreContractTest','-Dit.test=MediaReviewHttpIT,MediaContentReviewHttpIT'
+./backend/scripts/local-mysql.ps1 -MavenPath 'C:/Users/28795/.m2/wrapper/dists/apache-maven-3.9.11-bin/6mqf5t809d9geo83kj4ttckcbc/apache-maven-3.9.11/bin/mvn.cmd' -MavenArguments 'verify','-Dtest=CoreContractTest','-Dit.test=MediaReviewHttpIT,MediaHttpIT,MediaOrganizationIT'
+```
+
+以下为基线开发阶段的历史记录，不能替代本轮证据。
+
 本轮只在本地实现 `media`、`organization`、`profile` 三个包；不修改 frontend/ui、不推送、不创建 PR、不合并或部署。公共基础由 core 工作线提供，内容实际投影/凭证校验委托 `core.ContentReader`。本记录不代表用户逐项批准 API §10 产品建议。
 
 ## 实现边界
@@ -16,7 +40,7 @@
 - 新上传默认 private，资料字段 visibility、经历整体开关和简历下载默认关闭；专题默认隐藏。公开使用媒体须带本次真实原因及 confirmPublicMediaIds；已稳定生效的相同来源不反复要求确认，密码内容复用当前公开文件仍要求确认。新建展示专题、隐藏改展示或更换封面，以该专题自身前后曝光差计算，不能借其他专题相同 role 绕过确认。everPublic 永久保留传播事实，移除当前公开原因后不再授权新请求。
 - PNG/JPEG/GIF 通过 ImageIO 实际解码和尺寸校验；WebP 仅同时存在读写支持时出现在策略中。PDF 验证文件头签名，以 attachment 方式提供，未加入完整 PDF 解析/消毒依赖。禁止 SVG、脚本和视频。图片最多 10 MiB，PDF 最多 20 MiB；最多 4000 万像素，display/thumbnail 最大边长 1920/320，不放大，保留原图。GIF 派生图为首帧，策略明确说明。
 - 文件响应统一 private, no-store、nosniff；单区间 Range，非法/多区间返回 416。文件不存在或已不可用为 404，存在但未授权为 403；公共投影需要内容 reader 而 provider 缺失时返回 503，不伪造卡片或解锁。
-- 当前内容、资料、站点、专题引用须先移除，不能确认强删；仅历史引用可用匹配 mediaId 的二次确认删除，历史记录保留并能报告缺文件。
+- 任何非历史引用都会阻止删除，包括草稿、回收站内容、隐藏专题及未公开资料/站点引用；管理员须先移除这些引用，不能确认强删。仅历史引用可用匹配 mediaId 的二次确认删除，历史记录保留并能报告缺文件。
 - 分类/标签只公开已发布版本使用项，后台计数涵盖工作稿与线上。名称去首尾空白、大小写不敏感去重；默认 slug 使用生成的稳定 ID，显式 slug 仅小写字母数字与连字符。
 - categories/tags/series 集合各有独立 collection 文档；资源写入校验资源 revision，同事务锁集合并推进集合版。curation 是唯一精选排序来源。featured 首页分区的 contentIds 必须为空，公开 items 从 curation.featuredIds 生成；其他分区使用契约中的 id/enabled/contentIds。
 - 导航使用 label/url；允许 HTTP(S) 或安全本站绝对路径。社交链接仅 HTTP(S)，拒绝脚本协议、控制字符、反斜线及带 userinfo 的 URL。经历日期允许真实有效的 YYYY-MM 或 YYYY-MM-DD，结束日期不得早于开始日期；经历类型仅 education/internship/work。

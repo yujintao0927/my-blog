@@ -188,8 +188,15 @@ public class MediaService implements ContentMediaPolicy {
     }
     public void requireReady(Set<String> ids) {
         for (String id : new TreeSet<>(ids)) {
-            directory(id);
-            Document document = org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive() ? store.lock("media", id) : require(id);
+            Document document;
+            try {
+                directory(id);
+                document = org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive() ? store.lock("media", id) : require(id);
+            } catch (ApiException error) {
+                // A missing input reference is validation failure, not a missing URL target.
+                if (error.getStatus() != 404) throw error;
+                throw invalid("Referenced media does not exist");
+            }
             if (!"ready".equals(document.data().path("status").asText())) throw invalid("Referenced media is not ready");
             verifyFiles(document);
         }
@@ -248,9 +255,7 @@ public class MediaService implements ContentMediaPolicy {
     public ObjectNode publicMedia(String id) {
         Document doc = require(id);
         if (!"ready".equals(doc.data().path("status").asText())) throw new ApiException(404, "NOT_FOUND", "Media is unavailable");
-        ObjectNode result = Jsons.object().put("id", id).put("url", "/api/v1/media/" + id + "/file").put("mime", doc.data().path("mime").asText())
-            .put("name", doc.data().path("name").asText()).put("size", doc.data().path("size").asLong()).put("description", doc.data().path("description").asText());
-        result.set("variants", doc.data().path("variants").deepCopy()); return result;
+        return Jsons.object().put("id", id).put("url", "/api/v1/media/" + id + "/file").put("mime", doc.data().path("mime").asText());
     }
     public record FileData(byte[] bytes, String mime, String name) {}
     public FileData file(String id, String variant, String context, HttpServletRequest request) {

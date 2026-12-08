@@ -1,0 +1,6 @@
+# Local backend data, credentials and build/test output
+backend/.local/
+backend/server/target/
+backend/server/.env
+backend/server/.env.*
+backend/server/*.log

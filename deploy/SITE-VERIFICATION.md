@@ -4,7 +4,7 @@
 
 ## 当前结果
 
-- Python 3.6 兼容修复提交 `22ddb5cdd7138b35a9056dbf03d5a5fbabf73203` 的 [CI 48020585841](https://github.com/yujintao0927/my-blog/actions/runs/48020585841) 全部验证通过。前端 221 项、后端 Surefire 25 / Failsafe 134、部署 26 项、额外 Python 3.6 容器 2 项进程 API 回归、原 2 项真实容器及完整应用 Compose 均通过，images/deploy 跳过。本阶段新修改仍需独立 reviewer 复审。
+- Python 3.6 兼容修复提交 `22ddb5cdd7138b35a9056dbf03d5a5fbabf73203` 的 [CI 48020585841](https://github.com/yujintao0927/my-blog/actions/runs/48020585841) 全部验证通过。前端 221 项、后端 Surefire 25 / Failsafe 134、部署 26 项、额外 Python 3.6 容器 2 项进程 API 回归、原 2 项真实容器及完整应用 Compose 均通过，images/deploy 跳过。指定 reviewer 已只读复审新增实现与现场证据并重跑 26 项通过，未发现阻塞缺陷；本次文档收尾待复审，用户人工审阅尚未批准。
 - IDEA 的 deploy 项目已在新窗口打开，保留原项目。自动发现并加载 `backend/server` Maven 模块后，共享 `BlogLocal` 被正确识别；实际通过界面选择该配置并点击 Run，构建后启动成功。
 - IDEA PID 29792 早于私有配置准备器启动；其子进程 23092 的主类为 BlogApplication，显式 local Profile，未带 datasource 密码参数，监听回环 18080。应用无需从 PowerShell 继承数据库变量，依靠仓库根工作目录及原生私有 import 启动。
 - 真实 HTTP：`GET /api/v1/site` 200 且包含 data；匿名 `GET /api/v1/admin/session` 401；正确 Origin 的合成无效凭据登录 401；恶意 Origin 登录 403。截图保存在本机忽略的 `deploy/state/idea-local-running.png`。

@@ -2,11 +2,11 @@
 
 接续更新：用户随后要求由开发会话继续执行本地/目标机验证并授权 SSH，IDEA 实际运行和服务器隔离验证已经完成，详见 [现场验证记录](SITE-VERIFICATION.md)。下文保留可复现的人工检查步骤；第 6 节原未验证表描述的是此前审阅时点，当前剩余项以现场记录为准。
 
-本轮环境整理的代码候选为 `3ef6ab70e4d8ba5aa00ec13d87fb76cbcf29f706`，任务基线为 `4d2ffe2f18e4d3e5ed3fdb2c49d7f0a18b2b7c7c`。后续仅审阅文档提交不改变该代码候选。审阅对象是配置、启动、迁移和验证流程，不要求重新验收全部博客功能。
+当前受测实现为 `22ddb5cdd7138b35a9056dbf03d5a5fbabf73203`，包含现场发现的 Python 3.6 兼容修复；任务基线为 `4d2ffe2f18e4d3e5ed3fdb2c49d7f0a18b2b7c7c`。此前 `3ef6ab7` 及其 CI 属于上一阶段实现/验证证据，不代替本次新增修复的验证。后续审阅文档及 `.idea` 忽略调整不改变这一应用与部署脚本实现。审阅对象是配置、启动、迁移和验证流程，不要求重新验收全部博客功能。
 
-开发已确认最终自查，独立 reviewer 已审查该实现并复审仅修改审阅记录的 `fab8e0e`，双方均未发现本轮已知阻塞项。当前进入用户人工审阅；不代表已经获得用户批准。
+开发已确认自查，独立 reviewer 已只读复审新增的 `7f07915..117d712`、重跑部署 26 项并核对现场证据，未发现阻塞缺陷；其要求本文档同步当前实现、CI 和测试数量，本次仅作该文档收尾。用户人工审阅尚未批准，代码审查不构成发布或部署批准。
 
-PR：<https://github.com/yujintao0927/my-blog/pull/10>。对应代码 CI：<https://github.com/yujintao0927/my-blog/actions/runs/48015295364>。
+PR：<https://github.com/yujintao0927/my-blog/pull/10>。当前实现 CI：<https://github.com/yujintao0927/my-blog/actions/runs/48020585841>（22ddb5c，success）。历史 3ef6ab7 CI 为 48015295364，保留在实施记录中。
 
 ## 1. 先确认审阅版本与证据
 
@@ -15,14 +15,14 @@ PR：<https://github.com/yujintao0927/my-blog/pull/10>。对应代码 CI：<http
 ```powershell
 git status --short --branch
 git log -3 --oneline
-git diff --stat 4d2ffe2 3ef6ab7
+git diff --stat 4d2ffe2 22ddb5c
 ```
 
-预期：本轮代码改动 48 个文件；PR 相对 main 的完整差异还含之前的部署工作，不能将两个范围混为一谈。不要为获得干净状态执行 reset 或清理忽略目录。
+预期：截至受测实现 22ddb5c，相对任务基线涉及 52 个文件（含配置、测试和文档）；后续仅文档/忽略调整可另查看 `git diff --stat 22ddb5c HEAD`。PR 相对 main 的完整差异还含之前的部署工作，不能将两个范围混为一谈。不要为获得干净状态执行 reset 或清理忽略目录。
 
 在上述 CI 页面核对：frontend、backend、deployment-config、application-images 成功；images、deploy 跳过。查看 application-images 的 `Real production Compose acceptance (isolated Linux)`，应出现 secret 权限、管理员初始化、HTTPS 业务链路和重启持久化四组 PASS。
 
-独立 reviewer 已在代码候选上重跑部署测试：24 项通过；已核对最终 CI 及上述原始 PASS 日志。CI 的后端为 Surefire 25 项、Failsafe 134 项；前端 221 项。不要把 CI 中临时 Linux 环境当成目标服务器实际验证。
+独立 reviewer 已重跑当前部署测试：26 项通过；已核对当前实现 CI。CI 还在 Python 3.6 容器单独运行两项进程 API 兼容回归，保留原两项真实容器和完整应用 Compose；后端为 Surefire 25 项、Failsafe 134 项，前端 221 项。目标服务器实际验证另有 SITE-VERIFICATION.md 的现场证据，不能用 CI 临时环境代替。
 
 ## 2. 阅读配置职责，确认符合你的使用习惯
 
@@ -104,7 +104,7 @@ local 使用 HTTP，Cookie 不要求 Secure；生产 CI 已另行验证 HTTPS �
 python -m unittest discover -s deploy/tests -v
 ```
 
-需要 Docker Compose 和 PowerShell。预期 24 项通过；包含凭据导入脱敏、迁移保留密码/重复运行/冲突拒绝、生产模型拒绝、仅拉应用镜像等检查。Windows 通过不证明 Linux 文件所有权生效，实际非 root 访问已有 Linux CI 证据。
+需要 Docker Compose 和 PowerShell。预期 26 项通过；包含凭据导入脱敏、迁移保留密码/重复运行/冲突拒绝、生产模型拒绝、仅拉应用镜像及进程 API 兼容检查。Python 3.6 API 由当前 CI 的独立容器回归和目标机 3.6.8 实际回归验证；Windows 通过不证明 Linux 文件所有权生效，实际非 root 访问另有 CI 与目标机现场证据。
 
 人工阅读 `migrate_secrets.py` 和 `validate-production.py`，确认以下约束符合你的要求：
 

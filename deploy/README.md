@@ -1,8 +1,10 @@
 # 单机 IP 部署
 
+2026-12-08 已按用户授权完成首次生产上线；当前结果、续期路径修复和仍待验收项目见 [首次生产部署记录](FIRST-PRODUCTION.md)。下文历史准备状态须结合此记录阅读。
+
 当前配置、迁移、本地启动入口见 [ENVIRONMENTS.md](ENVIRONMENTS.md)，本轮实现/测试与 reviewer 结论见 [ENVIRONMENT-REVIEW.md](ENVIRONMENT-REVIEW.md)，GitHub 流程见 [AUTODEPLOY.md](AUTODEPLOY.md)。旧计划/验证文档保留为历史证据，不证明当前版本已上线。
 
-目标：Alibaba Cloud Linux 3 x86_64、约 1.8 GiB 内存、4 GiB Swap、40 GB 系统盘，入口 https://139.224.75.93。用户手工完成证书初始化、staging 删除和 renew dry-run，数据库和网站尚未首次启动。证书到期 2026-12-14；续期 timer 只在首次成功发布后启用，尚不能声称常驻。服务器命令由用户执行，本轮不连接服务器。
+目标：Alibaba Cloud Linux 3 x86_64、约 1.8 GiB 内存、4 GiB Swap、40 GB 系统盘，入口 https://139.224.75.93。2026-12-08 已在用户授权下启动正式数据库与网站，启用续期 timer 并验证 service 成功。当前证书到期 2026-12-14；首次管理员已初始化，初始凭据只保留在服务器受控文件。
 
 ## 1. 服务与资源
 
@@ -38,12 +40,12 @@ Dockerfile 从仓库根构建，排除个人环境文件和产物，后端 UID/G
 Compose 操作必须明确加载文件：
 
 ```bash
-cd /opt/my-blog/deploy
+cd -P /opt/my-blog/deploy
 # bootstrap / certbot 只加载 shared：
 docker compose --env-file /opt/my-blog/shared/deploy.env -f compose.bootstrap.yml config --quiet
 # 生产同时加载 shared + release：
 docker compose --env-file /opt/my-blog/shared/deploy.env \
-  --env-file /opt/my-blog/deploy/../release.env -f compose.yml ps
+  --env-file ../release.env -f compose.yml ps
 ```
 
 不要输出完整 config JSON / inspect 环境；校验器只给脱敏结果。不要向公网开放 3000/8080/3306 或 Docker API。SELinux 拒绝需检查 AVC 与指定目录标签，不能关闭 SELinux 掩盖问题。
@@ -61,7 +63,7 @@ docker compose --env-file /opt/my-blog/shared/deploy.env -f compose.bootstrap.ym
 openssl x509 -in /opt/my-blog/state/letsencrypt/live/139.224.75.93/fullchain.pem -noout -checkend 86400
 ```
 
-首次成功发布才安装并启用 systemd timer，每次续期用 shared 文件，Nginx reload 同时读取 release 文件。之后用户可检查 `systemctl list-timers my-blog-cert-renew.timer` 和 service journal；未实测前不宣称 timer 已运行。
+首次成功发布后安装并启用 systemd timer，每次续期用 shared 文件，Nginx reload 同时读取 release 文件。2026-12-08 已验证 timer enabled/active、真实 service 成功；之后用户可检查 `systemctl list-timers my-blog-cert-renew.timer` 和 service journal。
 
 ## 5. 发布前检查
 

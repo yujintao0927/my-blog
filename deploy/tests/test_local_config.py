@@ -11,6 +11,23 @@ SHELL = shutil.which("pwsh") or shutil.which("powershell")
 
 @unittest.skipUnless(SHELL, "PowerShell is required for the local preparer contract")
 class LocalConfiguration(unittest.TestCase):
+    def test_malformed_password_is_refused_without_echoing_it_or_creating_private_config(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "backend/scripts").mkdir(parents=True)
+            (root / "backend/server").mkdir()
+            script = root / "backend/scripts/init-local-config.ps1"
+            shutil.copyfile(ROOT / "backend/scripts/init-local-config.ps1", script)
+            shutil.copyfile(ROOT / "backend/server/local.properties.example", root / "backend/server/local.properties.example")
+            source = root / "services.toml"
+            sensitive = "malformed-synthetic-sensitive-value"
+            source.write_text('host="localhost"\nport=3306\nusername="test_user"\npassword="' + sensitive + '\\q"\n')
+            result = subprocess.run([SHELL, "-NoProfile", "-File", str(script), "-ImportPersonalMySql", "-ServicesFile", str(source)],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn(sensitive, result.stdout + result.stderr)
+            self.assertFalse((root / "backend/.local/development/backend.properties").exists())
+
     def test_import_is_once_only_and_escapes_properties_without_echoing_secret(self):
         for prefix in ("", "[mysql]\n"):
             with self.subTest(prefix=prefix), tempfile.TemporaryDirectory() as temporary:

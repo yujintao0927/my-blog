@@ -27,9 +27,11 @@ if ($ImportPersonalMySql) {
         if ($section -in @('', 'mysql') -and $line -match '^\s*(host|port|username|password)\s*=\s*(.+?)\s*$') {
             $key = $Matches[1]; $value = $Matches[2]
             if ($settings.ContainsKey($key)) { throw ('Duplicate MySQL setting: ' + $key) }
-            if ($value.StartsWith('"')) { $settings[$key] = ConvertFrom-Json $value }
-            elseif ($value.StartsWith("'")) { $settings[$key] = $value.Substring(1, $value.Length - 2) }
-            else { $settings[$key] = $value }
+            try {
+                if ($value.StartsWith('"')) { $settings[$key] = ConvertFrom-Json $value }
+                elseif ($value.StartsWith("'")) { $settings[$key] = $value.Substring(1, $value.Length - 2) }
+                else { $settings[$key] = $value }
+            } catch { throw 'Cannot parse the selected MySQL configuration. Check its format locally; values redacted.' }
         }
     }
     foreach ($key in 'host', 'port', 'username', 'password') {

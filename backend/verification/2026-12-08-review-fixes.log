@@ -1,0 +1,545 @@
+Prepared dev=my_blog_dev, test=my_blog_test_acceptance_2c6e8af44f4744fb842b502ce6040114, run=2c6e8af44f4744fb842b502ce6040114
+Picked up JAVA_TOOL_OPTIONS: -Xms32m -Xmx192m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC
+[INFO] Scanning for projects...
+[INFO]
+[INFO] -------------------------< com.myblog:server >--------------------------
+[INFO] Building server 0.1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- clean:3.4.1:clean (default-clean) @ server ---
+[INFO] Deleting D:\orca\workspaces\my-blog\develop\backend\server\target
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ server ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 3 resources from src\main\resources to target\classes
+[INFO]
+[INFO] --- compiler:3.14.1:compile (default-compile) @ server ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 51 source files with javac [debug parameters release 21] to target\classes
+[INFO] /D:/orca/workspaces/my-blog/develop/backend/server/src/main/java/com/myblog/content/ContentService.java: ĳЩ�����ļ�ʹ�û򸲸����ѹ�ʱ�� API��
+[INFO] /D:/orca/workspaces/my-blog/develop/backend/server/src/main/java/com/myblog/content/ContentService.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ server ---
+[INFO] skip non existing resourceDirectory D:\orca\workspaces\my-blog\develop\backend\server\src\test\resources
+[INFO]
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ server ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 29 source files with javac [debug parameters release 21] to target\test-classes
+[INFO]
+[INFO] --- surefire:3.5.6:test (default-test) @ server ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+Picked up JAVA_TOOL_OPTIONS: -Xms32m -Xmx192m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC
+[INFO] Running com.myblog.content.ContentServiceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.855 s -- in com.myblog.content.ContentServiceTest
+[INFO] Running com.myblog.core.CoreContractTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.813 s -- in com.myblog.core.CoreContractTest
+[INFO] Running com.myblog.operations.BackupArchiveTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.090 s -- in com.myblog.operations.BackupArchiveTest
+[INFO] Running com.myblog.operations.RestoreGateTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.myblog.operations.RestoreGateTest
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO]
+[INFO]
+[INFO] --- jar:3.4.2:jar (default-jar) @ server ---
+[INFO] Building jar: D:\orca\workspaces\my-blog\develop\backend\server\target\server-0.1.0-SNAPSHOT.jar
+[INFO]
+[INFO] --- spring-boot:3.5.16:repackage (repackage) @ server ---
+[INFO] Replacing main artifact D:\orca\workspaces\my-blog\develop\backend\server\target\server-0.1.0-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to D:\orca\workspaces\my-blog\develop\backend\server\target\server-0.1.0-SNAPSHOT.jar.original
+[INFO]
+[INFO] --- failsafe:3.5.6:integration-test (default) @ server ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+Picked up JAVA_TOOL_OPTIONS: -Xms32m -Xmx192m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC
+[INFO] Running com.myblog.acceptance.CrossDomainAcceptanceIT
+11:14:58.387 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.myblog.acceptance.CrossDomainAcceptanceIT]: CrossDomainAcceptanceIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+11:14:58.493 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.acceptance.CrossDomainAcceptanceIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:14:58.929+08:00  INFO 42460 --- [           main] c.m.acceptance.CrossDomainAcceptanceIT   : Starting CrossDomainAcceptanceIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:14:58.930+08:00  INFO 42460 --- [           main] c.m.acceptance.CrossDomainAcceptanceIT   : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:14:59.844+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:14:59.884+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:14:59.884+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:14:59.947+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:14:59.948+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 999 ms
+2026-12-08T11:15:00.025+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-08T11:15:00.499+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@5c25d0d1
+2026-12-08T11:15:00.515+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-08T11:15:03.570+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 60252 (http) with context path '/'
+2026-12-08T11:15:03.602+08:00  INFO 42460 --- [           main] c.m.acceptance.CrossDomainAcceptanceIT   : Started CrossDomainAcceptanceIT in 4.968 seconds (process running for 6.444)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\28795\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+2026-12-08T11:15:07.300+08:00  INFO 42460 --- [1-auto-1-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T11:15:07.301+08:00  INFO 42460 --- [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T11:15:07.304+08:00  INFO 42460 --- [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+Acceptance request coverage: 77/77; details: target/acceptance-coverage.tsv
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 53.10 s -- in com.myblog.acceptance.CrossDomainAcceptanceIT
+[INFO] Running com.myblog.content.ContentBackgroundIT
+2026-12-08T11:15:51.373+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.content.ContentBackgroundIT]: ContentBackgroundIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:15:51.481+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.content.ContentBackgroundIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:15:51.612+08:00  INFO 42460 --- [           main] com.myblog.content.ContentBackgroundIT   : Starting ContentBackgroundIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:15:51.612+08:00  INFO 42460 --- [           main] com.myblog.content.ContentBackgroundIT   : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:15:52.667+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:15:52.673+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:15:52.674+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:15:52.950+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:15:52.951+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1337 ms
+2026-12-08T11:15:53.014+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Starting...
+2026-12-08T11:15:53.052+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-2 - Added connection com.mysql.cj.jdbc.ConnectionImpl@6c537267
+2026-12-08T11:15:53.053+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Start completed.
+2026-12-08T11:15:53.998+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 56023 (http) with context path '/'
+2026-12-08T11:15:54.058+08:00  INFO 42460 --- [           main] com.myblog.content.ContentBackgroundIT   : Started ContentBackgroundIT in 2.567 seconds (process running for 56.899)
+2026-12-08T11:15:54.225+08:00  INFO 42460 --- [           main] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-08T11:15:54.227+08:00  INFO 42460 --- [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-08T11:15:54.234+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Shutdown initiated...
+2026-12-08T11:15:54.241+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Shutdown completed.
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.879 s -- in com.myblog.content.ContentBackgroundIT
+[INFO] Running com.myblog.content.ContentHttpIT
+2026-12-08T11:15:54.258+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.content.ContentHttpIT]: ContentHttpIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:15:54.263+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.content.ContentHttpIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:15:54.409+08:00  INFO 42460 --- [           main] com.myblog.content.ContentHttpIT         : Starting ContentHttpIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:15:54.409+08:00  INFO 42460 --- [           main] com.myblog.content.ContentHttpIT         : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:15:55.342+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:15:55.343+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:15:55.344+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:15:55.554+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:15:55.554+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1137 ms
+2026-12-08T11:15:55.634+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Starting...
+2026-12-08T11:15:55.645+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-3 - Added connection com.mysql.cj.jdbc.ConnectionImpl@4a249610
+2026-12-08T11:15:55.645+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Start completed.
+2026-12-08T11:15:56.614+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 56035 (http) with context path '/'
+2026-12-08T11:15:56.617+08:00  INFO 42460 --- [           main] com.myblog.content.ContentHttpIT         : Started ContentHttpIT in 2.331 seconds (process running for 59.459)
+2026-12-08T11:15:57.399+08:00  INFO 42460 --- [1-auto-3-exec-1] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T11:15:57.399+08:00  INFO 42460 --- [1-auto-3-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T11:15:57.400+08:00  INFO 42460 --- [1-auto-3-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.72 s -- in com.myblog.content.ContentHttpIT
+[INFO] Running com.myblog.content.ContentLifecycleIT
+2026-12-08T11:16:09.994+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.content.ContentLifecycleIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:16:10.127+08:00  INFO 42460 --- [           main] com.myblog.content.ContentLifecycleIT    : Starting ContentLifecycleIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:16:10.127+08:00  INFO 42460 --- [           main] com.myblog.content.ContentLifecycleIT    : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:16:11.069+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:16:11.071+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:16:11.071+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:16:11.358+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:16:11.359+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1224 ms
+2026-12-08T11:16:11.441+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Starting...
+2026-12-08T11:16:11.459+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-4 - Added connection com.mysql.cj.jdbc.ConnectionImpl@2fb24ad8
+2026-12-08T11:16:11.459+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Start completed.
+2026-12-08T11:16:12.515+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 56061 (http) with context path '/'
+2026-12-08T11:16:12.522+08:00  INFO 42460 --- [           main] com.myblog.content.ContentLifecycleIT    : Started ContentLifecycleIT in 2.516 seconds (process running for 75.364)
+2026-12-08T11:16:14.833+08:00  INFO 42460 --- [1-auto-4-exec-1] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T11:16:14.833+08:00  INFO 42460 --- [1-auto-4-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T11:16:14.834+08:00  INFO 42460 --- [1-auto-4-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.88 s -- in com.myblog.content.ContentLifecycleIT
+[INFO] Running com.myblog.content.ContentReviewIT
+2026-12-08T11:16:26.863+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.content.ContentReviewIT]: ContentReviewIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:16:26.864+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.content.ContentReviewIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:16:26.961+08:00  INFO 42460 --- [           main] com.myblog.content.ContentReviewIT       : Starting ContentReviewIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:16:26.961+08:00  INFO 42460 --- [           main] com.myblog.content.ContentReviewIT       : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:16:27.898+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:16:27.900+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:16:27.901+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:16:28.203+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-3].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:16:28.203+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1234 ms
+2026-12-08T11:16:28.273+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-5 - Starting...
+2026-12-08T11:16:28.292+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-5 - Added connection com.mysql.cj.jdbc.ConnectionImpl@163b8acc
+2026-12-08T11:16:28.292+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-5 - Start completed.
+2026-12-08T11:16:29.327+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 52150 (http) with context path '/'
+2026-12-08T11:16:29.332+08:00  INFO 42460 --- [           main] com.myblog.content.ContentReviewIT       : Started ContentReviewIT in 2.465 seconds (process running for 92.173)
+2026-12-08T11:16:30.105+08:00  INFO 42460 --- [1-auto-5-exec-1] o.a.c.c.C.[Tomcat-3].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T11:16:30.105+08:00  INFO 42460 --- [1-auto-5-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T11:16:30.107+08:00  INFO 42460 --- [1-auto-5-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 22.63 s -- in com.myblog.content.ContentReviewIT
+[INFO] Running com.myblog.core.AccountFlowIT
+2026-12-08T11:16:49.558+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.core.AccountFlowIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:16:49.674+08:00  INFO 42460 --- [           main] com.myblog.core.AccountFlowIT            : Starting AccountFlowIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:16:49.675+08:00  INFO 42460 --- [           main] com.myblog.core.AccountFlowIT            : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:16:50.611+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:16:50.613+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:16:50.613+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:16:50.898+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-4].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:16:50.898+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1220 ms
+2026-12-08T11:16:50.975+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-6 - Starting...
+2026-12-08T11:16:50.985+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-6 - Added connection com.mysql.cj.jdbc.ConnectionImpl@109941fa
+2026-12-08T11:16:50.985+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-6 - Start completed.
+2026-12-08T11:16:52.046+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 52203 (http) with context path '/'
+2026-12-08T11:16:52.052+08:00  INFO 42460 --- [           main] com.myblog.core.AccountFlowIT            : Started AccountFlowIT in 2.48 seconds (process running for 114.894)
+2026-12-08T11:16:53.032+08:00  INFO 42460 --- [1-auto-6-exec-1] o.a.c.c.C.[Tomcat-4].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T11:16:53.032+08:00  INFO 42460 --- [1-auto-6-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T11:16:53.032+08:00  INFO 42460 --- [1-auto-6-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 22.45 s -- in com.myblog.core.AccountFlowIT
+[INFO] Running com.myblog.core.AuthOverrideIT
+2026-12-08T11:17:11.946+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.core.AuthOverrideIT]: AuthOverrideIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:17:11.949+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.core.AuthOverrideIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:17:11.968+08:00  INFO 42460 --- [           main] com.myblog.core.AuthOverrideIT           : Starting AuthOverrideIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:17:11.968+08:00  INFO 42460 --- [           main] com.myblog.core.AuthOverrideIT           : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:17:13.682+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:17:13.685+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:17:13.687+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:17:13.917+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-5].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:17:13.917+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1948 ms
+2026-12-08T11:17:14.073+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-7 - Starting...
+2026-12-08T11:17:14.153+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-7 - Added connection com.mysql.cj.jdbc.ConnectionImpl@1ad28f2
+2026-12-08T11:17:14.154+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-7 - Start completed.
+2026-12-08T11:17:14.570+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 52542 (http) with context path '/'
+2026-12-08T11:17:14.586+08:00  INFO 42460 --- [           main] com.myblog.core.AuthOverrideIT           : Started AuthOverrideIT in 2.635 seconds (process running for 137.428)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.682 s -- in com.myblog.core.AuthOverrideIT
+[INFO] Running com.myblog.core.CoreSecurityIT
+2026-12-08T11:17:14.639+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.core.CoreSecurityIT]: CoreSecurityIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:17:14.645+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.core.CoreSecurityIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.133 s -- in com.myblog.core.CoreSecurityIT
+[INFO] Running com.myblog.core.DocumentStoreIT
+2026-12-08T11:17:14.776+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.core.DocumentStoreIT]: DocumentStoreIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:17:14.780+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.core.DocumentStoreIT
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.406 s -- in com.myblog.core.DocumentStoreIT
+[INFO] Running com.myblog.core.IdempotencyIT
+2026-12-08T11:17:17.179+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.core.IdempotencyIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:17:17.222+08:00  INFO 42460 --- [           main] com.myblog.core.IdempotencyIT            : Starting IdempotencyIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:17:17.223+08:00  INFO 42460 --- [           main] com.myblog.core.IdempotencyIT            : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:17:18.225+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:17:18.227+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:17:18.228+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:17:18.527+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-6].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:17:18.529+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1294 ms
+2026-12-08T11:17:18.597+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-8 - Starting...
+2026-12-08T11:17:18.641+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-8 - Added connection com.mysql.cj.jdbc.ConnectionImpl@2d481de0
+2026-12-08T11:17:18.642+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-8 - Start completed.
+2026-12-08T11:17:19.585+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 52567 (http) with context path '/'
+2026-12-08T11:17:19.592+08:00  INFO 42460 --- [           main] com.myblog.core.IdempotencyIT            : Started IdempotencyIT in 2.408 seconds (process running for 142.434)
+2026-12-08T11:17:20.476+08:00  INFO 42460 --- [1-auto-8-exec-1] o.a.c.c.C.[Tomcat-6].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T11:17:20.476+08:00  INFO 42460 --- [1-auto-8-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T11:17:20.477+08:00  INFO 42460 --- [1-auto-8-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.56 s -- in com.myblog.core.IdempotencyIT
+[INFO] Running com.myblog.core.ProcessPersistenceIT
+2026-12-08T11:17:31.750+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.core.ProcessPersistenceIT]: ProcessPersistenceIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:17:31.753+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.core.ProcessPersistenceIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.83 s -- in com.myblog.core.ProcessPersistenceIT
+[INFO] Running com.myblog.media.MediaContentReviewHttpIT
+2026-12-08T11:17:55.583+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.media.MediaContentReviewHttpIT]: MediaContentReviewHttpIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:17:55.664+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.media.MediaContentReviewHttpIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:17:55.791+08:00  INFO 42460 --- [           main] c.myblog.media.MediaContentReviewHttpIT  : Starting MediaContentReviewHttpIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:17:55.792+08:00  INFO 42460 --- [           main] c.myblog.media.MediaContentReviewHttpIT  : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:17:56.694+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:17:56.697+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:17:56.697+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:17:56.963+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-7].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:17:56.963+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1165 ms
+2026-12-08T11:17:57.044+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-9 - Starting...
+2026-12-08T11:17:57.057+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-9 - Added connection com.mysql.cj.jdbc.ConnectionImpl@a69c4c3
+2026-12-08T11:17:57.057+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-9 - Start completed.
+2026-12-08T11:17:58.096+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 52670 (http) with context path '/'
+2026-12-08T11:17:58.099+08:00  INFO 42460 --- [           main] c.myblog.media.MediaContentReviewHttpIT  : Started MediaContentReviewHttpIT in 2.413 seconds (process running for 180.941)
+2026-12-08T11:17:58.906+08:00  INFO 42460 --- [1-auto-9-exec-1] o.a.c.c.C.[Tomcat-7].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T11:17:58.907+08:00  INFO 42460 --- [1-auto-9-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T11:17:58.907+08:00  INFO 42460 --- [1-auto-9-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.200 s -- in com.myblog.media.MediaContentReviewHttpIT
+[INFO] Running com.myblog.media.MediaHttpIT
+2026-12-08T11:18:03.789+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.media.MediaHttpIT]: MediaHttpIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:18:03.794+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.media.MediaHttpIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:18:03.918+08:00  INFO 42460 --- [           main] com.myblog.media.MediaHttpIT             : Starting MediaHttpIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:18:03.918+08:00  INFO 42460 --- [           main] com.myblog.media.MediaHttpIT             : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:18:04.763+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:18:04.763+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:18:04.764+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:18:05.045+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-8].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:18:05.045+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1124 ms
+2026-12-08T11:18:05.121+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-10 - Starting...
+2026-12-08T11:18:05.137+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-10 - Added connection com.mysql.cj.jdbc.ConnectionImpl@3e40bea1
+2026-12-08T11:18:05.137+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-10 - Start completed.
+2026-12-08T11:18:06.150+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 52689 (http) with context path '/'
+2026-12-08T11:18:06.152+08:00  INFO 42460 --- [           main] com.myblog.media.MediaHttpIT             : Started MediaHttpIT in 2.34 seconds (process running for 188.994)
+2026-12-08T11:18:06.918+08:00  INFO 42460 --- [-auto-10-exec-1] o.a.c.c.C.[Tomcat-8].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T11:18:06.918+08:00  INFO 42460 --- [-auto-10-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T11:18:06.919+08:00  INFO 42460 --- [-auto-10-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.28 s -- in com.myblog.media.MediaHttpIT
+[INFO] Running com.myblog.media.MediaOrganizationIT
+2026-12-08T11:18:17.086+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.media.MediaOrganizationIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:18:17.204+08:00  INFO 42460 --- [           main] com.myblog.media.MediaOrganizationIT     : Starting MediaOrganizationIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:18:17.205+08:00  INFO 42460 --- [           main] com.myblog.media.MediaOrganizationIT     : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:18:18.156+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:18:18.160+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:18:18.161+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:18:18.386+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-9].[localhost].[/]     : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:18:18.386+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1171 ms
+2026-12-08T11:18:18.433+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-11 - Starting...
+2026-12-08T11:18:18.456+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-11 - Added connection com.mysql.cj.jdbc.ConnectionImpl@9e5e75
+2026-12-08T11:18:18.456+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-11 - Start completed.
+2026-12-08T11:18:19.338+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 62229 (http) with context path '/'
+2026-12-08T11:18:19.343+08:00  INFO 42460 --- [           main] com.myblog.media.MediaOrganizationIT     : Started MediaOrganizationIT in 2.247 seconds (process running for 202.185)
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.212 s -- in com.myblog.media.MediaOrganizationIT
+[INFO] Running com.myblog.media.MediaReviewHttpIT
+2026-12-08T11:18:22.294+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.media.MediaReviewHttpIT]: MediaReviewHttpIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:18:22.302+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.media.MediaReviewHttpIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.23 s -- in com.myblog.media.MediaReviewHttpIT
+[INFO] Running com.myblog.operations.ExportServiceIT
+2026-12-08T11:18:37.530+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.operations.ExportServiceIT]: ExportServiceIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:18:37.607+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.operations.ExportServiceIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:18:37.725+08:00  INFO 42460 --- [           main] com.myblog.operations.ExportServiceIT    : Starting ExportServiceIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:18:37.725+08:00  INFO 42460 --- [           main] com.myblog.operations.ExportServiceIT    : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:18:38.617+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:18:38.618+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:18:38.618+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:18:38.881+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-10].[localhost].[/]    : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:18:38.882+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1151 ms
+2026-12-08T11:18:38.924+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-12 - Starting...
+2026-12-08T11:18:38.933+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-12 - Added connection com.mysql.cj.jdbc.ConnectionImpl@73985c99
+2026-12-08T11:18:38.934+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-12 - Start completed.
+2026-12-08T11:18:39.999+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 49729 (http) with context path '/'
+2026-12-08T11:18:40.003+08:00  INFO 42460 --- [           main] com.myblog.operations.ExportServiceIT    : Started ExportServiceIT in 2.383 seconds (process running for 222.845)
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.714 s -- in com.myblog.operations.ExportServiceIT
+[INFO] Running com.myblog.operations.OperationsHttpIT
+2026-12-08T11:18:40.244+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.operations.OperationsHttpIT]: OperationsHttpIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:18:40.246+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.operations.OperationsHttpIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:18:40.359+08:00  INFO 42460 --- [           main] com.myblog.operations.OperationsHttpIT   : Starting OperationsHttpIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:18:40.360+08:00  INFO 42460 --- [           main] com.myblog.operations.OperationsHttpIT   : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:18:41.228+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:18:41.229+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:18:41.229+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:18:41.531+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-11].[localhost].[/]    : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:18:41.531+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1165 ms
+2026-12-08T11:18:41.599+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-13 - Starting...
+2026-12-08T11:18:41.610+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-13 - Added connection com.mysql.cj.jdbc.ConnectionImpl@424bcd62
+2026-12-08T11:18:41.610+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-13 - Start completed.
+2026-12-08T11:18:42.598+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 49744 (http) with context path '/'
+2026-12-08T11:18:42.611+08:00  INFO 42460 --- [           main] com.myblog.operations.OperationsHttpIT   : Started OperationsHttpIT in 2.359 seconds (process running for 225.452)
+2026-12-08T11:18:43.306+08:00  INFO 42460 --- [-auto-13-exec-1] o.a.c.c.C.[Tomcat-11].[localhost].[/]    : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T11:18:43.306+08:00  INFO 42460 --- [-auto-13-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T11:18:43.307+08:00  INFO 42460 --- [-auto-13-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.02 s -- in com.myblog.operations.OperationsHttpIT
+[INFO] Running com.myblog.operations.OperationsPolicyIT
+2026-12-08T11:18:50.266+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.operations.OperationsPolicyIT]: OperationsPolicyIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:18:50.266+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.operations.OperationsPolicyIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:18:50.281+08:00  INFO 42460 --- [           main] c.myblog.operations.OperationsPolicyIT   : Starting OperationsPolicyIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:18:50.281+08:00  INFO 42460 --- [           main] c.myblog.operations.OperationsPolicyIT   : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:18:51.031+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:18:51.033+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:18:51.034+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:18:51.315+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-12].[localhost].[/]    : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:18:51.316+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1034 ms
+2026-12-08T11:18:51.382+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-14 - Starting...
+2026-12-08T11:18:51.398+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-14 - Added connection com.mysql.cj.jdbc.ConnectionImpl@127b9bed
+2026-12-08T11:18:51.398+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-14 - Start completed.
+2026-12-08T11:18:52.422+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 49768 (http) with context path '/'
+2026-12-08T11:18:52.428+08:00  INFO 42460 --- [           main] c.myblog.operations.OperationsPolicyIT   : Started OperationsPolicyIT in 2.159 seconds (process running for 235.27)
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.121 s -- in com.myblog.operations.OperationsPolicyIT
+[INFO] Running com.myblog.operations.OperationsRestoreIT
+2026-12-08T11:18:55.393+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.operations.OperationsRestoreIT]: OperationsRestoreIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:18:55.394+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.operations.OperationsRestoreIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:18:55.505+08:00  INFO 42460 --- [           main] c.myblog.operations.OperationsRestoreIT  : Starting OperationsRestoreIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:18:55.506+08:00  INFO 42460 --- [           main] c.myblog.operations.OperationsRestoreIT  : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:18:56.313+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:18:56.316+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:18:56.316+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:18:56.600+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-13].[localhost].[/]    : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:18:56.600+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1088 ms
+2026-12-08T11:18:56.670+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-15 - Starting...
+2026-12-08T11:18:56.681+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-15 - Added connection com.mysql.cj.jdbc.ConnectionImpl@9a2c163
+2026-12-08T11:18:56.682+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-15 - Start completed.
+2026-12-08T11:18:57.673+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 49791 (http) with context path '/'
+2026-12-08T11:18:57.678+08:00  INFO 42460 --- [           main] c.myblog.operations.OperationsRestoreIT  : Started OperationsRestoreIT in 2.278 seconds (process running for 240.519)
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.33 s -- in com.myblog.operations.OperationsRestoreIT
+[INFO] Running com.myblog.operations.RestoreRecoveryIT
+2026-12-08T11:19:05.732+08:00  INFO 42460 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.myblog.operations.RestoreRecoveryIT]: RestoreRecoveryIT does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-08T11:19:05.737+08:00  INFO 42460 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.myblog.BlogApplication for test class com.myblog.operations.RestoreRecoveryIT
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-08T11:19:05.854+08:00  INFO 42460 --- [           main] c.myblog.operations.RestoreRecoveryIT    : Starting RestoreRecoveryIT using Java 22.0.1 with PID 42460 (started by 28795 in D:\orca\workspaces\my-blog\develop\backend\server)
+2026-12-08T11:19:05.854+08:00  INFO 42460 --- [           main] c.myblog.operations.RestoreRecoveryIT    : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T11:19:06.727+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 0 (http)
+2026-12-08T11:19:06.729+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T11:19:06.729+08:00  INFO 42460 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-08T11:19:06.986+08:00  INFO 42460 --- [           main] o.a.c.c.C.[Tomcat-14].[localhost].[/]    : Initializing Spring embedded WebApplicationContext
+2026-12-08T11:19:06.986+08:00  INFO 42460 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1125 ms
+2026-12-08T11:19:07.055+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-16 - Starting...
+2026-12-08T11:19:07.065+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-16 - Added connection com.mysql.cj.jdbc.ConnectionImpl@39d34c44
+2026-12-08T11:19:07.065+08:00  INFO 42460 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-16 - Start completed.
+2026-12-08T11:19:08.008+08:00  INFO 42460 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 49810 (http) with context path '/'
+2026-12-08T11:19:08.015+08:00  INFO 42460 --- [           main] c.myblog.operations.RestoreRecoveryIT    : Started RestoreRecoveryIT in 2.269 seconds (process running for 250.856)
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.508 s -- in com.myblog.operations.RestoreRecoveryIT
+2026-12-08T11:19:08.264+08:00  INFO 42460 --- [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 132, Failures: 0, Errors: 0, Skipped: 0
+[INFO]
+[INFO]
+[INFO] --- failsafe:3.5.6:verify (default) @ server ---
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  04:39 min
+[INFO] Finished at: 2026-12-08T11:19:09+08:00
+[INFO] ------------------------------------------------------------------------
+Cleaned owned test database my_blog_test_acceptance_2c6e8af44f4744fb842b502ce6040114; ownership record retained.

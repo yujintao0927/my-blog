@@ -2,7 +2,7 @@
 
 目标机器：Alibaba Cloud Linux 3、x86_64，内存 1.8 GiB、Swap 4 GiB、系统盘 40 GB（已知剩余约 29 GB）。入口为 **https://139.224.75.93**，无域名依赖。
 
-本文和配置准备于 2026-12-08。仅交付文件，尚未在该服务器执行或上线。应用源码、业务联调、任务和备份验收属于独立前置条件。
+本文和配置准备于 2026-12-08。尚未在该服务器执行或上线。main 的正式前后端现已同步；[自动部署接续文档](AUTODEPLOY.md) 说明 GitHub Actions、用户手工初始化和启用流程。后续采用自动流程时，以该文档的 shared/release 布局为准；下文保留原始手工部署说明。
 
 ## 1. 结构与边界
 
@@ -41,7 +41,7 @@ Internet → Nginx :80/:443 → Next.js :3000 → Spring Boot :8080 → MySQL :3
   certbot-logs/          Certbot 日志
 ```
 
-本部署分支尚无 `frontend/app/`、`backend/server/` 正式工程。Dockerfile 接缝参考前端开发分支及后端 core/develop 工作树中已看到的实现：Next.js、Java 21 / Spring Boot、MySQL。构建时必须从**包含这两个工程并已完成联调的同一受审整合提交**执行，不从静态原型构建，不把未提交的开发工作树拼接发布。
+本部署分支已同步 main `23b9d9f`，包含 `frontend/app/`、`backend/server/` 正式工程。Dockerfile 使用 Next.js、Java 21 / Spring Boot、MySQL。生产构建取同一受审整合提交，不从静态原型构建，不把未提交的开发工作树拼接发布。合并源码不等于已完成服务器验收。
 
 镜像构建文件在 `docker/`，使用仓库根目录为 context。Dockerfile 专用 `.dockerignore` 限制输入，排除本地环境文件和构建产物。前端使用标准 Next 运行输出，保留 TypeScript 及安装的依赖以支持 `next.config.ts`；本轮不修改前端配置做 standalone。
 
@@ -153,9 +153,9 @@ Nginx 每 10 秒重新解析 Docker 内部前端地址，避免前端容器更�
 
 ### 管理员初始化
 
-目前参考到的 core 工作树有 `blog.admin-command=init/reset` 与 `BLOG_ADMIN_USERNAME`、`BLOG_ADMIN_PASSWORD` 接缝，但尚未进入本部署分支；命令执行后是否自动退出、后台任务是否被禁用也未完成整合验收。因此本文不提供可能重复启动调度器或一直挂起的“一键初始化”命令。
+main 的 `BlogApplication` 已支持 `--blog.admin-command=init/reset` 模式：关闭 Web 服务，执行命令后关闭上下文。自动部署脚本通过临时容器首次执行 init，并显式禁用 `blog.jobs.enabled` 和 `blog.content.scheduler-enabled`；成功后记录初始化标记。初始密码只保存在服务器 `/opt/my-blog/shared/admin-credentials.env`，不写进 Compose、GitHub 或日志。
 
-首次正式启动前由后端提供经验证的一次性初始化命令；密码用交互或短期受控环境输入，不写进 Compose、镜像或 shell 历史。初始化后清除临时环境，并验证重复 init 拒绝、reset 的授权与会话撤销行为。这是上线前置条件，不是已完成能力。
+不自动执行 reset，不因 init 冲突而覆盖账号。若命令成功而标记未落盘，应人工确认数据库账号状态再恢复标记。首次上线仍需验证真实登录与 Cookie/CSRF 行为。
 
 ## 6. 证书自动续期
 
@@ -177,7 +177,7 @@ journalctl -u my-blog-cert-renew.service --no-pager -n 50
 
 ## 7. 备份与恢复
 
-业务要求仍是每天备份、最近 7 天与 4 周、失败可见、上线前完整恢复演练。Compose 只提供分开的 `runtime/` 与 `backups/`，不会自动产生这些能力；必须确认后端备份任务已集成且能实际运行。异地存储目标、账号和通知方式未提供，不能将同盘另一个目录当作异地备份完成。
+业务要求仍是每天备份、最近 7 天与 4 周、失败可见、上线前完整恢复演练。main 的后端已实现北京时间 03:00 的业务备份任务和轮换，Compose 为它提供分开的 `runtime/` 与 `backups/`；目标服务器上仍需验证实际执行和失败提示。用户确认异地存储尚未准备，不能将同盘另一个目录当作异地备份完成。
 
 定时任务仅运行单个后端实例；不要另加 cron 重复触发应用的定时发布和业务备份。待后端备份包格式/完成标记确认后，用宿主机任务上传**已完成**的业务备份，传输失败应可见。上传应使用受控本地凭据，优先受限子账号；本轮不猜存储服务或写入凭据。
 

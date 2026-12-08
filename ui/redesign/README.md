@@ -58,6 +58,7 @@
 
 ## 集中协作方式（用户于 2026-12-08 最新确认）
 
+- 项目展示第三版已获认可，后续增加插画视觉并改用 Figma 展示；[桌面／手机设计及确认边界](visual/illustration-direction.md)。整页新稿尚待确认。
 - 前端设计严格限于 `backend/README.md` 约定的功能范围；首页已选择简短个人介绍后按内容类型分区，详见 [首页组织与功能边界](decisions/003-home-organization-and-scope.md)。
 - 保留 `design-product`、`design-public`、`design-admin`、`design-visual` 的全部已提交设计成果，移除这四个子工作区及其本地、远程分支；后续统一在 `D:/orca/workspaces/my-blog/ui` 的 `yujintao0927/ui-2` 分支继续。
 - 上文分工表保留为模块与文件归属说明，不再要求创建独立工作区、跨分支同步或等待分支合并；讨论和用户确认记录直接写入本工作区对应目录。

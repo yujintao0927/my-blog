@@ -48,7 +48,7 @@ public class ContentController {
             for (String field : java.util.List.of("publishedAt", "updatedAt")) out.set(field, doc.data().path("liveVersion").path(field)); return Responses.data(out);
         });
     }
-    @PostMapping("/api/v1/admin/contents/{id}/withdraw") public ObjectNode withdraw(@PathVariable String id, HttpServletRequest request) { admin(request, true); return Responses.data(content.editable(content.withdraw(id, Requests.revision(request)))); }
+    @PostMapping("/api/v1/admin/contents/{id}/withdraw") public ObjectNode withdraw(@PathVariable String id, HttpServletRequest request) { admin(request, true); ObjectNode out = content.editable(content.withdraw(id, Requests.revision(request))); out.putNull("schedule"); return Responses.data(out); }
     @PutMapping("/api/v1/admin/contents/{id}/access") public ObjectNode access(@PathVariable String id, @RequestBody ObjectNode input, HttpServletRequest request) { admin(request, true); ObjectNode out = content.editable(content.access(id, Requests.revision(request), input)); out.put("credentialsRevoked", true); return Responses.data(out); }
     @DeleteMapping("/api/v1/admin/contents/{id}") public ObjectNode trash(@PathVariable String id, HttpServletRequest request) { admin(request, true); return Responses.data(content.editable(content.trash(id, Requests.revision(request)))); }
     @GetMapping("/api/v1/admin/schedules") public ObjectNode schedules(HttpServletRequest request) { admin(request, false); return queries.schedules(request); }

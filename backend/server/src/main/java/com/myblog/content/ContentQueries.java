@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.time.ZoneId;
+import java.io.IOException;
+import java.nio.file.*;
 import java.util.*;
 import static com.myblog.content.ContentService.*;
 
@@ -15,8 +17,11 @@ public class ContentQueries {
     private final DocumentStore store;
     private final ContentService content;
     private final String origin;
-    public ContentQueries(DocumentStore store, ContentService content, @Value("${blog.public-origin:http://127.0.0.1:8080}") String origin) {
+    private final Path uploads;
+    public ContentQueries(DocumentStore store, ContentService content, @Value("${blog.public-origin:http://127.0.0.1:8080}") String origin,
+                          @Value("${blog.data-dir:${BLOG_DATA_DIR:./data}}") String dataDir) {
         this.store = store; this.content = content; this.origin = origin;
+        this.uploads = Path.of(dataDir).toAbsolutePath().normalize().resolve("uploads");
     }
 
     public ObjectNode list(HttpServletRequest request, boolean admin, boolean trash) {
@@ -83,8 +88,26 @@ public class ContentQueries {
     public ObjectNode version(String id, String versionId) {
         Document row = content.version(id, versionId); ObjectNode out = Jsons.object().put("id", versionId);
         for (String field : List.of("createdAt", "reason", "snapshot")) out.set(field, row.data().path(field).deepCopy());
-        var missing = out.putArray("missingMediaIds"); for (String media : content.references(object(row.data().get("snapshot")))) if (store.find("media", media).isEmpty()) missing.add(media);
+        var missing = out.putArray("missingMediaIds"); for (String media : content.references(object(row.data().get("snapshot")))) if (missingMedia(media)) missing.add(media);
         return out;
+    }
+
+    // Historical diagnostics only: never grants visibility or mutates media/files.
+    private boolean missingMedia(String id) {
+        Document media = store.find("media", id).orElse(null);
+        if (media == null || !media.data().path("status").asText().equals("ready") || !id.matches("m_[A-Za-z0-9_-]+")) return true;
+        Path directory = uploads.resolve(id); Set<String> names = new HashSet<>();
+        try {
+            if (Files.isSymbolicLink(directory) || !directory.toRealPath().startsWith(uploads.toRealPath())) return true;
+            for (JsonNode variant : media.data().path("variants")) {
+                String name = variant.path("name").asText();
+                if (!Set.of("original", "display", "thumbnail").contains(name) || !names.add(name)) return true;
+                Path file = directory.resolve(name);
+                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) != variant.path("size").asLong(-1)) return true;
+            }
+            Set<String> required = media.data().path("mime").asText().startsWith("image/") ? Set.of("original", "display", "thumbnail") : Set.of("original");
+            return !names.containsAll(required);
+        } catch (IOException | SecurityException ex) { return true; }
     }
 
     public ObjectNode navigation(String id, String seriesId, HttpServletRequest request) {

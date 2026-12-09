@@ -13,7 +13,7 @@ public class CoreRestartServer {
         if (url == null || !url.startsWith("jdbc:mysql://") || !URI.create(url.substring(5)).getPath().matches("/my_blog_test_[a-z0-9_]+")) {
             throw new IllegalStateException("Isolated test database required");
         }
-        var context = new SpringApplicationBuilder(BlogApplication.class, IdempotencyIT.Endpoints.class)
+        var context = new SpringApplicationBuilder(BlogApplication.class, IdempotencyIT.Endpoints.class).profiles("test")
                 .properties("server.port=0", "spring.main.banner-mode=off", "logging.level.root=ERROR",
                         "blog.content.scheduler-enabled=false", "blog.jobs.enabled=false").run();
         int port = ((WebServerApplicationContext) context).getWebServer().getPort();

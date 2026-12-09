@@ -1,0 +1,6 @@
+**
+!backend/
+!backend/server/
+!backend/server/pom.xml
+!backend/server/src/
+!backend/server/src/**

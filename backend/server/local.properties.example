@@ -1,0 +1,6 @@
+# Prepared by backend/scripts/init-local-config.ps1; never commit actual credentials.
+spring.datasource.username=root
+spring.datasource.password=
+# Optional machine-specific overrides:
+# spring.datasource.url=jdbc:mysql://localhost:3306/my_blog_dev?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC
+# blog.public-origin=http://127.0.0.1:3000

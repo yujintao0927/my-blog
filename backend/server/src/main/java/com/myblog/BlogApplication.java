@@ -7,6 +7,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 @SpringBootApplication
+@org.springframework.boot.context.properties.EnableConfigurationProperties(com.myblog.config.BlogProperties.class)
 @org.springframework.scheduling.annotation.EnableScheduling
 public class BlogApplication {
  public static void main(String[] args) {

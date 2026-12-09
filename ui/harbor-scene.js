@@ -1,346 +1,213 @@
-/* Shoreline, moorings and navigation marks seen from the coastal road. */
-function buildHarborScene(art,shop) {
-  const {T,scene,model,group,panel,block,rod,paint,ink,glow}=art;
-  const seaLevel=-.67;
-  const coast={value:null},coastReady={value:0},clock={value:0};
-  const ready=loadCoastalPanorama(T).then(texture=>{
-    coast.value=texture;
-    coastReady.value=texture ? 1 : 0;
-  });
-  function surface(vertexShader,source) {
-    const material=new T.MeshBasicMaterial({fog:false});
-    material.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{coast,coastReady,clock});
-      shader.vertexShader=vertexShader;
-      shader.fragmentShader=source;
+// Handmade sky and water for the outdoor island. The sailing bay owns its own atmosphere.
+function buildIslandWater(T,scene) {
+  const clock={value:0};
+  function shader(vertex,fragment) {
+    const m=new T.MeshBasicMaterial({fog:false});
+    m.onBeforeCompile=s=>{
+      s.uniforms.tideTime=clock;s.vertexShader=vertex;s.fragmentShader=fragment;
     };
-    material.customProgramCacheKey=()=>source;
-    return material;
+    m.customProgramCacheKey=()=>fragment;
+    return m;
   }
-  const coastDirection=`
-    vec3 harborLight(vec3 d,float blur){
-      return coastalLight(vec3(.585*d.x+.811*d.z,d.y,-.811*d.x+.585*d.z),blur);
-    }`;
-  const output=`
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }`;
-  const dome=model(scene,new T.SphereGeometry(62,60,28).scale(-1,1,1),
-    surface(`varying vec3 dir;
-      void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+dir,1.);}`,
-      `varying vec3 dir;
-      ${coastGLSL} ${coastDirection}
-      void main(){gl_FragColor=vec4(harborLight(normalize(dir),0.),1.);
-      ${output}`),0,0,0);
-  dome.material.depthWrite=false;
-  dome.renderOrder=-3;
-  dome.frustumCulled=false;
-  const sea=panel(scene,surface(`varying vec3 pos;
-    void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
-    `varying vec3 pos;uniform float clock;
-    ${coastGLSL} ${coastDirection}
-    void main(){
-      vec2 p=pos.xz;
-      vec3 eye=normalize(cameraPosition-pos);
-      float w=sin(dot(p,vec2(.82,.46))+clock*.60)+.55*sin(p.y*.83-clock*.45);
-      vec2 slope=vec2(.8,.4)*cos(p.x*1.14+p.y*.87+w+clock*.65)*.055
-        +vec2(-.25,.94)*cos(p.y*3.52-p.x*.79+w-clock*1.04)*.029
-        +vec2(.66,.78)*cos(dot(p,vec2(5.3,8.43))+2.3*w+clock*1.48)*.013;
-      slope+=vec2(.28,.78)*cos(p.y*18.7+p.x*5.9+sin(p.x*2.+clock*.23)*3.+w-clock*2.25)
-        *.016*(1.-smoothstep(22.,62.,distance(cameraPosition,pos)));
-      vec3 reflection=reflect(-eye,normalize(vec3(slope.x,1.,slope.y)));
-      vec3 horizon=harborLight(-eye,1.2);
-      vec3 seaLight=harborLight(reflection,1.7);
-      vec3 water=mix(vec3(.048,.164,.177),seaLight,.43+.48*pow(1.-eye.y,3.));
-      // The low sun and navigation tower break up across the facets of the water.
-      vec2 toward=vec2(12.6,-6.8)-p;
-      float ray=dot(toward,reflection.xz)/max(.002,dot(reflection.xz,reflection.xz));
-      float alt=ray*reflection.y;
-      float gap=length(toward-ray*reflection.xz);
-      if(ray>0. && alt>0. && alt<5.8){
-        float width=mix(.94,.40,clamp(alt/5.,0.,1.));
-        vec3 stripe=mix(vec3(.38,.31,.24),vec3(.31,.105,.058),step(2.42,alt)*step(alt,3.24));
-        water=mix(water,stripe,(1.-smoothstep(width*.70,width+.10,gap))*.62);
-      }
-      float sun=pow(max(dot(reflection,normalize(vec3(.604,.054,-.795))),0.),780.);
-      water+=vec3(1.,.62,.26)*sun*.72;
-      float foam=abs(p.x-2.48)+sin(p.y*3.1+clock+w)*.058;
-      water+=vec3(.11,.14,.13)*(1.-smoothstep(.02,.14,foam))*step(-8.3,p.y);
-      gl_FragColor=vec4(mix(water,horizon,smoothstep(33.,77.,distance(cameraPosition,pos))),1.);
-      ${output}`),0,seaLevel,-15,225,225);
-  sea.rotation.x=-Math.PI/2;
+  const colorEnd='#include <tonemapping_fragment>\n#include <colorspace_fragment>';
+  const noise=`
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.54);}
+    float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
+    float cloud(vec2 p){ return noise2(p)*.55+noise2(p*2.1)*.28+noise2(p*4.3)*.12+noise2(p*8.5)*.05; }
+  `;
+  const skyMaterial=shader(`varying vec3 dir;void main(){
+    dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);
+  }`,`varying vec3 dir; ${noise}
+  void main(){
+    vec3 d=normalize(dir);
+    vec3 sun=normalize(vec3(.81,.31,-.57));float s=max(0.,dot(d,sun));
+    vec3 col=mix(vec3(.49,.73,.81),vec3(.040,.28,.55),smoothstep(-.12,.52,d.y));
+    col=mix(col,vec3(1.,.81,.59),pow(s,17.)*.27);
+    vec2 p=d.xz/(max(.028,d.y)+.08)*vec2(1.8,4.3);
+    float vapor=smoothstep(.55,.70,cloud(p+4.1))*smoothstep(.025,.18,d.y);
+    col=mix(col,vec3(1.,.94,.80),vapor*.71);
+    col+=vec3(1.5,1.12,.61)*smoothstep(.99875,.9991,s);
+    gl_FragColor=vec4(col,1.);
+    ${colorEnd}
+  }`);
+  skyMaterial.depthWrite=false;
+  const dome=new T.Mesh(new T.SphereGeometry(410,48,24).scale(-1,1,1),skyMaterial);
+  dome.frustumCulled=false;dome.renderOrder=-3;scene.add(dome);
+  const ocean=new T.Mesh(new T.PlaneGeometry(1260,1260),shader(`varying vec3 pos;void main(){
+    pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+  }`,`varying vec3 pos;uniform float tideTime; ${noise}
+  void main(){
+    vec2 p=pos.xz;float t=tideTime*.54;vec3 view=normalize(cameraPosition-pos);
+    float swell=sin(p.x*.28+p.y*.14+t)+.6*sin(p.y*.40-p.x*.08-t*.77);
+    float stripe=sin(p.y*2.2+p.x*.87+swell+t*1.2);
+    float chop=noise2(p*vec2(.40,.9)+t*.13);
+    float shelf=cloud(p*.042);
+    vec3 deep=mix(vec3(.008,.118,.205),vec3(.011,.48,.45),smoothstep(.29,.71,shelf));
+    float fres=pow(1.-max(0.,view.y),3.4);
+    vec3 col=mix(deep,vec3(.22,.56,.66),fres*.54);
+    float glint=smoothstep(.77,.99,stripe)*smoothstep(.49,.75,chop);
+    col+=vec3(.46,.58,.52)*glint*.32*(1.-smoothstep(50.,145.,distance(cameraPosition,pos)));
+    vec3 refl=reflect(-view,normalize(vec3(.06*cos(p.x*.31+p.y*.18+t),1.,.1*stripe)));
+    col+=vec3(1.,.75,.40)*pow(max(dot(refl,normalize(vec3(.81,.31,-.57))),0.),170.)*.96;
+    col=mix(col,vec3(.52,.74,.79),smoothstep(110.,405.,distance(cameraPosition,pos)));
+    gl_FragColor=vec4(col,1.);
+    ${colorEnd}
+  }`));
+  ocean.rotation.x=-Math.PI/2;ocean.position.y=-.70;scene.add(ocean);
+  return {update(t){clock.value=t;}};
+}
 
-  // All playable courts sit on one solid quay. The eastern edge opens out to the sea.
-  const stone=paint('#a09d8a'), shutter=paint('#567575'), wood=paint('#79573f');
-  const dark=paint('#424a49'), cream=paint('#e9d9b6'), red=paint('#ab4b38');
-  const brass=paint('#b89a62',.45);
-  const land=new T.Shape();
-  harborShoreline.forEach(([x,z],i)=>i ? land.lineTo(x,-z) : land.moveTo(x,-z));
-  land.closePath();
-  const quay=model(scene,new T.ExtrudeGeometry(land,{depth:1.13,bevelEnabled:false}),stone,0,-1.15,0);
-  quay.rotation.x=-Math.PI/2;
-  for(let z=-7.65;z<6.7;z+=1.09) {
-    block(scene,stone,2.29,-.01,z,.27,.14,1.06);
-    block(scene,shutter,2.32,-.43,z,.17,.08,1.07);
-  }
-  const wetStone=paint('#637777');
-  for(let i=0;i<16;i++){
-    const x=2.78+i*.91;
-    block(scene,i%4?wetStone:shutter,x,-.485,-8.30,.88,.28,.105);
-    block(scene,stone,x,-.14,-8.30,.89,.35,.12);
-  }
-  // Mooring irons, cork floats and two rope fenders hang from the quay face.
-  for(const x of [4.1,8.9,13.7]){
-    cylinder(scene,wood,x,.22,-8.42,.105,.14,.48);
-    cylinder(scene,cream,x,.44,-8.42,.15,.14,.06);
-    rod(scene,dark,[x-.21,.1,-8.25],[x-.12,-.48,-8.14],.021);
-    const tire=cylinder(scene,dark,x-.09,-.42,-8.13,.19,.19,.085);
-    tire.rotation.x=Math.PI/2;
-    const hub=cylinder(scene,wetStone,x-.09,-.42,-8.079,.09,.09,.013);
-    hub.rotation.x=Math.PI/2;
-  }
-  // At the berth a sagging hawser outlines the water without hiding the horizon.
-  const railX=2.22;
-  for(let i=0;i<6;i++) {
-    const z=6.1-i*2.6;
-    rod(scene,wood,[railX,-.78,z],[railX,.68,z],.082);
-    rod(scene,cream,[railX,.58,z],[railX,.69,z],.085);
-    if(i===5) continue;
-    rod(scene,dark,[railX,.52,z],[railX,.35,z-1.3],.018);
-    rod(scene,dark,[railX,.35,z-1.3],[railX,.52,z-2.6],.018);
-  }
-  // Tidal landing behind the arrival point. Darker steps sit below the high-water mark.
-  for(let i=0;i<4;i++) {
-    const z=6.76+i*.39,h=-.12-i*.16;
-    for(let j=0;j<8;j++) block(scene,i>1?wetStone:stone,-6.91+j*1.20,h-.37,z,1.19,.74,.43);
-  }
-  function cylinder(parent,mat,x,y,z,top,bottom,height,sides=28) {
-    return model(parent,new T.CylinderGeometry(top,bottom,height,sides),mat,x,y,z);
-  }
-  const winch=group(scene,1.90,0,2.40);
-  block(winch,wood,0,.075,0,.65,.15,1.82);
-  const drum=group(winch,0,.42,0);
-  const fibre=paint('#a48962');
-  for(const u of [-.205,.205]){
-    block(winch,shutter,u,.25,0,.10,.39,.39);
-    const flange=cylinder(drum,shutter,u*.78,0,0,.29,.29,.036);
-    flange.rotation.z=Math.PI/2;
-  }
-  for(let i=0;i<11;i++){
-    const turn=cylinder(drum,fibre,-.145+i*.029,0,0,.22,.223,.026);
-    turn.rotation.z=Math.PI/2;
-  }
-  rod(winch,dark,[-.34,.42,0],[.28,.42,0],.035);
-  rod(winch,dark,[-.34,.42,0],[-.34,.61,.09],.026);
-  rod(winch,wood,[-.45,.61,.09],[-.33,.61,.09],.035);
-  rod(scene,fibre,[1.93,.53,2.23],[2.23,.32,2.05],.015);
-  rod(scene,fibre,[2.23,.32,2.05],[4.36,-.18,1.56],.014);
-  // The launch lies parallel to the wall. Narrow sections pinch the sheer at both ends.
-  function hull(parent,palette,length,beam,open=false) {
-    const positions=[],colors=[];
-    const sections=[[-.5,.02,.26],[-.37,.69,.13],[-.17,.97,.05],[.2,1,.04],[.41,.77,.13],[.5,.42,.17]];
-    function ring([at,width,rise]){
-      return [[-1,.43],[-.94,.19],[-.61,-.10],[0,-.19],[.61,-.10],[.94,.19],[1,.43]]
-        .map(([u,v])=>[u*width*beam,rise+v,at*length]);
+// Navigation landmarks are modeled at scale so a driver can recognize each island from across the strait.
+function buildIslandLandmarks({map,stamp,rod,tri,quad,label,range,choose,rand,roadSegments}) {
+  const iron='#255359', cream='#f2deb2', coral='#c45635', pine='#397865';
+  const ground=(x,z)=>map.groundAt(x,z);
+  function mesa(x,z,rx,rz,h,base,seed) {
+    const n=9,angle=seed*.63,spread=Array.from({length:n},(_,i)=>.91+.12*Math.sin(seed*2+i*4.6));
+    const levels=[[-.28,1.02,'#566b70'],[.12,1.00,'#6a7f7e'],[.29,.93,'#919f98'],[.37,.98,'#697e7d'],
+      [.47,.94,'#baa993'],[.65,.87,'#83938a'],[.76,.9,'#c5c2a8'],[.84,.81,'#91a194'],[.97,.78,'#ccd0b7'],[1,.75,'#86a288']];
+    function pt(i,j){
+      const [e,r]=levels[j],a=i/n*Math.PI*2+angle+.035*Math.sin(j*.88);
+      const q=spread[i]*r;
+      return [x+Math.cos(a)*rx*q+.065*rx*e,base+h*e+.55*Math.sin(i*1.9+seed)*Math.max(e,.3),z+Math.sin(a)*rz*q+.1*rz*e];
     }
-    function triangle(a,b,c,color){
-      const rgb=new T.Color(color);
-      positions.push(...a,...b,...c);
-      for(let i=0;i<3;i++) colors.push(rgb.r,rgb.g,rgb.b);
+    for(let j=1;j<levels.length;j++)for(let i=0;i<n;i++){
+      const k=(i+1)%n;quad(pt(i,j-1),pt(k,j-1),pt(k,j),pt(i,j),levels[j][2]);
     }
-    const rings=sections.map(ring);
-    for(let i=1;i<rings.length;i++){
-      const a=rings[i-1],b=rings[i];
-      for(let j=0;j<6;j++){
-        const tint=j===0||j===5?palette: '#4b5851';
-        triangle(a[j],a[j+1],b[j],tint);
-        triangle(a[j+1],b[j+1],b[j],tint);
-      }
-      if(!open){
-        triangle(a[0],b[0],a[6],'#ba986d');
-        triangle(a[6],b[0],b[6],'#ba986d');
-      }
-      for(const edge of [0,6]){
-        rod(parent,cream,a[edge],b[edge],.027);
-        const stripe=p=>[p[0]*.983,p[1]-.061,p[2]];
-        rod(parent,cream,stripe(a[edge]),stripe(b[edge]),.012);
-      }
+    for(let i=0;i<n;i++)tri(pt(i,levels.length-1),[x,base+h+.3,z],pt((i+1)%n,levels.length-1),'#86a288');
+  }
+  map.crags.forEach((o,i)=>mesa(o.x,o.z,o.rx,o.rz,o.h,ground(o.x,o.z),i+1));
+  // An eroded capstone spans two upright buttes. The aperture frames the inland switchback.
+  const a=map.crags[0],b=map.crags[1],g=(ground(a.x,a.z)+ground(b.x,b.z))/2;
+  const strata=[[9.7,10.6,7.1,'#72857e'],[10.6,12.8,7.6,'#a7aba1'],[12.8,13.5,7.3,'#d6cab1'],[13.5,14.5,6.55,'#8d9d89']];
+  for(const [lo,hi,wide,col] of strata){
+    const ends=(y,offset)=>[[43,g+y+1,-31-wide*.46+offset],[50,g+y+1.4,-31-wide*.51+offset],[59,g+y-1,-31-wide*.38+offset]];
+    const l=ends(lo,0),r=ends(hi,.22);
+    for(let i=0;i<2;i++){
+      const back=p=>[p[0],p[1],p[2]+wide];
+      quad(l[i],l[i+1],r[i+1],r[i],col);
+      quad(back(l[i]),back(l[i+1]),back(r[i+1]),back(r[i]),col);
+      quad(r[i],r[i+1],back(r[i+1]),back(r[i]),'#d4b991');
+      quad(l[i],l[i+1],back(l[i+1]),back(l[i]),'#ad856e');
     }
-    const end=rings.at(-1);
-    for(let j=1;j<6;j++) triangle(end[0],end[j],end[j+1],palette);
-    const geometry=new T.BufferGeometry();
-    geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(positions),3));
-    geometry.setAttribute('color',new T.BufferAttribute(new Float32Array(colors),3));
-    geometry.computeVertexNormals();
-    model(parent,geometry,new T.MeshStandardMaterial({vertexColors:true,side:2,roughness:.70}),0,0,0);
   }
-  const moving=new Set();
-  const boats=[];
-  function sailboat(x,z,bearing,size,cloth) {
-    const boat=group(scene,x,seaLevel,z,bearing);
-    boat.scale.setScalar(size);
-    moving.add(boat);boats.push(boat);
-    hull(boat,'#825240',4.2,.76);
-    block(boat,cream,0,.59,.22,.95,.32,1.35);
-    block(boat,wood,0,.77,.22,1.03,.07,1.42);
-    for(const side of [-1,1]) for(const z of [-.15,.28,.64]) {
-      block(boat,shutter,side*.482,.63,z,.015,.14,.22);
-    }
-    rod(boat,wood,[0,.48,-.27],[0,5.24,-.27],.045);
-    rod(boat,wood,[0,1.03,-.25],[0,1.10,1.69],.04);
-    rod(boat,cream,[0,.60,-2.04],[0,5.15,-.27],.012);
-    for(const side of [-1,1]) rod(boat,dark,[side*.65,.46,.28],[0,5.01,-.27],.009);
-    function sail(head,tack,clew,material) {
-      const verts=[],cols=[];
-      function point(a,b) {
-        const c=1-a-b;
-        return [a*head[0]+b*tack[0]+c*clew[0]+.29*Math.sin(Math.PI*c)*(1-a),
-          a*head[1]+b*tack[1]+c*clew[1],a*head[2]+b*tack[2]+c*clew[2]];
-      }
-      for(let row=0;row<7;row++){
-        const a=row/7,n=(row+1)/7;
-        const rgb=new T.Color(material).multiplyScalar(row===5?.79:1);
-        const band=[point(a,0),point(a,1-a),point(n,1-n),point(n,0)];
-        for(const i of [0,1,2,0,2,3]) {verts.push(...band[i]);cols.push(rgb.r,rgb.g,rgb.b);}
-      }
-      const geometry=new T.BufferGeometry();
-      geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(verts),3));
-      geometry.setAttribute('color',new T.BufferAttribute(new Float32Array(cols),3));
-      geometry.computeVertexNormals();
-      model(boat,geometry,new T.MeshStandardMaterial({vertexColors:true,side:2,roughness:.96}),0,0,0);
-    }
-    sail([0,4.99,-.21],[0,1.12,-.20],[.14,1.18,1.63],cloth);
-    sail([0,4.44,-.51],[0,.79,-1.86],[.11,1.03,-.47],'#e8cfa9');
+  // Offshore sea stacks have exposed strata, with foam marking the foot of each stack.
+  for(const [i,[x,z,r,h]] of [[24,13,3.3,4.8],[31,20,2.5,3.6],[62,24,5.1,10.3],[95,18,4.2,8.1],
+    [113,-7,3.7,7.2],[128,20,3.2,6.6],[-168,-70,4.4,8.5],[200,-85,6.6,12.3],[-32,67,2.2,5.1]].entries()){
+    stamp('tank','#94d3bf',x,-.69,z,r*1.24,.02,r*1.08);
+    mesa(x,z,r,r*.81,h,-1.1,i+24);
   }
-  sailboat(6.45,-1.25,1.12,.67,'#c57d56');
-  sailboat(17.0,-3.6,.78,.73,'#e8d7b6');
-  sailboat(35,-18,-1.12,.78,'#e8d7b6');
-  const launch=group(scene,4.35,seaLevel,3.28,-.19);
-  hull(launch,'#426d6d',3.68,.65,true);
-  for(const z of [-.58,.17,.91]) block(launch,wood,0,.38,z,.98,.069,.22);
-  block(launch,wood,0,.08,0,.67,.1,2.58);
-  rod(launch,cream,[-.45,.6,-.82],[.54,.68,.93],.03);
-  moving.add(launch);boats.push(launch);
-  // A small chart boat sits in the workshop arch, visible from the harbour path.
-  const paper=buildWorkshopPaperBoat(art,shop);
-  paper.position.set(.12,.86,.13);
-  paper.scale.setScalar(.22);
-  paper.rotation.y=-1.17;
-  // Beyond the drafting desk a second aperture looks into the same bay as the room.
-  block(shop,wood,.59,2.15,-2.27,1.37,.92,.12);
-  panel(shop,surface(`varying vec2 aperture;
-    void main(){aperture=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    `varying vec2 aperture;
-    ${coastGLSL}
-    void main(){
-      vec3 direction=normalize(vec3((aperture.x-.76)*.93,(aperture.y-.43)*.58,-1.));
-      gl_FragColor=vec4(coastalLight(direction,.3),1.);
-      ${output}`),.59,2.15,-2.198,1.27,.80);
-  block(shop,brass,.59,1.72,-2.15,1.40,.04,.14);
-  // A canvas sunshade and the projecting boat sign can both be seen on approach.
-  const ochre=paint('#b77b57',.92),linen=paint('#d9cbb1',.92);
-  const shade=group(shop,0,3.12,.035);
-  shade.rotation.x=.16;
-  for(let i=0;i<13;i++) {
-    const u=(i-6)*.221,cloth=i%2 ? ochre : linen;
-    block(shade,cloth,u,0,.38,.221,.024,.76);
-    block(shade,cloth,u,-.068,.747,.221,.14,.025);
-  }
-  rod(shade,wood,[-1.46,-.04,.72],[1.46,-.04,.72],.028);
-  for(const u of [-1.32,1.32]) rod(shop,brass,[u,2.78,.04],[u,2.99,.74],.017);
-  const sign=group(shop,-1.87,2.1,.50,-Math.PI/2);
-  rod(shop,dark,[-1.87,2.72,.05],[-1.87,2.72,.85],.040);
-  rod(shop,dark,[-1.87,2.46,.055],[-1.87,2.72,.69],.025);
-  for(const u of [-.21,.21]) rod(sign,brass,[u,.37,0],[u,.63,0],.017);
-  const signFace=art.canvas(384,384);
-  signFace.fillStyle='#304b51';signFace.fillRect(0,0,384,384);
-  signFace.strokeStyle='#cdb589';signFace.lineWidth=6;
-  signFace.beginPath();signFace.arc(192,192,174,0,Math.PI*2);signFace.stroke();
-  signFace.fillStyle='#f6e9c8';
-  signFace.beginPath();signFace.moveTo(86,202);signFace.lineTo(175,167);
-  signFace.lineTo(201,104);signFace.lineTo(215,173);signFace.lineTo(296,184);
-  signFace.lineTo(247,227);signFace.lineTo(139,234);signFace.closePath();signFace.fill();
-  signFace.strokeStyle='#637679';signFace.lineWidth=3;
-  signFace.beginPath();signFace.moveTo(87,202);signFace.lineTo(210,187);signFace.lineTo(201,105);
-  signFace.moveTo(210,187);signFace.lineTo(294,184);signFace.moveTo(210,187);signFace.lineTo(140,233);signFace.stroke();
-  signFace.strokeStyle='#cdb589';signFace.lineWidth=4;
-  signFace.beginPath();signFace.moveTo(112,255);signFace.quadraticCurveTo(143,242,177,252);
-  signFace.quadraticCurveTo(212,260,251,246);signFace.stroke();
-  const dial=cylinder(sign,brass,0,0,0,.37,.37,.059,40);
-  dial.rotation.x=Math.PI/2;
-  const artwork=new T.MeshBasicMaterial({map:art.texture(signFace),transparent:true});
-  signFace.globalCompositeOperation='destination-in';signFace.fillStyle='white';
-  signFace.beginPath();signFace.arc(192,192,188,0,2*Math.PI);signFace.fill();
-  for(const side of [-1,1]){
-    const face=panel(sign,artwork,0,0,side*.034,.74,.74);
-    face.rotation.y=side<0?Math.PI:0;
-  }
-
-  const tower=group(scene,12.6,seaLevel,-6.8);
-  // Limewash and oxide paint weather differently where each course meets the rain.
-  function towerPaint(base) {
-    const c=art.canvas(512,384);
-    c.fillStyle=base;c.fillRect(0,0,512,384);
-    let seed=927;
-    function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
-    for(let i=0;i<13500;i++){
-      c.fillStyle=i%3?'rgba(53,53,40,.12)':'rgba(255,241,211,.28)';
-      c.fillRect(random()*512,random()*384,random()*1.7+.4,random()*2+.6);
-    }
-    for(let j=1;j<4;j++){
-      const y=j*96;
-      c.fillStyle='rgba(66,58,47,.12)';c.fillRect(0,y,512,1.5);
-      c.fillStyle='rgba(244,230,202,.19)';c.fillRect(0,y+2,512,1.3);
-    }
-    for(let i=0;i<88;i++){
-      c.fillStyle='rgba(60,53,39,.035)';
-      c.fillRect(random()*512,0,1+random()*6,random()*104);
-    }
-    const top=c.createLinearGradient(0,0,0,384);
-    top.addColorStop(0,'rgba(63,55,44,.24)');top.addColorStop(.14,'rgba(63,55,44,0)');
-    top.addColorStop(.83,'rgba(63,55,44,0)');top.addColorStop(1,'rgba(63,55,44,.16)');
-    c.fillStyle=top;c.fillRect(0,0,512,384);
-    return new T.MeshStandardMaterial({map:art.texture(c),roughness:.83});
-  }
-  const limewash=towerPaint('#e9ddbf'),oxide=towerPaint('#b44c36');
-  const rocks=paint('#7e7970');
-  for(let i=0;i<11;i++) {
-    const a=i*2.4,r=.48+.15*(i%5);
-    const rock=model(tower,new T.IcosahedronGeometry(1,0),rocks,Math.cos(a)*r,-.08,Math.sin(a)*r);
-    rock.scale.set(.70,.30+.06*(i%3),.88);
-  }
-  cylinder(tower,stone,0,.36,0,1.05,1.30,.91);
-  cylinder(tower,limewash,0,1.54,0,.70,.87,1.77);
-  cylinder(tower,oxide,0,2.84,0,.61,.70,.84);
-  cylinder(tower,limewash,0,3.74,0,.51,.61,.96);
-  const landing=group(tower,0,0,0,-.71);
-  block(landing,stone,0,1.21,.80,.43,.82,.09);
-  block(landing,shutter,0,1.19,.86,.32,.70,.025);
-  block(landing,cream,0,1.08,.883,.24,.025,.032);
-  block(landing,stone,0,3.65,.57,.24,.32,.063);
-  block(landing,dark,0,3.65,.611,.16,.23,.021);
-  for(const x of [-.18,.18])
-    rod(landing,dark,[x,.13,.98],[x,.91,.92],.027);
-  for(let i=0;i<5;i++) rod(landing,wood,[-.18,.16+i*.16,.966-i*.009],[.18,.16+i*.16,.966-i*.009],.023);
-  cylinder(tower,red,0,4.27,0,.70,.52,.13);
-  cylinder(tower,dark,0,4.41,0,.72,.72,.14);
-  cylinder(tower,ink('#f9d696'),0,4.86,0,.38,.38,.82,12);
-  for(let i=0;i<8;i++) {
-    const a=i*Math.PI/4,x=.40*Math.cos(a),z=.40*Math.sin(a);
-    rod(tower,dark,[x,4.44,z],[x,5.26,z],.032);
-    const b=(i+1)*Math.PI/4;
-    rod(tower,dark,[x*1.63,4.72,z*1.63],[.65*Math.cos(b),4.72,.65*Math.sin(b)],.022);
-    rod(tower,dark,[x*1.63,4.44,z*1.63],[x*1.63,4.72,z*1.63],.019);
-  }
-  cylinder(tower,red,0,5.44,0,.05,.62,.42,16);
-  rod(tower,brass,[0,5.61,0],[0,5.96,0],.034);
-  glow(tower,0,4.86,0,1.19,.85,.35);
-  return {ready,moving,animate(t){
-    clock.value=t;
-    boats.forEach((boat,i)=>{
-      boat.position.y=seaLevel+.035*Math.sin(t*.87+i);
-      boat.rotation.z=.018*Math.sin(t*.71+i*1.9);
-      boat.rotation.x=.009*Math.cos(t*.50+i);
+  const distant=[[-220,-170,29,48],[-155,-230,26,48],[-82,-243,34,58],[9,-241,22,39],
+    [87,-234,29,43],[166,-194,32,46],[249,-157,32,45],[256,-63,24,36],
+    [226,55,21,32],[130,94,16,28],[196,103,22,36],[-119,103,15,21]];
+  distant.forEach(([x,z,r,h],i)=>mesa(x,z,r,r*.80,h,-6,i+73));
+  function nearRoad(x,z,margin) {
+    return roadSegments.some(([a,b,w])=>{
+      const dx=b[0]-a[0],dz=b[1]-a[1];
+      const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));
+      return (x-a[0]-t*dx)**2+(z-a[1]-t*dz)**2<(w/2+margin)**2;
     });
-  }};
+  }
+  function shadow(x,z,r) {
+    const h=ground(x,z)+.065;
+    for(let i=0;i<7;i++) {
+      const v=k=>{const a=k*2*Math.PI/7;return [x+Math.cos(a)*r,ground(x+Math.cos(a)*r,z+Math.sin(a)*r*.64)+.065,z+Math.sin(a)*r*.64];};
+      tri([x,h,z],v(i),v(i+1),'#849776');
+    }
+  }
+  function tree(x,z,h,az) {
+    const y=ground(x,z),lean=Math.cos(az)*h*.15;
+    shadow(x+.48,z+.22,h*.43);
+    const trunk=[x+lean,y+h*.66,z+h*.04];
+    rod([x,y-.13,z],trunk,h*.045,'#746647');
+    for(let j=0;j<3;j++){
+      const ang=az+j*2.41;
+      const end=[x+lean+Math.cos(ang)*h*.25,y+h*(.65+j*.10),z+Math.sin(ang)*h*.20];
+      rod([trunk[0],trunk[1]-.22*h,trunk[2]],end,h*.025,'#675c43');
+      stamp('stone',choose(['#397963','#538868','#669067','#3d7763']),...end,h*.38,h*.18,h*.32,ang);
+      stamp('stone','#789b70',end[0]-.07*h,end[1]+.09*h,end[2],h*.26,h*.105,h*.25,ang);
+    }
+  }
+  for(let i=0;i<1700;i++){
+    const x=range(-155,192),z=range(-156,53),g=ground(x,z);
+    if(map.islandAt(x,z)<0||nearRoad(x,z,1.45)||!map.canStand(x,z,2.4)||
+      Math.hypot(x,z)<16||map.ramps.some(r=>Math.hypot(r.x-x,r.z-z)<10))continue;
+    const patch=Math.sin(x*.065)+Math.cos(z*.082);
+    if(patch>.65&&i%3!==0)tree(x,z,range(2.2,4.9),range(0,6.28));
+    else if(i%2)stamp('stone',choose(['#9cac79','#8a9b70','#d5bc93']),x,g+.18,z,range(.55,1.24),range(.32,.73),range(.41,.91),range(0,6));
+  }
+  // Wind-combed grasses and broken scree collect along the road shoulders.
+  for(const [a,b,width] of roadSegments){
+    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+    for(let v=range(0,1.9);v<len;v+=range(1.8,4.9)){
+      const side=rand()>.5?1:-1,d=(width/2+range(1.15,3.1))*side;
+      const x=a[0]+(dx*v+dz*d)/len,z=a[1]+(dz*v-dx*d)/len;
+      if(map.islandAt(x,z)<0||!map.canStand(x,z,.34)||nearRoad(x,z,.66))continue;
+      const y=ground(x,z);
+      for(let i=0;i<7;i++){
+        const bx=x+range(-.27,.27),bz=z+range(-.27,.27),h=range(.20,.64);
+        tri([bx-.045,y-.03,bz],[bx+.25*h,y+h,bz+.14*h],[bx+.063,y-.03,bz+.02],
+          choose(['#a9ad66','#709163','#849b5d','#c3b77b']));
+      }
+      if(rand()<.29)stamp('stone','#a0a595',x+.35,y+.09,z,.33,.19,.27,range(0,6));
+    }
+  }
+  // A white lantern tower on the first headland. Its asymmetric galleries remain recognizable from sea level.
+  function tower(x,z,scale) {
+    const y=ground(x,z),part=(shape,c,k,rx,h,rz)=>stamp(shape,c,x,y+k*scale,z,rx*scale,h*scale,rz*scale);
+    part('tank','#aaa08a',.35,2,.72,2);
+    part('taper',cream,4,1.48,7.5,1.48);
+    part('taper',coral,4.95,1.27,1.6,1.27);
+    part('pipe',iron,7.65,1.52,.28,1.52);
+    part('pipe','#638e92',8.22,.97,1.04,.97);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,px=x+Math.cos(a)*.98*scale,pz=z+Math.sin(a)*.98*scale;
+      rod([px,y+7.7*scale,pz],[px,y+8.77*scale,pz],.047*scale,iron);
+    }
+    part('taper',coral,8.95,1.23,.53,1.23);part('pipe',iron,9.68,.04,1.2,.04);
+  }
+  tower(35,-6,1.06);
+  // Cable-yard gantry: a counterweight, triangular boom and hanging pulley mark the working berth.
+  const cx=1.9,cz=6.9;
+  stamp('tank','#b9aa87',cx,.15,cz,.65,.3,.65);
+  stamp('taper','#cc8450',cx,1.5,cz,.42,2.7,.42);
+  stamp('box',iron,cx,2.93,cz,.86,.38,.72);
+  rod([cx-.32,2.92,cz],[cx+2.55,4.8,cz],.10,coral);
+  rod([cx-.75,3.44,cz],[cx+2.58,4.93,cz],.10,coral);
+  rod([cx-.75,3.44,cz],[cx-.31,2.92,cz],.10,coral);
+  for(let i=0;i<4;i++){
+    const t=i/4,u=(i+1)/4;
+    rod([cx-.32+2.87*t,2.92+1.88*t,cz],[cx-.75+3.33*u,3.44+1.49*u,cz],.054,cream);
+  }
+  stamp('box',iron,cx-.77,3.10,cz,.66,.49,.66);
+  rod([cx+2.52,4.79,cz],[cx+2.52,2.16,cz],.018,iron);
+  stamp('pipe',coral,cx+2.52,2.09,cz,.11,.22,.11);
+  // Terminal shelter with a curved canvas roof, carrying the dock name at eye level.
+  const shelter=[-5.60,-2.35],hs=ground(...shelter);
+  for(const q of [-1.33,1.33]) for(const v of [-.71,.71])
+    rod([shelter[0]+q,hs,shelter[1]+v],[shelter[0]+q,hs+2.08,shelter[1]+v],.047,iron);
+  for(let j=0;j<9;j++){
+    const u=j/8-.5;
+    stamp('box',j%2?'#ebbf74':'#f2d49a',shelter[0]+u*3,hs+2.17+.24*(1-4*u*u),shelter[1],.4,.08,1.87,0,0,-u*.44);
+  }
+  label('潮 门 埠',shelter[0],hs+1.84,shelter[1]+.80,0,1.66,.37);
+  const sx=2.05,sz=-2.55;
+  stamp('box',iron,sx,.88,sz,.105,1.76,.11);
+  label('乘船出海  ›',sx,1.56,sz,0,1.53,.41,'#295b5c');
+  function windSock(x,z,h){
+    const y=ground(x,z);
+    rod([x,y,z],[x,y+h,z],.075,cream);
+    rod([x,y+h-.08,z],[x+1.68,y+h-.31,z+.43],.11,coral);
+    for(let i=0;i<3;i++)stamp('stone',i%2?cream:coral,x+.25+i*.52,y+h-i*.1,z+i*.14,.47,.19-i*.026,.20-i*.026,.18);
+  }
+  windSock(-10,9,3.4);windSock(-62,28.3,3.8);windSock(162,-25.5,4);windSock(72,-89,4);
+  // Small chevrons repeat only at steep blind turns, connoting braking distance.
+  for(const [x,z,angle] of [[-66,-100,.45],[-84,-89,-1.4],[100,-52,Math.PI],[-132,-34,1.4],[-57,-115,-.65]]){
+    for(let n=-1;n<=1;n++){
+      const px=x+Math.cos(angle)*n*1.45,pz=z-Math.sin(angle)*n*1.45,y=ground(px,pz);
+      stamp('box','#957655',px,y+.63,pz,.09,1.25,.09);
+      stamp('box',cream,px,y+1.16,pz,1.13,.65,.08,angle);
+      for(const dir of [-1,1])stamp('box',coral,px,y+1.16+dir*.12,pz+.052,.63,.135,.07,angle,0,dir*.36);
+    }
+  }
 }

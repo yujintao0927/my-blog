@@ -1,5 +1,6 @@
-function buildFloatingWorkshop(art,kit) {
-  const {T,model}=art;
+function buildFloatingWorkshop(T) {
+  const art=createVoyageArt(T);
+  const {model}=art;
   const sailing=createWorkshopSailing();
   const scene=new T.Scene();
   const camera=new T.PerspectiveCamera(47,1,.07,1650);
@@ -33,7 +34,7 @@ function buildFloatingWorkshop(art,kit) {
     return material;
   }
   const bay=buildWorkshopBay({T,scene,model,surface,clock,trails});
-  const beacons=buildWorkshopInstruments(art,kit,scene);
+  const beacons=buildWorkshopInstruments(art,scene);
   const boat=buildWorkshopPaperBoat(art,scene);
 
   function enter() {

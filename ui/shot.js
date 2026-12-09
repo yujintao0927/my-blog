@@ -5,7 +5,6 @@
   const screen=document.querySelector('.screen');
   const filmNote=document.querySelector('#film-note');
   const roomCard=document.querySelector('#room-card');
-  const roomAction=document.querySelector('#room-act');
   const message=document.querySelector('#street-message');
   const book=document.querySelector('#street-book');
   const workshopProfile=createWorkshopProfile();
@@ -19,30 +18,11 @@
   const actionButton=$('shore-act');
   const seatButton=$('shore-seat');
   const stick={id:null,x:0,z:0};
-  let route=null, harborPlay=null, hudItem=null;
-  const duration=7.4;
+  let destination=null,rally=null,instruments=null,bay=null;
   const frameStep=1/120;
   const input=new Set();
   const travelKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight']);
   const movement=new Set([...travelKeys,'Space','ShiftLeft','ShiftRight']);
-
-  // Time, position, pan left from the street axis, tilt, vertical field of view.
-  const desktop=[
-    [0,-1.38,1.58,2.20,1.33,-.015,49],
-    [.85,-1.13,1.57,2.53,1.17,.026,49],
-    [2.3,-.62,1.66,3.78,.93,.060,50],
-    [4.2,-.12,1.81,6.1,.49,.068,51],
-    [5.9,.19,1.88,8.82,.140,.057,51],
-    [duration,-.90,2.30,9.30,-.200,-.103,58]
-  ];
-  const portrait=[
-    [0,-1.00,1.58,2.33,1.57,-.028,62],
-    [.85,-.78,1.61,2.73,1.29,.006,63],
-    [2.3,-.32,1.71,4.26,.83,.088,64],
-    [4.2,.05,1.92,7.16,.40,.065,68],
-    [5.9,.20,2.05,10.57,.092,.004,72],
-    [duration,-2.94,2.30,10.1,-.438,-.083,77]
-  ];
 
   let state='ready';
   let mode='foot';
@@ -50,13 +30,10 @@
   let wantedEye, wantedAim, currentAim, rayFrom, rayDirection;
   let request=0;
   let previous=null;
-  let time=0;
   let airTime=0;
-  let neighborhoodTime=0;
   let messageTimer=0;
   let accumulator=0;
   let liveTail=0;
-  let hop=false;
   let transfer=null;
   let doorAngle=0;
   let previewOnly=false;
@@ -64,34 +41,16 @@
   let footView=false;
   let orbit=0;
   let drag=null;
+  let zoom=1;
+  let pinch=null;
+  const fingers=new Map();
   let activeRoom=null;
-  const builtRooms=new Map();
+
   const direction=(key,arrow)=>Number(input.has(key)||input.has(arrow));
   const setState=value => {
     state=value;
     screen.dataset.state=value;
   };
-
-  function poseAt(frames, seconds) {
-    if (seconds>=duration) return frames.at(-1).slice(1);
-    const i=frames.findIndex((frame,index)=>index>0 && frame[0]>seconds)-1;
-    const before=frames[Math.max(0,i-1)];
-    const left=frames[i];
-    const right=frames[i+1];
-    const after=frames[Math.min(frames.length-1,i+2)];
-    const span=right[0]-left[0];
-    const t=(seconds-left[0])/span;
-    const t2=t*t;
-    const t3=t2*t;
-    return left.slice(1).map((a,coordinate)=>{
-      const k=coordinate+1;
-      const b=right[k];
-      const fromSlope=(b-before[k])/(right[0]-before[0])*span;
-      const toSlope=right===after ? 0 : (after[k]-a)/(after[0]-left[0])*span;
-      return (2*t3-3*t2+1)*a+(t3-2*t2+t)*fromSlope+
-        (-2*t3+3*t2)*b+(t3-t2)*toSlope;
-    });
-  }
 
   function vehicleEye(dt, blend) {
     const pose=drive.pose;
@@ -101,8 +60,8 @@
     cameraYaw+=turn*-Math.expm1(-5.1*dt);
     const forwardX=Math.sin(cameraYaw);
     const forwardZ=Math.cos(cameraYaw);
-    const arm=4.12+pose.speed*.19+blend*.85;
-    const rise=2.54+pose.speed*.087+blend*.42;
+    const arm=(5.35+Math.min(4.4,pose.speed*.20)+blend*.85)*zoom;
+    const rise=(2.54+pose.speed*.087+blend*.42)*zoom;
     const preview=.78+pose.speed*.114;
     wantedAim.set(pose.x+forwardX*preview,Math.max(.46,pose.y+.24),pose.z+forwardZ*preview);
     wantedEye.set(pose.x-forwardX*arm,Math.max(.40,pose.y)+rise,pose.z-forwardZ*arm);
@@ -131,16 +90,14 @@
     const view=footCamera.frame(walk.pose,blend);
     wantedEye.set(view.eye.x,view.eye.y,view.eye.z);
     wantedAim.set(view.focus.x,view.focus.y,view.focus.z);
-    rayFrom.set(walk.pose.x,1.11,walk.pose.z);
-    // When tracking next to a boundary, prefer a raised view over a zoom
-    // into the character. Skip the invisible stop behind the intro camera.
+    wantedEye.sub(wantedAim).multiplyScalar(zoom).add(wantedAim);
+    rayFrom.set(walk.pose.x,walk.pose.y+1.11,walk.pose.z);
+    // Raise the lens over a ridge before shortening the follow distance.
     for (let attempt=0;attempt<3;attempt++) {
       rayDirection.copy(wantedEye).sub(rayFrom);
       const distance=rayDirection.length();
       rayDirection.multiplyScalar(1/distance);
-      const hit=drive.world.castRay(new R.Ray(rayFrom,rayDirection),distance,true,
-        R.QueryFilterFlags.ONLY_FIXED,undefined,undefined,undefined,
-        collider=>collider.translation().z<6.48);
+      const hit=drive.world.castRay(new R.Ray(rayFrom,rayDirection),distance,true,R.QueryFilterFlags.ONLY_FIXED);
       if (!hit || hit.timeOfImpact>=distance-.09) break;
       if (attempt===2) wantedEye.copy(rayFrom).addScaledVector(rayDirection,Math.max(1.8,hit.timeOfImpact-.18));
       else wantedEye.y+=Math.min(1.17,.35+(distance-hit.timeOfImpact)*.21);
@@ -149,36 +106,31 @@
   }
 
   function render(dt=0, snap=false) {
-    if(activeRoom){
+    if(activeRoom?.workshop){
       const result=activeRoom.view.render(renderer,camera.aspect,dt,reduced.matches);
-      if (activeRoom.workshop) {
-        const {hint,reading,target}=result;
-        activeRoom.target=target;
-        workshopHint.hidden=!hint;
-        if (hint) {
-          workshopHint.style.left=hint.x+'%';
-          workshopHint.style.top=hint.y+'%';
-          workshopHint.lastElementChild.textContent='翻开 · '+hint.title;
-        }
-        workshopProfile.place(reading);
+      const {hint,reading,target}=result;
+      activeRoom.target=target;
+      workshopHint.hidden=!hint;
+      if (hint) {
+        workshopHint.style.left=hint.x+'%';
+        workshopHint.style.top=hint.y+'%';
+        workshopHint.lastElementChild.textContent='翻开 · '+hint.title;
       }
+      workshopProfile.place(reading);
       return;
     }
-    const wide=poseAt(desktop,time);
-    const tall=poseAt(portrait,time);
     const blend=T.MathUtils.smoothstep(1/camera.aspect,.88,1.48);
-    const [x,y,z,pan,tilt,introFov]=wide.map((value,i)=>T.MathUtils.lerp(value,tall[i],blend));
-    let fov=introFov;
-    if (time>=duration && mode==='car') {
-      fov=vehicleEye(dt,blend);
-    } else if (time>=duration && footView) {
-      fov=walkingEye(blend);
-    } else {
-      wantedEye.set(x,y,z);
-      const horizon=Math.cos(tilt);
-      wantedAim.set(x-Math.sin(pan)*horizon*5,y+Math.sin(tilt)*5,z-Math.cos(pan)*horizon*5);
+    let fov;
+    if (mode==='car') fov=vehicleEye(dt,blend);
+    else if (footView) fov=walkingEye(blend);
+    else {
+      const {x,z}=map.spawn;
+      const y=map.heightAt(x,z);
+      wantedEye.set(x-blend*1.9,y+7.8+blend*2,z+10.8+blend*3.3);
+      wantedAim.set(x+4.0,y+2,z-9.2);
+      fov=64+blend*9;
     }
-    const direct=time<duration || snap;
+    const direct=snap;
     const followRate=mode==='car' ? 6.7 : (drag?.looking ? 16 : 4.4);
     const ease=direct ? 1 : -Math.expm1(-dt*followRate);
     camera.position.lerp(wantedEye,ease);
@@ -186,15 +138,10 @@
     camera.lookAt(currentAim);
     camera.fov=T.MathUtils.lerp(camera.fov,fov,ease);
     camera.updateProjectionMatrix();
-    world.animate(airTime);
-    if(time>=duration) {
-      const pose=mode==='car'?drive.pose:walk.pose;
-      harborPlay?.update(dt,pose,mode,reduced.matches);
-      updateHud(pose);
-    }
-    world.neighborhood.animate(neighborhoodTime,discovery.summary().bells);
-    world.neighborhood.reflectPrompt(time>=duration && mode==='foot' && !transfer ?
-      discovery.nearest(walk.pose.x,walk.pose.z) : null);
+    world.animate(airTime,reduced.matches);
+    const pose=mode==='car' ? drive.pose : walk.pose;
+    updateHud(pose);
+    instruments(pose,mode==='car',rally.index ? map.course.gates[rally.index] : destination);
     visitor.render(airTime,reduced.matches ? 0 : 1);
     if (transfer && !transfer.approaching) {
       const progress=transfer.entering ? T.MathUtils.smoothstep(transfer.age,.18,.57) :
@@ -207,7 +154,7 @@
       visitor.root.scale.setScalar(1);
     }
     visitor.root.visible=mode==='foot';
-    const entry=time>=duration && mode==='foot' && !transfer && entryPoint(false) !== null;
+    const entry=mode==='foot' && !transfer && entryPoint(false) !== null;
     van.render({entry,parked:mode==='foot',doorAngle,doorSide:transfer?.side ?? 1,brake:mode==='car' && input.has('Space'),
       dt:Math.min(.09,dt)});
     renderer.render(scene,camera);
@@ -224,19 +171,19 @@
   }
 
   function freeOfCar(x,z) {
-    if (drive.pose.y>1.12) return true;
+    if (drive.pose.y-drive.pose.groundY>1.20) return true;
     const {x:cx,z:cz,yaw}=drive.pose;
     const [dx,dz]=[x-cx,z-cz];
-    return Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>.67 ||
-      Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))>1.07;
+    return Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>.80 ||
+      Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))>1.22;
   }
 
   function entryPoint(exiting) {
     const {x,z,y,yaw,speed,upY}=drive.pose;
-    if (speed>(exiting ? .65 : .22) || y>1.03 || upY<.68) return null;
-    if (!exiting && Math.hypot(x-walk.pose.x,z-walk.pose.z)>1.96) return null;
+    if (speed>(exiting ? .65 : .22) || y-drive.pose.groundY>1.15 || upY<.68) return null;
+    if (!exiting && Math.hypot(x-walk.pose.x,z-walk.pose.z)>2.35) return null;
     const [s,c]=[Math.sin(yaw),Math.cos(yaw)];
-    const doors=[1,-1].map(side=>({side,x:x+c*side*.91-s*.27,z:z-s*side*.91-c*.27,yaw:yaw-side*Math.PI/2}));
+    const doors=[1,-1].map(side=>({side,x:x+c*side*1.05-s*.27,z:z-s*side*1.05-c*.27,yaw:yaw-side*Math.PI/2}));
     if (!exiting) doors.sort((a,b)=>Math.hypot(a.x-walk.pose.x,a.z-walk.pose.z)-Math.hypot(b.x-walk.pose.x,b.z-walk.pose.z));
     for(const door of doors) {
       if (!map.canStand(door.x,door.z,.24)) continue;
@@ -245,7 +192,7 @@
       const direct=pathToDoor(fromX,fromZ,door.x,door.z);
       if (direct) return door;
       const depth=(fromX-x)*s+(fromZ-z)*c;
-      const around={x:x+c*door.side*.93+s*depth,z:z-s*door.side*.93+c*depth};
+      const around={x:x+c*door.side*1.08+s*depth,z:z-s*door.side*1.08+c*depth};
       if (pathToDoor(fromX,fromZ,around.x,around.z) && pathToDoor(around.x,around.z,door.x,door.z)) {
         return {...door,around};
       }
@@ -264,12 +211,13 @@
   }
 
   function toggleSeat() {
-    if (transfer) return;
+    if (transfer || activeRoom) return;
     const entering=mode==='foot';
     const point=entryPoint(!entering);
     if (!point) return;
     stopDrag();
     if (entering) sound.enable();
+    else rally.reset();
     transfer={...point,entering,age:0,approaching:entering};
   }
 
@@ -326,26 +274,24 @@
     if (mode==='foot') {
       footCamera.update(walk.pose,dt);
       if (!transfer) {
-        const guiding=!!route;
-        const move=guiding ? guidedStep(dt) : footCamera.input(x,z);
+        const move=footCamera.input(x,z);
         walk.update(move.x,move.z,dt,(px,pz)=>
-          freeOfCar(px,pz) && drive.clearForFoot(px,pz,walk.pose.x,walk.pose.z),boost || guiding);
+          freeOfCar(px,pz) && drive.clearForFoot(px,pz,walk.pose.x,walk.pose.z),boost);
       }
       if (walk.pose.distance>.05) footView=true;
     }
     drive.step(dt,{
       parked:!canDrive, throttle:canDrive ? -z : 0, steer:canDrive ? x : 0,
       brake:canDrive && input.has('Space'), boost:canDrive && boost,
-      hop:canDrive && hop
     });
-    hop=false;
+    if (canDrive) rally.step(drive.pose,dt);
   }
 
   function queue() {
     if (activeRoom && reduced.matches && (!activeRoom.workshop ||
         !input.size && !sailingTouches.size && !activeRoom.view.moving)) return;
     if (!request && !previewOnly && !document.hidden &&
-        (state==='playing' || state==='settled' && (!reduced.matches || mode==='car' || input.size || stick.id!==null || route || transfer || liveTail>0 || activeRoom?.workshop))) {
+        (state==='settled' && (!reduced.matches || mode==='car' || input.size || stick.id!==null || transfer || liveTail>0 || activeRoom?.workshop))) {
       request=requestAnimationFrame(advance);
     }
   }
@@ -366,15 +312,9 @@
       queue();
       return;
     }
-    if (state==='playing') {
-      time=Math.min(duration,time+dt);
-      airTime=time;
-      neighborhoodTime+=Math.min(dt,.09);
-      if (time===duration) setState('settled');
-    } else if (state==='settled') {
+    if (state==='settled') {
       const elapsed=Math.min(dt,.09);
       if (!reduced.matches || mode==='car') airTime+=elapsed;
-      if(!reduced.matches || liveTail>0) neighborhoodTime+=elapsed;
       accumulator+=elapsed;
       while (accumulator>=frameStep) {
         simulation(frameStep);
@@ -382,9 +322,9 @@
       }
       liveTail=input.size ? 4 : Math.max(0,liveTail-elapsed);
     }
-    render(dt,state==='playing');
+    render(dt);
     sound.render(state==='settled' && mode==='car',drive.pose,
-      direction('KeyW','ArrowUp')-direction('KeyS','ArrowDown'));
+      direction('KeyW','ArrowUp')-direction('KeyS','ArrowDown')-stick.z);
     queue();
   }
 
@@ -407,80 +347,53 @@
     footCamera?.release();
   }
 
-  function cancelRoute() {
-    route=null;
-    $('quay-route').hidden=true;
-    $('shore-stop').hidden=true;
-  }
-
-  function startRoute(room) {
-    const cargo=drive.props.map(({body,shape})=>({
-      ...body.translation(),radius:Math.hypot(shape.w,shape.d)*.5+.23
-    }));
-    const points=findHarborRoute(walk.pose,room,(x,z)=>map.canStand(x,z,.26) &&
-      freeOfCar(x,z) && cargo.every(p=>p.y>1.2 || Math.hypot(p.x-x,p.z-z)>p.radius));
-    if (!points) {cancelRoute();announce('通往'+room.name+'的路被挡住了，请移动几步再试。');return;}
-    route={room,points,elapsed:0,remaining:Infinity};
-    $('quay-route').textContent='正在前往'+room.name;
-    $('quay-route').hidden=$('shore-stop').hidden=false;
-    wake();
-  }
-
-  function guidedStep(dt) {
-    const still={x:0,z:0};
-    if (!route.points) {startRoute(route.room);return still;}
-    const next=route.points[0];
-    const dx=next.x-walk.pose.x, dz=next.z-walk.pose.z;
-    const distance=Math.hypot(dx,dz);
-    if (distance<.16) {
-      route.points.shift();
-      if (!route.points.length) {
-        announce('已到'+route.room.name+'，可以进屋了。');
-        cancelRoute();
-      } else route.remaining=Infinity;
-      return still;
-    }
-    if (distance<route.remaining-.035) {route.remaining=distance;route.elapsed=0;}
-    else route.elapsed+=dt;
-    if (route.elapsed>1.2) {
-      cancelRoute();
-      announce('前方有障碍，可以手动绕行。');
-      return still;
-    }
-    return {x:dx/distance,z:dz/distance};
+  function setDestination(place) {
+    destination=place;
+    $('shore-stop').hidden=$('quay-route').hidden=!place;
   }
 
   function updateHud(pose) {
-    const item=mode==='foot' ? discovery.nearest(pose.x,pose.z) : null;
-    const project=(mode==='car' || item?.id==='film') && harborPlay?.canProject(pose,mode);
-    const action=project ? '拉下放映杆' :
-      item?.id==='workshop-room' ? '推门出海' :
-      item?.theme ? '进入'+item.name : item?.name || '';
-    if (hudItem!==action) {
-      actionButton.lastElementChild.textContent=action;
-      hudItem=action;
-    }
+    const car=mode==='car';
+    const item=!car && discovery.nearest(pose.x,pose.z);
+    const action=item?.kind==='voyage'?'登船出海':item?'查看'+item.name:'';
+    const change=(node,value)=>{if(node.textContent!==value) node.textContent=value;};
+    change(actionButton.lastElementChild,action);
     actionButton.hidden=!action || !!transfer;
-    const seat=mode==='car' || Math.hypot(pose.x-drive.pose.x,pose.z-drive.pose.z)<1.96;
-    seatButton.hidden=!seat || !!transfer || !entryPoint(mode==='car');
-    const seatLabel=mode==='car'?'下车':'上车';
-    const district=pose.z>-8?'拱窗码头':pose.x<-15?'河湾渡口':pose.x<-5?'放映巷':
-      pose.x>15?'窑街邮舍':pose.x>5?'船厂工坊':pose.z<-35?'北桥':pose.z<-24?'花庭':'沿海大街';
-    const bearing=mode==='car'?'内港 · 驾驶':'内港 · 步行';
-    if (seatButton.lastElementChild.textContent!==seatLabel) seatButton.lastElementChild.textContent=seatLabel;
-    if ($('quay-bearing').textContent!==bearing) $('quay-bearing').textContent=bearing;
-    if ($('quay-name').textContent!==district) $('quay-name').textContent=district;
-    $('shore-brake').hidden=mode!=='car';
-    $('shore-reset').hidden=mode!=='car' || (pose.upY>.6 && pose.y<1.6);
+    seatButton.hidden=!!transfer || (!car && Math.hypot(pose.x-drive.pose.x,pose.z-drive.pose.z)>2.35) || !entryPoint(car);
+    change(seatButton.lastElementChild,car?'下车':'驾驶巡岛车');
+    change($('quay-bearing'),car?'巡岛驾驶':'徒步探索');
+    change($('quay-name'),map.districtAt(pose.x,pose.z));
+    $('shore-brake').hidden=$('shore-boost').hidden=!car;
+    $('shore-reset').hidden=!car;
+    $('speedometer').hidden=!car;
+    if(car) change($('speed-value'),String(Math.round(pose.speed*3.6)));
+    const gate=rally.index;
+    const start=map.course.gates[0];
+    const atStart=car && Math.hypot(pose.x-start.x,pose.z-start.z)<14;
+    $('rally-line').hidden=!gate && !atStart;
+    if (!gate && atStart) change($('rally-line'),'穿过起点门开始拉力'+(rally.best?' · 最佳 '+rally.best.toFixed(1)+' s':''));
+    if (gate) {
+      const next=map.course.gates[gate];
+      change($('rally-line'),map.course.name+'  '+gate+'/'+(map.course.gates.length-1)+'  ·  '+rally.elapsed.toFixed(1)+' s  ·  下一门 '+Math.round(Math.hypot(next.x-pose.x,next.z-pose.z))+' m');
+    }
+    if(destination){
+      const distance=Math.hypot(destination.x-pose.x,destination.z-pose.z);
+      if(distance<2.7){announce('已到达'+destination.name);setDestination(null);}
+      else {
+        const bearings=['北','东北','东','东南','南','西南','西','西北'];
+        const octant=Math.round(Math.atan2(destination.x-pose.x,pose.z-destination.z)*4/Math.PI);
+        change($('quay-route'),destination.name+'　'+bearings[(octant+8)%8]+'　'+Math.round(distance)+' m');
+      }
+    }
   }
 
   function clearKeys() {
     input.clear();
     releaseStick();
-    cancelRoute();
     sailingTouches.clear();
     footCamera?.release();
-    hop=false;
+    pinch=null;
+    fingers.clear();
     stopDrag();
   }
 
@@ -492,64 +405,39 @@
   }
 
   function useNearby() {
+    if (mode!=='foot' || activeRoom || transfer) return;
     const item=discovery.nearest(walk.pose.x,walk.pose.z);
-    if (transfer) return;
-    const pose=mode==='car'?drive.pose:walk.pose;
-    if ((mode==='car'||item?.id==='film') && harborPlay?.project(pose,mode)) {
-      discovery.activate('film');
-      liveTail=6;
-      return;
-    }
-    if(!item || mode!=='foot') return;
+    if(!item) return;
     const reply=discovery.activate(item.id);
-    if(reply.kind==='locked'){
-      announce('月窗阁还没开门。已找到 '+reply.bells+' / 3 处风铃。');
-      return;
-    }
-    if(reply.kind==='room'){
-      clearKeys();
-      walk.place(walk.pose.x,walk.pose.z,walk.pose.yaw);
-      if(!builtRooms.has(item.id)) builtRooms.set(item.id,world.makeRoom(item));
-      const view=builtRooms.get(item.id);
-      const workshop=item.id==='workshop-room';
-      activeRoom={view,workshop};
+    clearKeys();
+    walk.place(walk.pose.x,walk.pose.z,walk.pose.yaw);
+    if(reply.kind==='voyage') {
+      bay??=buildFloatingWorkshop(T);
+      activeRoom={view:bay,workshop:true};
+      screen.dataset.room='island-voyage';
+      bay.enter();
+      bay.ready.then(()=>{if(activeRoom?.view===bay && reduced.matches) render();});
+      workshopControls.hidden=false;
+      canvas.focus({preventScroll:true});
+    } else {
+      activeRoom={workshop:false};
       screen.dataset.room=item.id;
-      if (workshop) {
-        view.enter();
-        view.ready.then(()=>{if(activeRoom?.view===view && reduced.matches) render();});
-        workshopControls.hidden=false;
-        canvas.focus({preventScroll:true});
-        render();
-        return;
-      }
-      document.querySelector('#room-name').textContent=item.name;
-      document.querySelector('#room-clue').textContent=item.clue;
-      roomAction.textContent='E  '+view.action;
+      $('room-name').textContent=item.name;
+      $('room-clue').textContent='室内尚未开放。';
       roomCard.hidden=false;
-      roomAction.focus({preventScroll:true});
-      render();
-      return;
+      $('room-leave').focus({preventScroll:true});
     }
-    world.neighborhood.trigger(item.id,reply.value,neighborhoodTime);
-    sound.chime(item.tone);
-    if(item.visual==='bell') {
-      announce(reply.bells===3 ? '北桥的引路灯亮了。月窗阁已开启。' : '风铃已响 · '+reply.bells+' / 3');
-    } else if(item.visual==='mail') {
-      announce('一枚夜访邮戳收进了手记。');
-    }
-    liveTail=8;
+    render();
+    wake();
   }
 
   function useRoom() {
-    if(!activeRoom) return;
-    const {view,workshop}=activeRoom;
-    const reply=view.interact();
-    if (workshop) {
-      if (!reply) return;
-      clearKeys();
-      workshopControls.hidden=true;
-      workshopProfile.open(reply);
-    } else document.querySelector('#room-clue').textContent=reply;
+    if(!activeRoom?.workshop) return;
+    const reply=activeRoom.view.interact();
+    if(!reply) return;
+    clearKeys();
+    workshopControls.hidden=true;
+    workshopProfile.open(reply);
     sound.chime(432);
     if(reduced.matches) render();
   }
@@ -576,20 +464,15 @@
     activeRoom=null;
     delete screen.dataset.room;
     roomCard.hidden=true;
+    canvas.focus({preventScroll:true});
     previous=null;
     render(0,true);
     queue();
   }
 
   function drawBook() {
-    if (!discovery) return;
-    const summary=discovery.summary();
-    const logged=discovery.log();
-    document.querySelector('#book-progress').textContent=
-      '房间 '+summary.rooms+' / '+nightRooms.length+'　互动 '+summary.activities+' / '+nightActivities.length+'　风铃 '+summary.bells+' / 3';
-    document.querySelector('#book-visits').textContent=logged.rooms.join('、') || '从巷口的拱窗开始。';
-    document.querySelector('#book-discoveries').textContent=logged.activities.join('、') || '走近街道物件，按 E 试一试。';
-    drawHarborChart(map,logged.rooms,mode==='car'?drive.pose:walk.pose);
+    if (!map) return;
+    drawHarborChart(map,mode==='car'?drive.pose:walk?.pose ?? map.spawn);
   }
 
   function toggleBook(){
@@ -600,38 +483,16 @@
     if (sound) sound.render(false,drive.pose,0);
   }
 
-  function reset(fromIntro) {
-    if (fromIntro) mode='foot';
-    harborPlay?.reset();
-    drive.reset();
-    walk.reset();
-    footCamera.reset();
-    footView=false;
-    transfer=null;
-    doorAngle=0;
-    orbit=0;
-    cameraYaw=drive.pose.yaw;
+  function recover() {
+    if(mode!=='car' || transfer) return;
+    drive.recover();
+    rally.reset();
     clearKeys();
-    previous=null;
-    accumulator=0;
-    liveTail=1.5;
-    if (!fromIntro) { render(0,true); queue(); }
-  }
-
-  function arrive() {
-    time=airTime=duration;
-    setState('settled');
+    cameraYaw=drive.pose.yaw;
+    orbit=0;
     render(0,true);
-    queue();
-  }
-
-  function replay() {
-    if (state==='ready' || state==='fallback') return;
-    reset(true);
-    time=airTime=0;
-    setState('playing');
-    render(0,true);
-    queue();
+    wake();
+    announce('巡岛车已回到安全路面');
   }
 
   function startPreview() {
@@ -646,13 +507,14 @@
     screen.dataset.preview='true';
     canvas.hidden=true;
     filmNote.hidden=false;
-    $('quay-bearing').textContent='内港 · 静景';
+    $('quay-bearing').textContent='群岛全景';
     setState('fallback');
   }
 
   $('harbor-guide-open').addEventListener('click',toggleBook);
   $('book-close').addEventListener('click',()=>book.close());
   try {
+    map=createNightMap();
     const gl=T && canvas.getContext('webgl2',{antialias:true,alpha:false,depth:true});
     if (!gl || !R) {
       startPreview();
@@ -664,29 +526,26 @@
       renderer.shadowMap.enabled=true;
       renderer.shadowMap.autoUpdate=false;
       renderer.shadowMap.needsUpdate=true;
-      camera=new T.PerspectiveCamera(50,1,.075,89);
+      camera=new T.PerspectiveCamera(55,1,.10,1000);
       scene=new T.Scene();
       [wantedEye,wantedAim,currentAim,rayFrom,rayDirection]=Array.from({length:5},()=>new T.Vector3());
       await R.init();
-      map=createNightMap();
       world=buildStreet(T,scene,map);
       walk=createStreetWalk(map);
-      footCamera=createFootCamera();
-      discovery=createNightDiscovery();
+      footCamera=createFootCamera(map);
+      footCamera.reset(walk.pose);
+      discovery=createIslandDiscovery(map);
       visitor=buildVisitor(T,scene,walk);
       drive=createNightDrive(R,map);
       van=buildStreetCar(T,scene,drive);
       sound=makeWheelsAudio();
-      harborPlay=createHarborPlay(T,scene,{
-        chime:t=>sound.chime(t),
-        setFilm:texture=>world.setFilm(texture),
-        redraw:()=>{if(reduced.matches && !activeRoom && state==='settled') render(0);}
-      });
-      time=airTime=duration;
+      instruments=createIslandInstruments($('nav-dial'),map);
+      rally=createIslandRally(T,scene,map,(seconds,best,record)=>{
+        announce('完赛 '+seconds.toFixed(1)+' s　'+(record?'个人最佳':'最佳 '+best.toFixed(1)+' s'));
+      },index=>sound.chime(index===1 ? 650 : 490));
       setState('settled');
       resize();
       if (book.open) drawBook();
-      world.coastReady?.then(()=>{if(!previewOnly && !activeRoom) render(0,true);});
       queue();
     }
   } catch (error) {
@@ -717,23 +576,16 @@
       }
       return;
     }
-    if (!event.repeat && key==='KeyP') { replay(); return; }
-    if (!event.repeat && key==='Escape' && state==='playing') {
-      arrive();
-      return;
-    }
     if (previewOnly && key==='KeyL' && !event.repeat) {event.preventDefault();toggleBook();return;}
     if (previewOnly || state!=='settled') return;
     if (event.target.closest?.('button,a,input,textarea,select') && (key==='Enter'||key==='Space')) return;
-    if (travelKeys.has(key) || key==='KeyE' || key==='Enter') cancelRoute();
-    const command=['Enter','KeyE','KeyL','KeyJ','KeyR','KeyH','KeyM'].includes(key);
+    const command=['Enter','KeyE','KeyL','KeyR','KeyH','KeyM'].includes(key);
     if (!movement.has(key) && !command) return;
     event.preventDefault();
     if (!event.repeat && key==='Enter') toggleSeat();
     if (!event.repeat && key==='KeyE') useNearby();
     if (!event.repeat && key==='KeyL') toggleBook();
-    if (!event.repeat && key==='KeyJ' && mode==='car') hop=true;
-    if (!event.repeat && key==='KeyR') reset(false);
+    if (!event.repeat && key==='KeyR') recover();
     if (!event.repeat && key==='KeyH' && mode==='car') sound.horn();
     if (!event.repeat && key==='KeyM') sound.mute();
     if (movement.has(key) && (!event.repeat || input.has(key))) input.add(key);
@@ -741,23 +593,19 @@
     if (!request) previous=null;
     queue();
   });
-  actionButton.addEventListener('click',()=>{cancelRoute();useNearby();wake();});
-  seatButton.addEventListener('click',()=>{cancelRoute();toggleSeat();wake();});
-  $('shore-stop').addEventListener('click',()=>{cancelRoute();wake();});
-  $('shore-reset').addEventListener('click',()=>reset(false));
+  actionButton.addEventListener('click',()=>{useNearby();wake();});
+  seatButton.addEventListener('click',()=>{toggleSeat();wake();});
+  $('shore-stop').addEventListener('click',()=>{setDestination(null);wake();});
+  $('shore-reset').addEventListener('click',()=>recover());
   window.addEventListener('harbor-walk-to',event=>{
-    const room=nightRooms.find(item=>item.id===event.detail?.roomId);
-    if (!room || previewOnly || !walk || transfer) return;
-    if (book.open) book.close();
-    if (activeRoom) leaveRoom();
-    if (state==='playing') arrive();
-    clearKeys();
-    if (mode==='car') {
-      if (!entryPoint(true)) {announce('请先停车，再沿岸步行。');return;}
-      toggleSeat();
-      route={room};
-      wake();
-    } else startRoute(room);
+    const start=map && {id:'rally-start',name:map.course.name,...map.course.gates[0]};
+    const place=[map?.dock,start,...nightRooms].find(item=>item?.id===event.detail?.roomId);
+    if(!place || previewOnly || !walk) return;
+    if(book.open) book.close();
+    if(activeRoom) leaveRoom();
+    setDestination(place);
+    canvas.focus({preventScroll:true});
+    wake();
   });
   function moveStick(event) {
     const bounds=pad.getBoundingClientRect();
@@ -772,7 +620,6 @@
   pad.addEventListener('pointerdown',event=>{
     if (stick.id!==null || event.button!==0) return;
     event.preventDefault();
-    cancelRoute();
     stick.id=event.pointerId;
     pad.setPointerCapture(stick.id);
     moveStick(event);
@@ -781,27 +628,24 @@
   for (const name of ['pointerup','pointercancel','lostpointercapture']) {
     pad.addEventListener(name,event=>{if(stick.id===event.pointerId) releaseStick();});
   }
-  const brake=$('shore-brake');
-  brake.addEventListener('keydown',event=>{
-    if (event.code!=='Space' && event.code!=='Enter') return;
-    event.preventDefault();
-    input.add('Space');
-    wake();
-  });
-  brake.addEventListener('keyup',event=>{
-    if (event.code==='Space' || event.code==='Enter') input.delete('Space');
-  });
-  brake.addEventListener('blur',()=>input.delete('Space'));
-  brake.addEventListener('pointerdown',event=>{
-    event.preventDefault();
-    brake.setPointerCapture(event.pointerId);
-    input.add('Space');
-    wake();
-  });
-  for (const name of ['pointerup','pointercancel','lostpointercapture']) {
-    brake.addEventListener(name,()=>input.delete('Space'));
+  for (const [id,key] of [['shore-brake','Space'],['shore-boost','ShiftLeft']]) {
+    const control=$(id);
+    const hold=()=>{input.add(key);wake();};
+    const release=()=>input.delete(key);
+    control.addEventListener('pointerdown',event=>{
+      if(event.button!==0)return;
+      event.preventDefault();
+      control.setPointerCapture(event.pointerId);
+      hold();
+    });
+    for(const kind of ['pointerup','pointercancel','lostpointercapture','blur']) control.addEventListener(kind,release);
+    control.addEventListener('keydown',event=>{
+      if(!['Enter','Space'].includes(event.code))return;
+      event.preventDefault();hold();
+    });
+    control.addEventListener('keyup',event=>{if(['Enter','Space'].includes(event.code))release();});
   }
-  roomAction.addEventListener('click',useRoom);
+  $('nav-open').addEventListener('click',toggleBook);
   workshopHint.addEventListener('click',useRoom);
   document.querySelector('#workshop-close').addEventListener('click',closeLogbook);
   document.querySelector('#workshop-leave').addEventListener('click',leaveRoom);
@@ -848,11 +692,41 @@
     if (Math.hypot((x-target.x)/target.rx,(y-target.y)/target.ry)<1.2) useRoom();
   });
   canvas.addEventListener('pointerdown',event=>{
-    if (previewOnly || state!=='settled' || transfer || activeRoom || book.open || drag || event.button!==0) return;
+    if (previewOnly || state!=='settled' || transfer || activeRoom || book.open || event.button!==0) return;
+    if(event.pointerType==='touch'){
+      fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      canvas.setPointerCapture(event.pointerId);
+      if(fingers.size===2){
+        const [a,b]=fingers.values();
+        pinch={distance:Math.max(8,Math.hypot(a.x-b.x,a.y-b.y)),zoom};
+        drag=null;
+        return;
+      }
+    }
+    if(drag || pinch) return;
     drag={id:event.pointerId,x:event.clientX,y:event.clientY,orbit,looking:false};
     canvas.setPointerCapture(event.pointerId);
   });
+  function setZoom(value) {
+    zoom=T.MathUtils.clamp(value,.68,2.45);
+    footView=true;
+    wake();
+  }
+  canvas.addEventListener('wheel',event=>{
+    if(previewOnly || activeRoom || book.open || state!=='settled')return;
+    event.preventDefault();
+    const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?screen.clientHeight:1);
+    setZoom(zoom*Math.exp(T.MathUtils.clamp(pixels,-120,120)*.002));
+  },{passive:false});
   canvas.addEventListener('pointermove',event=>{
+    if(fingers.has(event.pointerId)){
+      fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      if(pinch && fingers.size>=2){
+        const [a,b]=fingers.values();
+        setZoom(pinch.zoom*pinch.distance/Math.max(8,Math.hypot(a.x-b.x,a.y-b.y)));
+        return;
+      }
+    }
     if (!drag || drag.id!==event.pointerId) return;
     const dx=event.clientX-drag.x;
     if (mode==='car') {
@@ -871,7 +745,11 @@
     queue();
   });
   for (const eventType of ['pointerup','pointercancel','lostpointercapture']) {
-    canvas.addEventListener(eventType,event=>stopDrag(event.pointerId));
+    canvas.addEventListener(eventType,event=>{
+      fingers.delete(event.pointerId);
+      if(fingers.size<2)pinch=null;
+      stopDrag(event.pointerId);
+    });
   }
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
@@ -879,9 +757,6 @@
     startPreview();
   });
   reduced.addEventListener('change',event=>{
-    if (event.matches && state==='playing') {
-      arrive();
-    }
     if (activeRoom && !previewOnly) {
       previous=null;
       render();

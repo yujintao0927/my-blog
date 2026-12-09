@@ -4,29 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#283e43">
-  <meta name="description" content="在潮间笔记的港口步行、开车，发现项目、文章和短记录。从拱窗工作间出海，翻开作者的航海手记。">
-  <title>潮间笔记 · 海港</title>
+  <meta name="description" content="驾驶巡岛车穿过三岬群岛的山路与飞桥，在潮门港登船出海，探索潮间笔记。">
+  <title>潮间笔记 · 三岬群岛</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="assets/workshop.css">
   <link rel="stylesheet" href="assets/harbor-hud.css">
   <link rel="stylesheet" href="assets/harbor-guide.css">
-  <link rel="stylesheet" href="assets/harbor-play.css">
   <script defer src="vendor/three.js"></script>
   <script defer src="vendor/rapier.js"></script>
   <script defer src="neighborhood-data.js"></script>
   <script defer src="discovery.js"></script>
   <script defer src="map.js"></script>
-  <script defer src="harbor-route.js"></script>
   <script defer src="harbor-catalog.js"></script>
+  <script defer src="island-chart.js"></script>
   <script defer src="harbor-guide.js"></script>
-  <script defer src="ceramic.js"></script>
-  <script defer src="districts.js"></script>
-  <script defer src="neighborhood-art.js"></script>
-  <script defer src="rooms.js"></script>
   <script defer src="workshop-sailing.js"></script>
   <script defer src="harbor-scene.js"></script>
   <script defer src="workshop-bay.js"></script>
   <script defer src="workshop-objects.js"></script>
+  <script defer src="island-launch.js"></script>
   <script defer src="workshop.js"></script>
   <script defer src="workshop-profile.js"></script>
   <script defer src="street.js"></script>
@@ -36,26 +32,31 @@
   <script defer src="drive.js"></script>
   <script defer src="car.js"></script>
   <script defer src="drive-audio.js"></script>
-  <script defer src="harbor-play.js"></script>
+  <script defer src="island-rally.js"></script>
+  <script defer src="island-instruments.js"></script>
   <script defer src="shot.js"></script>
 </head>
 <body>
   <main class="screen" data-state="ready">
     <canvas id="street" role="img" tabindex="-1" aria-label="潮间海港。方向键或 WASD 移动，拖动转向镜头。E 互动，Enter 上下车，L 打开港口导览，Esc 离开房间。"></canvas>
-    <header class="masthead"><span class="port-mark" aria-hidden="true">汐</span><strong>潮间笔记</strong></header>
-    <button class="guide-open" type="button" id="harbor-guide-open" aria-haspopup="dialog"><span aria-hidden="true">⌖</span> 港口导览 <kbd>L</kbd></button>
+    <header class="masthead"><span class="port-mark" aria-hidden="true">≋</span><strong>潮间笔记</strong></header>
+    <button class="guide-open" type="button" id="harbor-guide-open" aria-haspopup="dialog">群岛地图 <kbd>L</kbd></button>
     <section class="quay-info" aria-label="当前位置">
       <p id="quay-bearing">正在打开港口</p>
-      <h1 id="quay-name">拱窗码头</h1>
+      <h1 id="quay-name">潮门港</h1>
       <p id="quay-route" hidden></p>
+      <p id="rally-line" hidden></p>
     </section>
+    <button id="nav-open" type="button" aria-label="打开展示全岛路线的地图"><canvas id="nav-dial" width="208" height="146" aria-hidden="true"></canvas><span aria-hidden="true">N ↑</span></button>
+    <div id="speedometer" hidden><strong id="speed-value">0</strong> km/h</div>
     <div class="shore-controls">
       <span class="move-tip"><kbd>W A S D</kbd> 移动 <i></i> 拖动环顾</span>
       <button type="button" id="shore-act" hidden><kbd>E</kbd> <span></span></button>
       <button type="button" id="shore-seat" hidden><kbd>↵</kbd> <span>上车</span></button>
       <button type="button" id="shore-brake" hidden>手刹</button>
-      <button type="button" id="shore-reset" hidden>回到码头</button>
-      <button type="button" id="shore-stop" hidden>结束带路</button>
+      <button type="button" id="shore-boost" hidden>加速</button>
+      <button type="button" id="shore-reset" hidden>扶正车身</button>
+      <button type="button" id="shore-stop" hidden>取消导航</button>
     </div>
     <div id="shore-pad" aria-label="拖动控制移动"><span aria-hidden="true"></span></div>
     <p id="film-note" hidden>海港静景 · 可通过导览阅读</p>
@@ -64,15 +65,14 @@
       <h1 id="room-name"></h1>
       <p id="room-clue"></p>
       <div class="room-keys">
-        <button type="button" id="room-act"></button>
-        <button type="button" id="room-leave">Esc 返回街道</button>
+        <button type="button" id="room-leave">返回岛上 <kbd>Esc</kbd></button>
       </div>
     </section>
     <div id="workshop-controls" hidden>
       <header class="workshop-heading">
         <span class="workshop-bearing" aria-hidden="true"></span>
         <div>
-          <h1>拱窗工作间</h1>
+          <h1>外海航道</h1>
           <p>划向航标，打开航海手记</p>
         </div>
       </header>
@@ -85,7 +85,7 @@
         <button type="button" data-sail="ArrowUp" aria-label="前进"><i aria-hidden="true"></i></button>
         <button type="button" data-sail="ArrowDown" aria-label="后退"><i aria-hidden="true"></i></button>
       </div>
-      <button type="button" id="workshop-leave"><span aria-hidden="true">↶</span> 返回街道 <kbd>Esc</kbd></button>
+      <button type="button" id="workshop-leave"><span aria-hidden="true">↶</span> 返回码头 <kbd>Esc</kbd></button>
     </div>
     <button class="workshop-interact" id="workshop-interact" type="button" hidden><kbd>E</kbd><span></span></button>
     <section class="workshop-profile" id="workshop-profile" role="dialog" aria-modal="true" aria-labelledby="workshop-book-name workshop-title" hidden>
@@ -103,15 +103,10 @@
     </section>
     <dialog id="street-book" aria-labelledby="book-title">
       <div class="book-head">
-        <h1 id="book-title">港口导览</h1>
+        <h1 id="book-title">群岛地图</h1>
         <button type="button" id="book-close">合上</button>
       </div>
-      <p id="book-progress"></p>
-      <canvas id="street-map" width="590" height="434" role="img" aria-label="街区地图。南边是巷口，西边是茶巷和渡口，东边是工坊与窑街，北桥连接两侧。"></canvas>
-      <h2>已到访</h2>
-      <p id="book-visits"></p>
-      <h2>已触发</h2>
-      <p id="book-discoveries"></p>
+      <canvas id="street-map" width="800" height="520" role="img" aria-label="三岬群岛地图，包括海岸线、公路、桥梁、码头与当前位置。"></canvas>
     </dialog>
   </main>
 </body>

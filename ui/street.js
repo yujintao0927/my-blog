@@ -1,589 +1,336 @@
-/* The lane is built in metres. Local façades face +Z before being placed in the lane. */
-function buildStreet(T, scene, map) {
-  let seed = 2719;
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
+// An open-air road trip across three islands. Distances and slopes come from the playable map.
+function buildStreet(T,scene,map) {
+  let seed=82017;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const range=(a,b)=>a+(b-a)*rand();
+  const choose=a=>a[Math.floor(rand()*a.length)];
+  const up=new T.Vector3(0,1,0), temp=new T.Group(),color=new T.Color();
+  const shapes={
+    box:new T.BoxGeometry(1,1,1),pipe:new T.CylinderGeometry(1,1,1,12),
+    taper:new T.CylinderGeometry(.72,1,1,8),roof:new T.CylinderGeometry(.045,1,1,4),
+    stone:new T.IcosahedronGeometry(1,0), ball:new T.SphereGeometry(1,16,10),
+    tank:new T.CylinderGeometry(1,1,1,24), pine:new T.CylinderGeometry(.17,1,1,7)
   };
-  const range = (a, b) => a + (b - a) * random();
-  const pick = values => values[Math.floor(random() * values.length)];
-  const paint = (color, roughness = 0.86) => new T.MeshStandardMaterial({ color, roughness });
-  const ink = color => new T.MeshBasicMaterial({ color });
-  const iron = paint('#2d3336', 0.54);
-  const dark = paint('#21292a');
-  const edge = paint('#657173');
-  const wood = paint('#553725');
-  const brass = paint('#9e6841', 0.45);
-  const slate = paint('#3e4a4d');
-  const plaster = paint('#777471');
-  const ember = ink('#fcca81');
-  const lampWhite = ink('#ffe0a6');
-  const cube = new T.BoxGeometry(1, 1, 1);
-  const cylinder = new T.CylinderGeometry(1, 1, 1, 10);
-  const cylinderAxis = new T.Vector3(0, 1, 0);
-  const tile = new T.PlaneGeometry(1, 1);
-  const leaf = new T.IcosahedronGeometry(1, 0);
-  const canvas = (width, height) => {
-    const surface = document.createElement('canvas');
-    surface.width = width;
-    surface.height = height;
-    return surface.getContext('2d');
-  };
-  function texture(ctx) {
-    const map = new T.CanvasTexture(ctx.canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    map.anisotropy = 4;
-    return map;
+  const pigment=new T.MeshStandardMaterial({color:0xffffff,roughness:.83});
+  const batches=new Map();
+  function stamp(shape,tint,x,y,z,w,h,d,yaw=0,pitch=0,roll=0) {
+    temp.position.set(x,y,z);
+    temp.rotation.set(pitch,yaw,roll,'YXZ');
+    temp.scale.set(w,h,d);temp.updateMatrix();
+    addInstance(shape,tint,temp.matrix);
   }
-  function model(parent, geometry, material, x, y, z) {
-    const object = new T.Mesh(geometry, material);
-    object.position.set(x, y, z);
-    parent.add(object);
-    return object;
+  function addInstance(shape,tint,matrix) {
+    if(!batches.has(shape)) batches.set(shape,[]);
+    batches.get(shape).push([matrix.clone(),tint]);
   }
-  function block(parent, material, x, y, z, w, h, d) {
-    const object = model(parent, cube, material, x, y, z);
-    object.scale.set(w, h, d);
-    return object;
+  function rod(a,b,r,tint,shape='pipe'){
+    const vx=b[0]-a[0],vy=b[1]-a[1],vz=b[2]-a[2],l=Math.hypot(vx,vy,vz);
+    temp.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);
+    temp.quaternion.setFromUnitVectors(up,new T.Vector3(vx/l,vy/l,vz/l));
+    temp.scale.set(r,l,r);temp.updateMatrix();addInstance(shape,tint,temp.matrix);
   }
-  function panel(parent, material, x, y, z, w, h) {
-    const object = model(parent, tile, material, x, y, z);
-    object.scale.set(w, h, 1);
-    return object;
-  }
-  // Repeated books, masonry and foliage share a draw call within each part of the street.
-  function instanceRepeats(root, moving = new Set()) {
-    const buckets = new Map();
-    root.updateWorldMatrix(true, true);
-    const inverse = root.matrixWorld.clone().invert();
-    function collect(object) {
-      if (moving.has(object)) return;
-      if (object.isMesh && !Array.isArray(object.material) && !object.material.transparent) {
-        const key = object.geometry.id + '/' + object.material.id + '/' + object.castShadow + '/' + object.receiveShadow;
-        if (!buckets.has(key)) buckets.set(key, []);
-        buckets.get(key).push(object);
-      }
-      object.children.forEach(collect);
+  function flush(){
+    for(const [shape,instances] of batches) {
+      const mesh=new T.InstancedMesh(shapes[shape],pigment,instances.length);
+      instances.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.set(c));});
+      mesh.receiveShadow=true;mesh.castShadow=true;scene.add(mesh);
     }
-    collect(root);
-    for (const batch of buckets.values()) {
-      if (batch.length < 4) continue;
-      const {geometry, material} = batch[0];
-      const instances = new T.InstancedMesh(geometry, material, batch.length);
-      instances.castShadow=batch[0].castShadow;
-      instances.receiveShadow=batch[0].receiveShadow;
-      batch.forEach((object, i) => {
-        instances.setMatrixAt(i, inverse.clone().multiply(object.matrixWorld));
-        object.removeFromParent();
-      });
-      root.add(instances);
+    batches.clear();
+  }
+  const facePositions=[],faceColors=[];
+  function tri(a,b,c,tint){
+    color.set(tint);facePositions.push(...a,...b,...c);
+    for(let n=0;n<3;n++)faceColors.push(color.r,color.g,color.b);
+  }
+  function quad(a,b,c,d,tint){tri(a,b,c,tint);tri(a,c,d,tint);}
+  function faces(){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(facePositions),3));
+    geo.setAttribute('color',new T.BufferAttribute(new Float32Array(faceColors),3));
+    geo.computeVertexNormals();const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,side:2,roughness:.93}));
+    mesh.receiveShadow=true;scene.add(mesh);
+  }
+  function label(word,x,y,z,yaw,w,h,ground='#13484d',fill='#fff3ce'){
+    const c=document.createElement('canvas');c.width=512;c.height=112;
+    const ctx=c.getContext('2d');ctx.fillStyle=ground;ctx.fillRect(0,0,c.width,c.height);
+    ctx.strokeStyle=fill;ctx.lineWidth=3;ctx.strokeRect(9,9,494,94);
+    ctx.fillStyle=fill;ctx.font='bold 55px "Microsoft YaHei","PingFang SC",sans-serif';ctx.textAlign='center';
+    ctx.textBaseline='middle';ctx.fillText(word,256,56,455);
+    const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
+    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,side:2}));
+    mesh.rotation.y=yaw;mesh.position.set(x,y,z);scene.add(mesh);
+  }
+  const water=buildIslandWater(T,scene);
+  const sea=-.70;
+  const {vertices,indices,coastEdges}=map.terrain;
+  const earthy=['#6e9b80','#78a488','#83ae8c','#80a289','#739f83'];
+  for(let k=0;k<indices.length;k+=3){
+    const v=[0,1,2].map(j=>Array.from(vertices.subarray(indices[k+j]*3,indices[k+j]*3+3)));
+    const [x,y,z]=v[0];
+    const meadow=Math.sin(x*.14+z*.046)+.53*Math.sin(z*.20-x*.10);
+    const base=x>128?'#b9ab80':z>-36&&x<-54?'#ae745a':y>24?'#8f9d92':
+      meadow>1?'#a1b18b':meadow<-.8?'#659685':choose(earthy);
+    const shade=color.set(base).multiplyScalar(.90+.07*Math.sin(x*.12+z*.09)+range(0,.065));
+    tri(...v,shade);
+  }
+  for (const [a,b] of coastEdges) {
+    // Three exposed sediment beds run continuously around every headland.
+    const strata=[[-3.6,-.8,'#385960'],[-.8,.06,'#5c7c80'],[.06,.22,'#98ada6'],[.22,.56,'#6c8684'],[.56,.70,'#aeb6a3'],[.70,.93,'#839589'],[.93,1,'#bcc2a5']];
+    for(const [lo,hi,c] of strata) {
+      const face=(p,f)=>[p.x,f<0?f:sea+(p.y-sea)*f,p.z];
+      quad(face(a,lo),face(b,lo),face(b,hi),face(a,hi),c);
     }
-  }
-  function rod(parent, material, from, to, radius) {
-    const a = new T.Vector3(...from);
-    const b = new T.Vector3(...to);
-    const direction = b.clone().sub(a);
-    const centre = a.addScaledVector(direction, 0.5);
-    const tube = model(parent, cylinder, material, centre.x, centre.y, centre.z);
-    tube.scale.set(radius, direction.length(), radius);
-    tube.quaternion.setFromUnitVectors(cylinderAxis, direction.normalize());
-    return tube;
-  }
-  function group(parent, x, y, z, angle = 0) {
-    const object = new T.Group();
-    object.position.set(x, y, z);
-    object.rotation.y = angle;
-    parent.add(object);
-    return object;
-  }
-  function speckle(ctx, count, strength) {
-    const {width, height} = ctx.canvas;
-    for (let i = 0; i < count; i++) {
-      ctx.fillStyle = random() < 0.5 ? 'rgba(17,23,24,0.22)' : 'rgba(233,223,190,0.11)';
-      ctx.fillRect(range(0, width), range(0, height), range(0.5, strength), range(0.5, strength));
+    if(rand()<.70){
+      const cx=(a.x+b.x)/2,cz=(a.z+b.z)/2;
+      const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);
+      if(l>.4) stamp('box',choose(['#a5ded0','#c8e5cf','#95d8ca']),cx,-.684,cz,.19,.012,l*.80,Math.atan2(dx,dz));
     }
-  }
-  function wash(ctx, x, y, radius, center) {
-    const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    light.addColorStop(0, center);
-    light.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = light;
-    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-  }
-  function masonry(isBrick) {
-    const ctx = canvas(1024, 768);
-    ctx.fillStyle = isBrick ? '#886851' : '#d4caba';
-    ctx.fillRect(0, 0, 1024, 768);
-    if (isBrick) {
-      for (let row = 0; row < 26; row++) {
-        for (let col = -1; col < 18; col++) {
-          const x = col * 62 + row % 2 * 31 + range(-1, 1);
-          const y = row * 30 + range(-1, 1);
-          ctx.fillStyle = pick(['#9d7755', '#926b50', '#9b755d', '#ab825d', '#886549', '#a07755']);
-          ctx.fillRect(x + 1, y + 1, 60, 28);
-          ctx.fillStyle = '#c8926b35';
-          ctx.fillRect(x + 2, y + 1, 58, 2);
-          ctx.fillStyle = '#201a1c6b';
-          ctx.fillRect(x + 1, y + 27, 59, 2);
-        }
-      }
-    } else {
-      for (let i = 0; i < 62; i++) {
-        wash(ctx, range(0, 1024), range(0, 768), range(30, 220),
-          pick(['#a09d833b', '#3b453f34', '#a2947b2c', '#38383c22']));
-      }
-      for (let i = 0; i < 80; i++) {
-        ctx.fillStyle = '#373e3821';
-        ctx.fillRect(range(0, 1024), range(520, 768), range(1, 9), range(7, 105));
-      }
-    }
-    speckle(ctx, 21000, 3);
-    return new T.MeshStandardMaterial({ map: texture(ctx), roughness: 0.94 });
   }
 
-  const brick = masonry(true);
-  const stucco = masonry(false);
-  const stone = paint('#a79a85');
-  const trim = paint('#555143');
-  const archTrim = Array.from({ length: 7 }, () => {
-    const color = new T.Color('#b67e50').multiplyScalar(range(0.79, 1.10));
-    return paint(color,.64);
-  });
-
-  function startArch(path, radius, bottom, spring) {
-    path.moveTo(-radius, bottom);
-    path.lineTo(radius, bottom);
-    path.lineTo(radius, spring);
-    path.absarc(0, spring, radius, 0, Math.PI);
-    path.lineTo(-radius, bottom);
-  }
-  function wallWithArch(parent, radius, sill, spring, width, height) {
-    const shape = new T.Shape();
-    shape.moveTo(-width / 2, 0);
-    shape.lineTo(width / 2, 0);
-    shape.lineTo(width / 2, height);
-    shape.lineTo(-width / 2, height);
-    shape.closePath();
-    const cutout = new T.Path();
-    startArch(cutout, radius, sill, spring);
-    shape.holes.push(cutout);
-    const geometry = new T.ExtrudeGeometry(shape, {depth: 0.13, bevelEnabled: false, curveSegments: 30});
-    const position = geometry.attributes.position;
-    const uv = geometry.attributes.uv;
-    for (let i = 0; i < position.count; i++) {
-      uv.setXY(i, position.getX(i) / width + 0.5, position.getY(i) / height);
-    }
-    model(parent, geometry, [stucco, archTrim[3]], 0, 0, -0.13);
-
-    for (let i = 0; i < 21; i++) {
-      const a = i * Math.PI / 21 + 0.011;
-      const b = (i + 1) * Math.PI / 21 - 0.011;
-      const rim = new T.Shape();
-      rim.moveTo(radius * Math.cos(a), spring + radius * Math.sin(a));
-      rim.absarc(0, spring, radius, a, b);
-      rim.lineTo((radius + 0.18) * Math.cos(b), spring + (radius + 0.18) * Math.sin(b));
-      rim.absarc(0, spring, radius + 0.18, b, a, true);
-      rim.closePath();
-      const voussoir = new T.ExtrudeGeometry(rim, {depth:.082, bevelEnabled:true,
-        bevelSize:.010, bevelThickness:.014, bevelSegments:2, curveSegments:5});
-      model(parent, voussoir, pick(archTrim), 0, 0, 0);
-    }
-    for (const x of [-radius - 0.072, radius + 0.072]) {
-      for (let y = sill + 0.085; y < spring; y += 0.174) {
-        ceramic.round(parent,pick(archTrim),x,y,.042,.172,.166,.108,.014);
+  // Clip each paved strip against the exact terrain triangles. Narrow lines then remain
+  // on the asphalt when a long switchback twists across a steep cell.
+  function cutPolygon(poly,distance) {
+    const out=[];
+    for(let n=0;n<poly.length;n++){
+      const p=poly[n],q=poly[(n+1)%poly.length],a=distance(p),b=distance(q);
+      if(a>=0)out.push(p);
+      if((a>=0)!==(b>=0)){
+        const f=a/(a-b);out.push([p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]);
       }
     }
-    const frame = new T.Shape();
-    startArch(frame, radius, sill, spring);
-    const inside = new T.Path();
-    startArch(inside, radius - 0.065, sill + 0.065, spring);
-    frame.holes.push(inside);
-    model(parent, new T.ExtrudeGeometry(frame, {depth: 0.105, bevelEnabled: false, curveSegments: 28}), iron, 0, 0, -0.09);
-    block(parent, stone, 0, sill - 0.065, 0.065, radius * 2 + 0.34, 0.11, 0.35);
-    block(parent, trim, 0, sill - 0.127, -0.003, radius * 2 + 0.26, 0.036, 0.17);
+    return out;
   }
-
-  function light(parent, color, intensity, distance, x, y, z) {
-    const source = new T.PointLight(color, intensity, distance, 2);
-    source.position.set(x, y, z);
-    parent.add(source);
-    return source;
-  }
-  const haze = canvas(96, 96);
-  wash(haze, 48, 48, 47, 'rgba(255,184,102,.42)');
-  const glowMap = texture(haze);
-  function glow(parent, x, y, z, width, height, opacity) {
-    const material = new T.SpriteMaterial({map: glowMap, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending});
-    const emission = new T.Sprite(material);
-    emission.position.set(x, y, z);
-    emission.scale.set(width, height, 1);
-    parent.add(emission);
-    return emission;
-  }
-  function hangingLamp(parent, x, y, z, scale = 1) {
-    const fixture = group(parent, x, y, z);
-    fixture.scale.setScalar(scale);
-    block(fixture, iron, 0, 0.31, -0.29, 0.13, 0.23, 0.06);
-    rod(fixture, iron, [0, 0.35, -0.27], [0, 0.48, -0.05], 0.022);
-    rod(fixture, iron, [0, 0.48, -0.05], [0, 0.35, 0.07], 0.022);
-    rod(fixture, iron, [0, 0.35, 0.07], [0, 0.22, 0.07], 0.022);
-    model(fixture, new T.CylinderGeometry(0.067, 0.22, 0.11, 24), ceramic.jade[1], 0, 0.165, 0.07);
-    model(fixture, new T.CylinderGeometry(0.197, 0.194, 0.012, 24), lampWhite, 0, 0.103, 0.07);
-    model(fixture, new T.SphereGeometry(0.069, 12, 9), lampWhite, 0, 0.068, 0.07);
-    glow(fixture, 0, 0.095, 0.14, 0.93, 0.69, 0.55);
-    return fixture;
-  }
-  function letterMaterial(label, fontSize, background, color, kicker) {
-    const ctx = canvas(768, 256);
-    if (background) {
-      ctx.fillStyle = background;
-      ctx.fillRect(0, 0, 768, 256);
-      speckle(ctx, 3000, 3);
-      ctx.strokeStyle = '#97744c';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(13, 13, 742, 230);
-    }
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = color;
-    ctx.font = '600 ' + fontSize + 'px "Microsoft YaHei","PingFang SC",sans-serif';
-    ctx.fillText(label, 384, kicker ? 110 : 135);
-    if (kicker) {
-      ctx.font = '27px Georgia, serif';
-      ctx.fillText(kicker, 384, 194);
-    }
-    return new T.MeshBasicMaterial({map: texture(ctx), transparent: !background, depthWrite: !!background});
-  }
-
-  function bookcase(parent, x, y, z, width, shelves, height) {
-    block(parent, wood, x, y + height / 2, z - 0.12, width, height, 0.08);
-    for (const side of [-1, 1]) {
-      block(parent, wood, x + side * width / 2, y + height / 2, z, 0.053, height, 0.29);
-    }
-    const binding = ['#8e694a','#a68a61','#54746a','#655254','#d5b47f','#9d5849','#5f6744'].map(color => paint(color));
-    for (let row = 0; row <= shelves; row++) {
-      const level = y + row * height / shelves;
-      block(parent, wood, x, level, z, width, 0.044, 0.29);
-      if (row === shelves) break;
-      for (let start = -width / 2 + 0.08; start < width / 2 - 0.08;) {
-        const bookWidth = range(.04, .106);
-        const bookHeight = range(.13, height / shelves - .07);
-        const book = block(parent, pick(binding), x + start, level + bookHeight / 2 + .025, z + range(-.035, .045), bookWidth, bookHeight, range(.11, .22));
-        book.rotation.z = range(-0.075, 0.075);
-        if (random() < .38) {
-          block(parent, brass, book.position.x, level + bookHeight * .62, book.position.z + .113, bookWidth * .63, .01, .004);
-        }
-        start += bookWidth + range(.017, .042);
+  function drape(corners,height,tint) {
+    const {x0,z0,step}=map.terrain;
+    const xs=corners.map(p=>p[0]),zs=corners.map(p=>p[1]);
+    const i0=Math.floor((Math.min(...xs)-x0)/step),i1=Math.floor((Math.max(...xs)-x0)/step);
+    const j0=Math.floor((Math.min(...zs)-z0)/step),j1=Math.floor((Math.max(...zs)-z0)/step);
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+      const x=x0+i*step,z=z0+j*step;
+      let poly=cutPolygon(corners,p=>p[0]-x);
+      poly=cutPolygon(poly,p=>x+step-p[0]);poly=cutPolygon(poly,p=>p[1]-z);poly=cutPolygon(poly,p=>z+step-p[1]);
+      if(poly.length<3)continue;
+      for(const sign of [-1,1]){
+        const half=cutPolygon(poly,p=>sign*(p[0]-x+p[1]-z-step));
+        const p=half.map(([xx,zz])=>[xx,map.groundAt(xx,zz)+height,zz]);
+        for(let k=2;k<p.length;k++)tri(p[0],p[k-1],p[k],tint);
       }
     }
   }
-  function plant(parent, x, y, z, size, leafColor) {
-    const greens = [paint(leafColor), paint('#5d6641'), paint('#3f554b')];
-    const pot = paint('#7b5240');
-    model(parent, new T.CylinderGeometry(size * 0.36, size * 0.27, size * 0.49, 11), pot, x, y + size * 0.245, z);
-    model(parent, new T.CylinderGeometry(size * 0.382, size * 0.376, size * 0.063, 11), pot, x, y + size * 0.47, z);
-    model(parent, new T.CylinderGeometry(size * 0.335, size * 0.335, size * 0.012, 11), dark, x, y + size * 0.499, z);
-    for (let i = 0; i < 13; i++) {
-      const angle = i * 2.399;
-      const reach = size * range(0.14, 0.57);
-      const xx = x + Math.cos(angle) * reach;
-      const zz = z + Math.sin(angle) * reach;
-      const yy = y + size * range(.65, 1.37);
-      rod(parent, greens[2], [x, y + size * .44, z], [xx, yy, zz], size * .016);
-      const blade = model(parent, leaf, pick(greens), xx, yy, zz);
-      blade.scale.set(size * range(.14, .27), size * .04, size * range(.08, .16));
-      blade.rotation.set(range(-.6, .6), angle, range(-1, 1));
-    }
-  }
-
-  const art = {T,scene,map,canvas,texture,paint,ink,model,panel,block,rod,group,
-    wash,speckle,letterMaterial,hangingLamp,glow,light,tree};
-  const ceramic=ceramicStreetKit(T,art);
-  const shop = group(scene, -2.5, 0, 1.7, Math.PI / 2);
-  block(shop, brick, 0, 1.73, -2.55, 5.42, 3.46, 0.13);
-  for (const x of [-2.66, 2.66]) block(shop, stucco, x, 1.73, -1.31, 0.14, 3.46, 2.6);
-  block(shop, dark, 0, 3.55, -1.18, 5.6, 0.22, 2.92);
-  block(shop, slate, 0, 3.69, -1.14, 5.69, 0.073, 3.06);
-  ceramic.tiledRoof(shop,0,3.63,-1.04,5.68,2.96);
-  block(shop, wood, 0, 0.031, -1.25, 5.2, 0.06, 2.45);
-  wallWithArch(shop, 1.19, 0.80, 1.72, 5.38, 3.46);
-  block(shop, iron, 0, 1.77, -0.006, 0.052, 1.91, 0.14);
-  block(shop, iron, 0, 1.73, -0.006, 2.31, 0.065, 0.12);
-  block(shop, brass, 0.021, 1.44, 0.069, .016, .052, .022);
-  block(shop, brick, 0, 0.24, .013, 5.36, .48, .092);
-  const entrance = group(shop, -1.87, 0, .071);
-  block(entrance, stone, 0, .082, .045, .80, .16, .21);
-  block(entrance, trim, 0, 1.042, .03, .76, 1.88, .10);
-  block(entrance, wood, 0, 1.049, .089, .65, 1.76, .029);
-  block(entrance, dark, -.010, 1.524, .108, .47, .56, .014);
-  block(entrance, paint('#765944'), -.010, .735, .107, .46, .61, .022);
-  block(entrance, brass, .239, 1.006, .123, .040, .13, .043);
-  const plaque = letterMaterial('工 作 间', 89, '#302c29', '#efd0a0', 'WORKSHOP');
-  panel(shop, plaque, 0.006, 3.150, .023, 1.31, .39);
-  hangingLamp(shop, 0.43, 3.28, 0.3, .6);
-  light(shop, '#f3994b', 4, 6, .4, 3.29, .58);
-  light(shop, '#f6a855', 3.6, 6, -.24, 1.94, -.86);
-  light(shop, '#ffd49b', 2.5, 4, .67, 1.62, -.25);
-  block(shop, stucco, 0, 1.68, -2.43, 5.2, 3.3, 0.12);
-  bookcase(shop, -.8, .93, -2.23, 1.66, 4, 1.81);
-  bookcase(shop, 1.56, .75, -2.15, .62, 3, 1.62);
-  block(shop, wood, .20, 1.056, -.71, 2.14, .11, .66);
-  for (const x of [-.54, 1.08]) block(shop, wood, x, .53, -.7, .083, 1.05, .58);
-  for (let i = 0; i < 4; i++) block(shop, paint(pick(['#957c55', '#765349', '#a59475'])), -.36 + range(-.055, .055), 1.135 + i * .043, -.61, .31 - .023 * i, .041, .24).rotation.y = range(-.23, .23);
-  const monitor = group(shop, .26, 1.14, -.81, -.1);
-  block(monitor, iron, 0, .17, 0, .075, .29, .08);
-  block(monitor, iron, 0, .33, .018, .64, .415, .06);
-  const drafting = canvas(512, 320);
-  drafting.fillStyle = '#314949';
-  drafting.fillRect(0, 0, 512, 320);
-  drafting.lineWidth = 1;
-  drafting.strokeStyle = '#46615a';
-  for (let i = 0; i <= 512; i += 19) {
-    drafting.beginPath();
-    drafting.moveTo(i, 0);
-    drafting.lineTo(i, 320);
-    drafting.moveTo(0, i);
-    drafting.lineTo(512, i);
-    drafting.stroke();
-  }
-  drafting.strokeStyle = '#c5c4a2';
-  drafting.lineWidth = 2.6;
-  for (const path of [
-    [[123,126],[252,74],[382,126],[252,183],[123,126],[123,212],[252,267],[382,211],[382,126]],
-    [[252,183],[252,267]], [[173,145],[173,231]], [[299,202],[343,182],[343,219],[299,238],[299,202]]
-  ]) {
-    drafting.beginPath();
-    path.forEach(([x, y], i) => i ? drafting.lineTo(x, y) : drafting.moveTo(x, y));
-    drafting.stroke();
-  }
-  panel(monitor, new T.MeshBasicMaterial({map: texture(drafting)}), 0, .33, .051, .599, .369);
-  block(shop, wood, .91, 1.98, -2.34, .76, .59, .043);
-  for (let i = 0; i < 3; i++) {
-    const sketch = panel(shop, new T.MeshStandardMaterial({map: texture(drafting)}), .72 + i * .15, 2.05 - i * .08, -2.312, .31, .225);
-    sketch.rotation.z = range(-.22, .19);
-  }
-  const glass = canvas(640, 640);
-  for (let i = 0; i < 193; i++) {
-    const x = range(5, 635);
-    const y = range(1, 626);
-    const radius = range(.55, 2.7);
-    glass.strokeStyle = i % 3 === 0 ? '#e1c89c62' : '#89b0bd3b';
-    glass.beginPath();
-    glass.ellipse(x, y, radius, radius * range(1.1, 1.7), -.1, .24, Math.PI * .89);
-    glass.stroke();
-    if (i % 8 === 0) {
-      const trail = glass.createLinearGradient(x, y-27, x, y);
-      trail.addColorStop(0, '#bdc4bb00');
-      trail.addColorStop(1, '#cfd8c65b');
-      glass.fillStyle = trail;
-      glass.fillRect(x - .5, y - 27, 1.1, 27);
-    }
-  }
-  const glassShape = new T.Shape();
-  startArch(glassShape, 1.15, .83, 1.72);
-  const glassGeometry = new T.ShapeGeometry(glassShape, 32);
-  const glassPositions = glassGeometry.attributes.position;
-  for (let i = 0; i < glassPositions.count; i++) {
-    glassGeometry.attributes.uv.setXY(i, (glassPositions.getX(i) + 1.15) / 2.3, (glassPositions.getY(i) - .83) / 2.04);
-  }
-  model(shop, glassGeometry, new T.MeshBasicMaterial({map: texture(glass), transparent: true, depthWrite: false}), 0,0,.036);
-  model(shop, new T.SphereGeometry(.008, 8, 7), new T.MeshStandardMaterial({color:'#829b9c', roughness:.18, metalness:.27, emissive:'#a48d6d', emissiveIntensity:.17}), -.23,2.14,.047);
-  const deskLamp = group(shop, -.71, 1.11, -.60);
-  model(deskLamp, new T.CylinderGeometry(.09, .11, .026, 14), iron, 0, .01, 0);
-  rod(deskLamp, iron, [0,.02,0],[-.10,.39,0], .017);
-  rod(deskLamp, iron, [-.10,.39,0],[.13,.55,.005], .016);
-  model(deskLamp, new T.CylinderGeometry(.044,.12,.09,18), iron, .17,.52,.019).rotation.z = .25;
-  model(deskLamp, new T.CylinderGeometry(.11,.108,.01,18), lampWhite, .18,.473,.019).rotation.z = .25;
-  glow(deskLamp,.18,.46,.048,.51,.29,.46);
-  plant(shop, .82, 1.11, -.55, .33, '#687b50');
-  plant(shop, -1.55, .08, .45, .52, '#4b6555');
-  plant(shop, 1.99, .08, .28, .34, '#485d49');
-  ceramic.flowers(shop,-1.48,.075,.43,.61);
-  ceramic.vessel(shop,ceramic.jade[2],.38,1.11,-.50,.075,.16);
-  ceramic.vessel(shop,ceramic.porcelain,.51,1.11,-.53,.08,.19);
-  block(shop, iron, -2.37, 1.69, .087, .053, 3.32, .047);
-  for (let j = 0; j < 4; j++) block(shop, trim, -2.37, .42 + j * .77, .1, .12, .038, .09);
-
-  const reader = group(scene, -2.69, 0, -3.98, Math.PI / 2);
-  const readingDoor = group(reader, -.06, 2.18, .031);
-  const front = paint('#4f6663');
-  block(reader, stucco, 0, 2.48, -1.23, 5.86, 4.96, 2.47);
-  block(reader, stone, 0, .16, .025, 5.85, .32, .13);
-  block(reader, slate, 0, 5.06, -1.04, 6.19, .21, 2.96);
-  block(reader, dark, 0, 5.19, -1.12, 6.14, .29, 2.86);
-  ceramic.tiledRoof(reader,0,5.27,-1.04,5.96,2.54);
-  block(readingDoor, dark, 0, .95, .06, 1.62, 1.94, .18);
-  block(readingDoor, front, 0, .95, .15, 1.46, 1.79, .096);
-  block(readingDoor, ember, .11, 1.13, .202, 1.16, 1.05, .013);
-  for (const x of [-.48, -.08, .30, .685]) block(readingDoor, iron, x, 1.13, .227, .045, 1.12, .05);
-  block(readingDoor, iron, .10, 1.34, .228, 1.19, .048, .05);
-  for (let row = 0; row < 3; row++) {
-    const yy = .68 + row * .24;
-    block(readingDoor, wood, .34, yy, .221, .60, .023, .02);
-    for (let i = 0; i < 7; i++) block(readingDoor, pick([trim, slate, wood, brass]), .072 + i * .071, yy + .09, .217, .042, range(.11,.20), .013).rotation.z = range(-.12,.12);
-  }
-  block(readingDoor, brass, -.49, .66, .212, .038, .103, .044);
-  block(readingDoor, stone, 0, .012, .27, 1.69, .094, .59);
-  panel(reader, letterMaterial('阅 览 室', 94, '#324640', '#e9d5ab', 'READING ROOM'), -.24, 4.53, .051, 1.56, .46);
-  const stair = group(reader, -0.95, 0, .36);
-  const steps = 13;
-  const tread = .294;
-  const rise = .167;
-  for (let i = 0; i < steps; i++) {
-    const x = -2.36 + i * tread;
-    const height = rise * (i + 1);
-    block(stair, stucco, x, height / 2, .31, tread + .003, height, .82);
-    ceramic.round(stair,stone,x-.014,height+.012,.32,tread+.048,.076,.864,.021);
-    rod(stair, iron, [x,height,.741], [x,height+.73,.741], i % 4 === 0 ? .025 : .013);
-  }
-  rod(stair, iron, [-2.42, .85, .741], [1.41, 3.03, .741], .027);
-  rod(stair, iron, [-2.42, .63, .741], [1.41, 2.81, .741], .013);
-  block(reader, stone, .94, 2.145, .66, 1.55, .14, .86);
-  for (let x = .44; x < 1.71; x += .24) rod(reader, iron, [x,2.22,1.10], [x,2.92,1.10], .017);
-  rod(reader, iron, [.36,2.93,1.10], [1.71,2.93,1.10], .026);
-  hangingLamp(reader, 1.24, 4.05, .37, .85);
-  light(reader, '#ffb363', 5, 6, .7, 3.45, .71);
-  light(reader, '#eaa359', 5, 4, -.3, 2.15, 1.1);
-  plant(reader, 1.43, 2.24, .49, .35, '#47624c');
-  plant(reader, 1.96, .055, .64, .6, '#435d47');
-
-  const road = panel(scene, ceramic.paving(['#9c9890','#918e83','#a6a49a','#9f988c','#898c85','#a39c90'],64,9),
-    0, -.007, -10.25, 4.58, 33.72);
-  road.rotation.x = -Math.PI / 2;
-  road.receiveShadow=true;
-  function spill(x, z, w, l, color, rotation) {
-    const ctx = canvas(192, 192);
-    wash(ctx, 96, 96, 95, color);
-    ctx.globalCompositeOperation = 'destination-out';
-    for (let y = 0; y < 192; y += 4) {
-      ctx.fillStyle = 'rgba(0,0,0,' + range(.25, .9) + ')';
-      ctx.fillRect(0, y, 192, 4);
-      for (let i = 0; i < 6; i++) ctx.fillRect(range(0, 192), y, range(9, 35), range(1, 4));
-    }
-    const material = new T.MeshBasicMaterial({map: texture(ctx), transparent: true, depthWrite: false, blending: T.AdditiveBlending});
-    const object = panel(scene, material, x, .01, z, w, l);
-    object.rotation.x = -Math.PI / 2;
-    object.rotateZ(rotation);
-  }
-  spill(1.54, 2.20, 1.45, 5.8, 'rgba(255,204,137,.32)', -.21);
-  spill(1.74, -4.81, 1.14, 5.1, 'rgba(255,215,158,.25)', -.19);
-  for (const side of [-1,1]) {
-    for (let j = 0; j < 48; j++) {
-      const x = side * (2.19 + (side === 1 ? .21 : 0));
-      const z = 5.18 - j * .61;
-      if (z <= -10.9 && z >= -15.25) continue;
-      block(scene, pick([stone, slate, slate]), x, .022, z, .145, .072, .592);
-    }
-  }
-  const drain = model(scene, new T.CylinderGeometry(.24,.24,.025,22), iron, .88, .009, 4.15);
-  for (let i = -4; i <= 4; i++) {
-    const length = 2 * Math.sqrt(.193 ** 2 - (i * .039) ** 2);
-    block(scene, dark, drain.position.x + i * .039, .024, drain.position.z, .018, .009, length);
-  }
-
-  const distanceWall = [paint('#cabda6'), paint('#c39b83'), paint('#c6c8b3'), paint('#aebbb1')];
-  const unlitGlass = ink('#344549');
-  const weakGlass = ink('#8f7456');
-  function windows(parent, height, width, sparse) {
-    for (let y = .93; y < height - .53; y += 1.27) {
-      for (let x = -width / 2 + .59; x < width / 2 - .22; x += range(.74, .97)) {
-        if (random() < sparse) continue;
-        const hot = random() < .24;
-        const w = range(.32, .50);
-        const h = range(.52, .72);
-        block(parent, dark, x, y, .032, w + .083, h + .073, .07);
-        panel(parent, hot ? weakGlass : unlitGlass, x, y, .072, w, h);
-        block(parent, iron, x, y, .077, .022, h, .03);
-        block(parent, iron, x, y + .05, .077, w, .024, .03);
-        block(parent, edge, x, y - h / 2 - .04, .062, w + .1, .055, .159);
-      }
-    }
-  }
-  for (const side of [-1,1]) {
-    const startZ = side < 0 ? -8.8 : -1.0;
-    for (let i = 0; i < (side < 0 ? 5 : 8); i++) {
-      const x = side * range(2.92, 3.39);
-      const z = startZ - 3.45 * i;
-      const h = range(2.7, 4.15);
-      const w = range(3.11, 3.48);
-      if (side > 0 && z > -9) continue;
-      if (z - w / 2 < -10.90 && z + w / 2 > -15.25) continue;
-      if (z - w / 2 < -25.30) continue;
-      const house = group(scene, x, 0, z, -side * Math.PI / 2);
-      block(house, pick(distanceWall), 0, h / 2, -1.15, w, h, 2.34);
-      ceramic.tiledRoof(house,0,h,-1.16,w,2.38);
-      block(house, dark, .33, h + .34, -1.22, .36, .6, .36);
-      windows(house, h, w, .24);
-    }
-  }
-  const remoteLamp = group(scene, 1.46, 0, -10.6);
-  rod(remoteLamp, iron,[0,0,0],[0,3.24,0],.044);
-  rod(remoteLamp, iron,[0,3.24,0],[-.41,3.38,0],.025);
-  rod(remoteLamp, iron,[-.41,3.38,0],[-.54,3.27,0],.025);
-  model(remoteLamp,new T.CylinderGeometry(.058,.154,.092,16),iron,-.54,3.23,0);
-  model(remoteLamp,new T.SphereGeometry(.072,12,8),ember,-.54,3.17,0);
-  glow(remoteLamp,-.54,3.17,.04,1.35,1.07,.77);
-  light(remoteLamp,'#ffd296',15,7,-.54,3.05,0);
-
-  function tree(x, z, mirrored) {
-    const tree = group(scene, x, 0, z);
-    const bark = paint('#3a413b');
-    const crowns = [paint('#334843'), paint('#48594c'), paint('#59604b'), paint('#273e39')];
-    const bend = mirrored ? -1 : 1;
-    const knots = [[0,0,0],[.12*bend,1.6,.08],[-.04*bend,3.35,.11],[.64*bend,4.57,-.26],[1.51*bend,5.29,-.65]];
-    for (let i = 1; i < knots.length; i++) rod(tree,bark,knots[i-1],knots[i],.21-i*.035);
-    const crown = group(tree, 0, 0, 0);
-    for (let branch = 0; branch < 13; branch++) {
-      const root = knots[branch % 3 + 2];
-      const end = [root[0]+range(-.7,1.25)*bend,root[1]+range(.32,.93),root[2]+range(-1.4,.88)];
-      rod(tree,bark,root,end,range(.019,.058));
-      for (let i = 0; i < 42; i++) {
-        const blade = model(crown,leaf,pick(crowns),end[0]+range(-.71,.71),end[1]+range(-.37,.38),end[2]+range(-.64,.64));
-        blade.rotation.set(range(-1,1),range(0,Math.PI),range(-1,1));
-        blade.scale.set(range(.07,.18),range(.026,.075),range(.08,.19));
-      }
-    }
-    return crown;
-  }
-  const canopy = tree(-2.86, 5.6, false);
-  const farCanopy = tree(-5.18, -8.1, true);
-  const harbor = buildHarborScene(art,shop);
-  scene.add(new T.HemisphereLight('#ffead7', '#859999', 1.83));
-  const sunlight = new T.DirectionalLight('#ffd2a0', 2.15);
-  sunlight.position.set(16, 13, -20);
-  sunlight.target.position.set(0,0,0);
-  sunlight.castShadow=true;
-  sunlight.shadow.mapSize.set(1024,1024);
-  Object.assign(sunlight.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.2,far:53});
-  sunlight.shadow.normalBias=.022;
-  sunlight.shadow.bias=-.0003;
-  scene.add(sunlight.target,sunlight);
-  const fill = new T.DirectionalLight('#abc6d2', .56);
-  fill.position.set(-8,5,10);
-  scene.add(fill);
-  scene.fog = new T.FogExp2('#d6b5a4', .0165);
-  const districts=buildNightDistricts(art,ceramic);
-  const neighborhood=buildNeighborhoodArt(art,ceramic,districts);
-  for(const landmark of [shop,reader]){
-    landmark.traverse(part=>{
-      if(!part.isMesh || Array.isArray(part.material) || part.material.transparent) return;
-      part.castShadow=true;
-      part.receiveShadow=true;
+  function roadStrip(points,width,height,tint,lateral=0) {
+    const normals=points.slice(1).map((b,i)=>{
+      const a=points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      return [(b[1]-a[1])/l,-(b[0]-a[0])/l];
     });
-  }
-  instanceRepeats(scene, new Set([canopy, farCanopy, ...harbor.moving,...neighborhood.moving]));
-  instanceRepeats(canopy);
-  instanceRepeats(farCanopy);
-  for(const boat of harbor.moving) instanceRepeats(boat);
-
-  return {
-    neighborhood, coastReady:harbor.ready, setFilm:districts.setFilm,
-    makeRoom: room => room.id==='workshop-room' ? buildFloatingWorkshop(art,ceramic) : buildNightRoom(art,ceramic,room),
-    animate(time) {
-      const breeze = Math.sin(time * 1.13) + .31 * Math.sin(time * 2.81);
-      canopy.rotation.z = breeze * .009;
-      farCanopy.rotation.z = -breeze * .006;
-      harbor.animate(time);
+    function border(i,side){
+      const a=normals[Math.max(0,i-1)],b=normals[Math.min(i,normals.length-1)];
+      const nx=(a[0]+b[0])*.5,nz=(a[1]+b[1])*.5;
+      const scale=(lateral+side*width/2)/Math.max(.35,nx*nx+nz*nz);
+      return [points[i][0]+nx*scale,points[i][1]+nz*scale];
     }
-  };
+    for(let j=1;j<points.length;j++) {
+      drape([border(j-1,1),border(j-1,-1),border(j,-1),border(j,1)],height,tint);
+    }
+  }
+  const roadSegments=[];
+  for(const road of map.roads){
+    for(let i=1;i<road.points.length;i++)roadSegments.push([road.points[i-1],road.points[i],road.width]);
+    if(road.kind==='bridge') continue;
+    const dirt=road.kind==='dirt';
+    roadStrip(road.points,road.width+1.3,.014,dirt?'#ad7958':'#c8b698');
+    roadStrip(road.points,road.width,.026,dirt?'#c48d69':'#526471');
+    if(dirt) continue;
+    for(const side of [-1,1])roadStrip(road.points,.105,.043,'#f4e4b9',side*(road.width/2-.30));
+    let since=1;
+    for(let i=1;i<road.points.length;i++) {
+      const a=road.points[i-1],b=road.points[i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+      while(since<l){
+        const x=a[0]+dx*since/l,z=a[1]+dz*since/l;
+        const span=Math.min(1.65,l-since);
+        if(span>.3)roadStrip([[x,z],[x+dx*span/l,z+dz*span/l]],.14,.045,'#efd397');
+        since+=5.3;
+      }
+      since-=l;
+    }
+  }
+  // Flat quay court at the base of the springboard and boat jetty.
+  for(let ix=0;ix<6;ix++)for(let iz=0;iz<8;iz++){
+    const x=-4.8+ix*1.52,z=-4.8+iz*1.54;
+    if(x>=-3.6)continue;
+    stamp('box',choose(['#d8c7a4','#decaaa','#ccb99a']),x,map.groundAt(x,z)+.036,z,1.50,.07,1.52);
+  }
+
+  const steel='#204452',red='#cf4526',orange='#e98543',cream='#f3d7a9',blue='#377c85';
+  const decks=map.decks;
+  function deckPoint(d,u,v,h=0){
+    return [d.x+Math.cos(d.yaw)*u+Math.sin(d.yaw)*v,d.y+Math.tan(d.pitch)*v+h,d.z-Math.sin(d.yaw)*u+Math.cos(d.yaw)*v];
+  }
+  function deckStripe(d,u,y,w,c) {
+    const at=deckPoint(d,u,0,y);
+    stamp('box',c,...at,w,.035,d.d/Math.cos(d.pitch)+.02,d.yaw,-d.pitch);
+  }
+  for(const d of decks){
+    const port=d.id==='launch';
+    stamp('box',port?'#835b43':steel,d.x,d.y-d.h/2,d.z,d.w,d.h,d.d/Math.cos(d.pitch),d.yaw,-d.pitch);
+    deckStripe(d,0,.012,d.w-.05,port?'#b88d61':'#586b6f');
+    if(port){
+      for(let v=-d.d/2;v<d.d/2;v+=.37) {
+        const p=deckPoint(d,0,v,.045);
+        stamp('box',choose(['#c69e71','#ceaa7d','#bc8c63']),...p,d.w,.052,.354,d.yaw);
+      }
+      for(let v=-5;v<7;v+=3.3)for(const u of [-1,1]){
+        const p=deckPoint(d,u*(d.w/2-.12),v);
+        stamp('pipe',steel,p[0],-.61,p[2],.13,1.8,.13);
+        stamp('pipe',cream,p[0],.27,p[2],.15,.12,.15);
+      }
+    }else{
+      for(const side of [-1,1]){
+        deckStripe(d,side*(d.w/2-.22),.042,.115,cream);
+        if (!d.guarded) continue;
+        const a=deckPoint(d,side*(d.w/2+.13),-d.d/2),b=deckPoint(d,side*(d.w/2+.13),d.d/2);
+        rod([a[0],a[1]+.66,a[2]],[b[0],b[1]+.66,b[2]],.071,red);
+        rod([a[0],a[1]+.34,a[2]],[b[0],b[1]+.34,b[2]],.035,steel);
+        rod(a,[a[0],a[1]+.70,a[2]],.061,steel);
+      }
+      deckStripe(d,0,.04,.10,'#e6bf72');
+    }
+  }
+  for(const road of map.roads.filter(r=>r.kind==='bridge')) {
+    const spans=decks.filter(d=>d.id===road.id);
+    const width=road.width;
+    const frame=road.id==='redspan'?red:road.id==='skyspan'?'#b56d28':'#356a74';
+    const height=road.id==='redspan'?11.4:road.id==='skyspan'?15:17;
+    for (const n of [Math.floor(spans.length*.27),Math.floor(spans.length*.74)]) {
+      const d=spans[n];
+      for(const side of [-1,1]){
+        const foot=deckPoint(d,side*(width/2+.60),0,-.75),cap=deckPoint(d,side*(width/2-.55),0,height);
+        rod(foot,cap,.39,frame);
+        rod([foot[0],sea-1,foot[2]],foot,.57,'#bebba6');
+        stamp('box',cream,cap[0],cap[1]-.54,cap[2],.62,.43,.66,d.yaw);
+        for(const off of [-4,-2,2,4]){
+          const anchor=spans[Math.max(0,Math.min(spans.length-1,n+off))];
+          const p=deckPoint(anchor,side*(width/2+.12),0,.15);
+          rod([cap[0],cap[1]-.38,cap[2]],p,.041,cream);
+        }
+      }
+      const a=deckPoint(d,-width/2+.52,0,height-.42),b=deckPoint(d,width/2-.52,0,height-.42);
+      rod(a,b,.32,frame);
+      const p=deckPoint(d,0,0,height-.09);
+      stamp('box',cream,...p,1.06,.11,.55,d.yaw);
+    }
+  }
+  for(const d of map.ramps) {
+    stamp('box',steel,d.x,d.y-.14,d.z,d.w,.22,d.d/Math.cos(d.pitch),d.yaw,-d.pitch);
+    deckStripe(d,0,.025,d.w-.12,'#cf7745');
+    for(let v=-d.d/2+.5;v<d.d/2-.4;v+=1.05){
+      const p=deckPoint(d,0,v,.08);
+      for(const sign of [-1,1]){
+        const q=deckPoint(d,sign*1.37,v-.68,.08);
+        rod(p,q,.075,cream);
+      }
+    }
+  }
+  // Architectural details are drawn in a façade-local frame and then instanced.
+  function house(b) {
+    const y=map.groundAt(b.x,b.z),s=Math.sin(b.yaw),c=Math.cos(b.yaw);
+    const pt=(u,h,v)=>[b.x+c*u+s*v,y+h,b.z-s*u+c*v];
+    const solid=(shape,t,u,h,v,w,hh,d,rot=0,pitch=0,roll=0)=>stamp(shape,t,...pt(u,h,v),w,hh,d,b.yaw+rot,pitch,roll);
+    const line=(a,z,r,t)=>rod(pt(...a),pt(...z),r,t);
+    const front=b.d/2,w=b.w;
+    const tall=b.style==='signal'?6.5:b.style==='archive'?4.9:b.style==='garage'?3.6:3.25;
+    const shell=({boathouse:'#e4b477',archive:'#e3dbbf',observatory:'#efe0b5',garage:'#428280',canteen:'#e7be88',
+      depot:'#bc7051',post:'#e29b58',rescue:'#e5d1a3',glasshouse:'#77aaa1',signal:'#e2d5af'})[b.style];
+    solid('box','#b09d7c',0,.16,0,w+.45,.37,b.d+.4);
+    solid('box',shell,0,tall/2+.26,0,w,tall,b.d);
+    const glass='#294c57',deck=tall+.31;
+    for(const u of [-1,1])for(const v of [-1,1]){
+      const point=pt(u*w*.43,0,v*b.d*.42),floor=map.groundAt(point[0],point[2]);
+      if(y-floor>.16) stamp('box','#8c9184',point[0],(y+floor)/2,point[2],.51,y-floor+.19,.51,b.yaw);
+    }
+    // Recessed folding portal and weather seals.
+    solid('box','#714f3f',0,1.27,front+.045,1.66,2.12,.11);
+    solid('box',b.style==='boathouse'?blue:'#354c46',0,1.24,front+.107,1.42,1.94,.07);
+    solid('box',glass,0,1.60,front+.151,1.16,.69,.035);
+    solid('box',cream,.48,1.06,front+.19,.045,.20,.04);
+    for(const side of [-1,1]){
+      const u=side*w*.31;
+      solid('box','#715d48',u,1.77,front+.045,w*.21,1.17,.115);
+      solid('box',glass,u,1.80,front+.116,w*.185,.95,.04);
+      solid('box','#aac4af',u-.22,1.86,front+.14,.05,.87,.02);
+      solid('box',cream,u,1.16,front+.16,w*.24,.09,.25);
+      solid('box',cream,side*(w/2+.03),1.63,0,.10,.94,b.d*.48);
+      solid('box',glass,side*(w/2+.10),1.65,0,.07,.77,b.d*.42);
+    }
+    if(b.style==='boathouse'){
+      const r=w*.54;
+      for(let k=0;k<14;k++){
+        const a=k*Math.PI/14,bb=(k+1)*Math.PI/14;
+        const top=(t,v)=>pt(r*Math.cos(t),deck+.95*Math.sin(t),v);
+        quad(top(a,-front-.33),top(bb,-front-.33),top(bb,front+.46),top(a,front+.46),
+          ['#347886','#41828a','#4a8990','#518e8e'][Math.floor(k/4)]);
+        rod(top(a,-front-.37),top(a,front+.51),.045,'#b5b798');
+        rod(top(a,front+.50),top(bb,front+.50),.10,'#c5ab77');
+        tri(pt(0,deck,front+.10),top(a,front+.10),top(bb,front+.10),'#e4cd99');
+      }
+      for(let i=0;i<6;i++){
+        solid('box',i%2?'#eddec1':'#c56849',(-.5+(i+.5)/6)*w*.84,2.49,front+.62,w*.84/6,.11,1.3,0,.10);
+      }
+      for(const sign of [-1,1]) {
+        line([sign*w*.41,.15,front+1.10],[sign*w*.41,2.49,front+1.10],.065,steel);
+        for(let i=0;i<3;i++){
+          const v=-front+(i+.5)*b.d/3;
+          solid('box','#355c62',sign*(w/2+.08),1.71,v,.12,1.24,b.d*.27);
+          solid('box','#75a4a4',sign*(w/2+.16),1.83,v,.06,.53,b.d*.225);
+          solid('box',cream,sign*(w/2+.20),1.10,v,.24,.09,b.d*.29);
+        }
+      }
+      solid('box',cream,0,1.72,-front-.07,w*.81,1.4,.14);
+      for(let i=0;i<8;i++)solid('box',i%3?'#4f8385':'#42757c',(i-3.5)*w*.09,1.73,-front-.15,w*.082,1.19,.07);
+      label(b.name,...pt(0,deck+.32,front+.15),b.yaw,2.44,.49);
+    }else if(b.style==='garage'||b.style==='depot'){
+      const roof= b.style==='garage'?'#358486':b.style==='depot'?'#874c3f':'#4b8986';
+      // Overlapping sawtooth roofs and an extended canvas porch.
+      for(let i=0;i<3;i++){
+        const z=-front+b.d*(i+.5)/3;
+        solid('box',roof,0,deck+.29,z,w+.66,.20,b.d/3+.25,0,-.26);
+        solid('box','#e2cb9d',0,deck+.20,z+b.d/6,w+.57,.38,.13);
+        solid('box',glass,0,deck+.22,z+b.d/6+.076,w*.82,.18,.04);
+      }
+      for(let i=0;i<8;i++)solid('box',i%2?'#f3dda5':'#d66e44',(-.5+(i+.5)/8)*w*.9,2.61,front+.61,w*.90/8,.10,1.25,0,.11);
+      for(const sign of [-1,1])line([sign*w*.42,.17,front+1.13],[sign*w*.42,2.55,front+1.13],.062,steel);
+    }else if(b.style==='observatory'||b.style==='signal'){
+      solid('pipe',cream,0,deck+.30,0,w*.42,.65,w*.42);
+      if(b.style==='observatory') {
+        solid('ball','#7ea8a0',0,deck+.54,0,w*.39,w*.32,w*.39);
+        solid('box',glass,0,deck+w*.27,0,.42,.32,w*.54,0,-.13);
+      }else{
+        solid('tank',red,0,deck+1.63,0,1.68,2.85,1.68);
+        solid('tank',cream,0,deck+2.10,0,1.69,.70,1.69);
+        solid('tank',glass,0,deck+3.72,0,1.23,1.25,1.23);
+        solid('taper',red,0,deck+4.56,0,1.56,.45,1.56);
+      }
+    }else if(b.style==='glasshouse'){
+      for(let i=0;i<6;i++)solid('box',i%2?'#84b6b0':'#95c3b6',-w/2+(i+.5)*w/6,deck+.53,0,w/6-.06,.21,b.d+.30,0,-.18);
+      for(const sign of [-1,1])solid('box',cream,sign*w*.44,deck+.17,0,.08,.30,b.d+.5);
+    }else{
+      for(const sign of [-1,1])solid('box',b.style==='post'?'#b25e41':'#55837c',sign*w*.255,deck+.40,0,w*.56,.20,b.d+.6,0,0,-sign*.19);
+      solid('box',cream,0,deck+.65,0,.22,.20,b.d+.66);
+      if(b.style==='rescue')solid('box','#bb4833',0,deck+.17,front+.23,.92,.75,.07);
+    }
+    if(b.style!=='boathouse')label(b.name,...pt(0,2.66,front+.14),b.yaw,2.32,.48);
+  }
+  islandBuildings.forEach(house);
+  buildIslandLandmarks({T,scene,map,stamp,rod,tri,quad,label,range,choose,rand,roadSegments});
+  flush();faces();
+  scene.background=new T.Color('#8ec8d5');
+  scene.fog=new T.FogExp2('#a9c8ca',.004);
+  scene.add(new T.HemisphereLight('#d6ecff','#71938f',1.22));
+  const sun=new T.DirectionalLight('#ffe0b2',2.35);
+  sun.position.set(-54,74,41);sun.target.position.set(12,1,-16);
+  sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
+  Object.assign(sun.shadow.camera,{left:-36,right:36,top:35,bottom:-35,near:.2,far:160});
+  sun.shadow.normalBias=.035;sun.shadow.bias=-.00035;scene.add(sun,sun.target);
+  const fill=new T.DirectionalLight('#b5e2ee',.43);fill.position.set(65,35,-80);scene.add(fill);
+  const launch=buildIslandLaunch(T,scene,map.dock);
+  return {animate(t,reduced=false){water.update(reduced?0:t);launch.update(t,reduced);}};
 }

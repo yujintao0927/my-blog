@@ -1,88 +1,44 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { existsSync, readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { runInNewContext } = require('node:vm');
-
-function footCamera() {
-  const source = join(__dirname, '..', 'foot-camera.js');
-  assert.ok(existsSync(source), 'The independent walking camera should be available.');
-  return runInNewContext(readFileSync(source,'utf8')+'\ncreateFootCamera()');
-}
-
-test('a reversal in the main street leaves the camera aligned down the street', () => {
-  const camera=footCamera();
-  for(let i=0;i<120;i++) camera.update({x:.60,z:-5,yaw:i<60?0:Math.PI},1/60);
-  assert.ok(Math.abs(camera.yaw)<.01);
-  const view=camera.frame({x:.60,z:-5},0);
-  assert.ok(view.eye.y>3.35 && view.eye.z>-2.0);
-  assert.ok(view.focus.z<-5 && view.focus.y>.45 && view.focus.y<1.3);
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {runInNewContext}=require('node:vm');
+const camera=runInNewContext(readFileSync(join(__dirname,'..','foot-camera.js'),'utf8')+'\ncreateFootCamera');
+const pose={x:62,y:32,z:-81,yaw:0,speed:0};
+test('on the ridge the walking camera follows terrain elevation and frames the traveller',()=>{
+  const c=camera();
+  const hill=c.frame(pose,0),port=c.frame({...pose,y:0},0);
+  assert.ok(Math.abs(hill.eye.y-port.eye.y-32)<1e-10);
+  assert.ok(Math.abs(hill.focus.y-port.focus.y-32)<1e-10);
+  assert.ok(hill.eye.z>pose.z && hill.focus.z<pose.z);
+  assert.ok(c.frame(pose,1).fov>hill.fov);
 });
-
-test('the view turns gradually into the side streets and follows the new axis', () => {
-  for (const side of [-1,1]) {
-    const camera=footCamera();
-    camera.update({x:side*2.40,z:-13},1/60);
-    assert.ok(Math.abs(camera.yaw)<.05);
-    camera.update({x:side*9,z:-13},1/60);
-    assert.ok(Math.abs(camera.yaw)<.18);
-    for(let i=0;i<126;i++) camera.update({x:side*10,z:-13},1/60);
-    assert.ok(camera.yaw * -side > 1.14);
-    const view=camera.frame({x:side*10,z:-13},1);
-    assert.ok((view.eye.x-side*10)*side < -3);
-    assert.ok((view.focus.x-side*10)*side > .6);
-  }
+test('a held move follows a steady bearing through a bend until release',()=>{
+  const c=camera();
+  const first=c.input(0,-1);
+  const turn={...pose,yaw:Math.PI/2,speed:3};
+  c.update(turn,1/60);
+  assert.ok(c.yaw>0 && c.yaw<.1);
+  for(let i=0;i<240;i++)c.update(turn,1/60);
+  assert.deepEqual(c.input(0,-1),first);
+  c.release();
+  assert.ok(c.input(0,-1).x < -.99);
 });
-
-test('held input keeps its direction through a camera turn while a new press follows the view', () => {
-  const camera=footCamera();
-  camera.update({x:0,z:-13},1);
-  assert.ok(camera.input(1,0).x>.98);
-  for(let i=0;i<120;i++) camera.update({x:10,z:-13},1/60);
-  const held=camera.input(1,0);
-  assert.ok(held.x>.98 && Math.abs(held.z)<.025);
-  camera.release();
-  const forward=camera.input(0,-1);
-  assert.ok(forward.x>.93 && forward.z<0);
+test('orbit can redirect a held move and parked camera remains steady',()=>{
+  const c=camera();
+  c.input(0,-1);
+  c.look(-Math.PI/2,.1);
+  assert.ok(c.input(0,-1).x>.99);
+  for(let i=0;i<240;i++)c.update({...pose,yaw:2.7},1/60);
+  assert.equal(c.yaw,-Math.PI/2);
+  c.reset({...pose,yaw:1.8});
+  assert.equal(c.yaw,1.8);
 });
-
-test('starting to walk at a new location immediately uses that street’s bearing', () => {
-  const camera = footCamera();
-  camera.update({x:-8,z:-13}, 1);
-  assert.ok(camera.input(0,-1).x < -.93);
-
-  const exit = {x:8,z:-13};
-  camera.reset(exit);
-  assert.ok(camera.frame(exit,0).eye.x < 3);
-  const firstMove = camera.input(0,-1);
-  assert.ok(firstMove.x > .93 && firstMove.z < 0);
-});
-
-test('manual look turns the camera and held movement in the same direction', () => {
-  const camera = footCamera();
-  const pose = {x:0,z:-5};
-  assert.ok(camera.input(0,-1).z < -.99);
-  camera.look(-Math.PI/2,0);
-
-  for (let i = 0; i < 60; i++) camera.update(pose,1/60);
-  const view = camera.frame(pose,0);
-  assert.ok(view.eye.x < -5 && view.focus.x > 1);
-  assert.ok(camera.input(0,-1).x > .99);
-});
-
-test('manual look keeps elevation in range and reset restores the street framing', () => {
-  const camera = footCamera();
-  const pose = {x:0,z:-5};
-  const initial = camera.frame(pose,0);
-
-  camera.look(0,10);
-  const raised = camera.frame(pose,0);
-  assert.ok(raised.eye.y > initial.eye.y && raised.eye.z > pose.z + 1);
-  camera.look(0,-20);
-  const lowered = camera.frame(pose,0);
-  assert.ok(lowered.eye.y < initial.eye.y && lowered.eye.y > lowered.focus.y);
-
-  camera.look(-1,0);
-  camera.reset(pose);
-  assert.deepEqual(camera.frame(pose,0),initial);
+test('camera limits remain above the subject while looking up or down',()=>{
+  const c=camera();
+  c.look(0,200);
+  const high=c.frame(pose,0);
+  c.look(0,-400);
+  const low=c.frame(pose,0);
+  assert.ok(high.eye.y>low.eye.y && low.eye.y>low.focus.y);
 });

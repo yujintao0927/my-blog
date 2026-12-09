@@ -1,53 +1,62 @@
 .screen {
-  --paper:#fff2d9;
-  --serif:"Songti SC","Noto Serif CJK SC","STSong","SimSun",serif;
+  --salt:#fff6dc;
+  --ink:#172e35;
+  --signal:#ffd15c;
+  --edge:clamp(16px,3vw,48px);
   --harbor-view:url("harbor-poster.webp");
-  background:#435656 var(--harbor-view) center/cover no-repeat;
-  color:var(--paper);
+  background:#759ba5 var(--harbor-view) center/cover no-repeat;
+  color:var(--salt);
 }
-@media (max-aspect-ratio:3/4) { .screen {--harbor-view:url("harbor-portrait.webp")} }
-.screen:not([data-room])::after {background:linear-gradient(180deg,#152c3738,transparent 17%,transparent 70%,#132d3782)}
-.masthead strong {font:600 20px var(--serif);letter-spacing:.13em;text-shadow:0 1px 7px #293635}
-.masthead .port-mark {width:35px;height:35px;display:grid;place-items:center;transform:none;border:1px solid #ffedc9b3;border-radius:50%;background:#324a4cce;color:#fff0cc;font:18px var(--serif);letter-spacing:0}
-.guide-open,.quay-info,.shore-controls,#shore-pad {position:absolute;z-index:2}
-.guide-open,.shore-controls button,.room-keys button,.book-head button {
-  min-height:44px;padding:8px 16px;border:1px solid #dfd5b784;border-radius:5px;
-  color:#fff0d8;background:#253b3eec;font-family:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer;
+@media (max-aspect-ratio:3/4){.screen{--harbor-view:url("harbor-portrait.webp")}}
+.screen:not([data-room])::after{background:linear-gradient(180deg,#17364133,transparent 17%,transparent 69%,#152d3570)}
+.masthead{gap:9px;top:max(22px,env(safe-area-inset-top))}
+.masthead strong{color:white;font:800 18px/1 system-ui,sans-serif;letter-spacing:.1em;text-shadow:0 1px 8px #253841}
+.masthead .port-mark{display:grid;place-items:center;background:var(--signal);color:var(--ink);border-radius:1px 10px 1px 10px;font:bold 31px/1 Arial;width:34px;height:32px;letter-spacing:0;transform:skewX(-9deg)}
+.guide-open,.quay-info,.shore-controls,#shore-pad,#nav-open,#speedometer{position:absolute;z-index:2}
+.guide-open,.shore-controls button,.room-keys button{
+  min-height:44px;padding:9px 13px;border:1px solid #b7c8c4aa;background:#20383eee;color:#fff8df;border-radius:4px;
+  font:600 12px/1.4 system-ui,sans-serif;cursor:pointer;touch-action:manipulation
 }
-.guide-open {display:flex;align-items:center;gap:8px;right:max(var(--edge),env(safe-area-inset-right));top:max(23px,env(safe-area-inset-top))}
-.guide-open span {color:#f4d29a;font-size:20px}
-.guide-open kbd,.shore-controls kbd {font:500 11px system-ui,sans-serif;padding:2px 5px;border:1px solid currentColor;border-radius:3px;opacity:.83}
-.quay-info {left:max(var(--edge),env(safe-area-inset-left));bottom:max(34px,env(safe-area-inset-bottom));text-shadow:0 2px 12px #152528,0 1px 3px #293337;pointer-events:none}
-.quay-info p {margin:0 0 7px;font-size:12px;letter-spacing:.18em}
-.quay-info h1 {margin:0;font:500 clamp(30px,3.5vw,56px)/1.16 var(--serif);letter-spacing:.09em}
-#quay-route {margin:8px 0 0;letter-spacing:.05em}
-.shore-controls {display:flex;align-items:center;flex-wrap:wrap;gap:9px;justify-content:flex-end;max-width:60%;right:max(var(--edge),env(safe-area-inset-right));bottom:max(36px,env(safe-area-inset-bottom))}
-.shore-controls button:hover,.guide-open:hover,.room-keys button:hover {background:#385556}
-.screen button:focus-visible,.screen a:focus-visible {outline:3px solid #fdd794;outline-offset:3px}
-.move-tip {font-size:12px;text-shadow:0 1px 4px #152427;background:#1d323cb8;border-radius:4px;padding:9px 12px}
-.move-tip i {display:inline-block;height:11px;margin:0 7px;border-left:1px solid #eee7cf55;vertical-align:middle}
-#shore-pad {display:none;bottom:max(25px,env(safe-area-inset-bottom));left:max(21px,env(safe-area-inset-left));width:96px;height:96px;border-radius:50%;background:#20373891;border:1px solid #f9deb68f;touch-action:none;user-select:none}
-#shore-pad::before,#shore-pad::after {content:"";position:absolute;inset:50% 9%;height:1px;background:#f0e6cb45}
-#shore-pad::after {transform:rotate(90deg)}
-#shore-pad span {position:absolute;inset:31%;z-index:1;border:1px solid #eedcb3c9;border-radius:50%;background:#ced3bf9c;pointer-events:none}
-#film-note {top:auto;bottom:20px;right:var(--edge);text-shadow:0 1px 3px #1f3538}
-.street-message {top:86px;border-radius:5px;background:#213a3eef}
-.room-card {top:var(--edge);background:#273f40f0;border-radius:5px}
-.room-card h1,.book-head h1 {font:600 22px var(--serif)}
-.screen[data-room] :is(.masthead,.guide-open,.quay-info,.shore-controls,#shore-pad),
-.screen[data-preview] :is(.shore-controls,#shore-pad),
-.screen:not([data-state="settled"]) :is(.shore-controls,#shore-pad) {display:none}
-@media (pointer:coarse),(max-width:680px) {
-  #shore-pad {display:block}
-  .move-tip,.shore-controls kbd,.guide-open kbd {display:none}
-  .quay-info {bottom:max(135px,calc(110px + env(safe-area-inset-bottom)))}
-  .shore-controls {right:18px;bottom:max(35px,env(safe-area-inset-bottom));max-width:55%}
-  .masthead {gap:7px}
-  .masthead strong {font-size:17px}
-  .screen[data-preview] .quay-info {bottom:76px}
+.guide-open{right:max(var(--edge),env(safe-area-inset-right));top:max(19px,env(safe-area-inset-top));background:#f8f1d9;color:#20363c}
+.guide-open:hover,.shore-controls button:hover,.room-keys button:hover{border-color:var(--signal)}
+.screen button:focus-visible,.screen a:focus-visible{outline:3px solid #ffca41;outline-offset:3px}
+.guide-open kbd,.shore-controls kbd,.move-tip kbd{font:600 10px/1.4 system-ui;border:1px solid #9ca99e;border-radius:2px;padding:2px 4px}
+.quay-info{left:max(var(--edge),env(safe-area-inset-left));bottom:max(71px,env(safe-area-inset-bottom));text-shadow:0 2px 8px #152832;pointer-events:none}
+.quay-info p{margin:0 0 5px;font:600 12px/1.5 system-ui;letter-spacing:.08em}
+.quay-info h1{margin:0;font:900 clamp(27px,3.3vw,53px)/1.13 system-ui,sans-serif;letter-spacing:.05em}
+#quay-bearing{border-left:4px solid var(--signal);padding-left:8px}
+#rally-line,#quay-route{display:table;background:#1a343de6;padding:4px 8px;color:#ffdf87;margin:6px 0 0;font-variant-numeric:tabular-nums}
+.shore-controls{left:max(var(--edge),env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:calc(100% - 225px)}
+#shore-act,#shore-seat{background:var(--signal);color:var(--ink);border-color:var(--signal)}
+.move-tip{font:12px/1.5 system-ui;text-shadow:0 1px 4px #152427;background:#20363dbd;border-radius:3px;padding:7px 10px}
+.move-tip i{display:inline-block;border-left:1px solid #fff5;height:10px;margin:0 7px}
+#nav-open{width:133px;right:var(--edge);bottom:max(18px,env(safe-area-inset-bottom));padding:0;line-height:0;border:2px solid #f4e7c7;border-radius:3px;overflow:hidden;background:#123640;cursor:pointer}
+#nav-dial{width:100%;height:auto}
+#nav-open span{position:absolute;left:6px;top:8px;font:700 9px/1 monospace;color:white}
+#speedometer{right:var(--edge);bottom:122px;text-shadow:0 1px 4px #243d3e;font:600 11px system-ui}
+#speed-value{font:italic 800 28px/1 system-ui;font-variant-numeric:tabular-nums}
+#shore-pad{display:none;bottom:max(18px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));width:92px;height:92px;border:1.5px solid #f9deb6ba;border-radius:50%;background:#19323da6;touch-action:none;user-select:none}
+#shore-pad::before,#shore-pad::after{content:"";position:absolute;inset:50% 10%;height:1px;background:#f0e6cb55}
+#shore-pad::after{transform:rotate(90deg)}
+#shore-pad span{position:absolute;inset:30%;z-index:1;border:1px solid #ffde89;border-radius:50%;background:#efd27dba;pointer-events:none}
+#film-note{top:auto;bottom:16px;right:var(--edge);text-shadow:0 1px 3px #1f3538}
+.street-message{top:78px;border-radius:4px;border-color:#dbceae;background:#203941f5}
+.room-card{left:50%;top:auto;bottom:9%;transform:translateX(-50%);background:#17353ef3;border-radius:4px;padding:18px 24px}
+.screen[data-room] :is(.masthead,.guide-open,.quay-info,.shore-controls,#shore-pad,#nav-open,#speedometer),
+.screen[data-preview] :is(.shore-controls,#shore-pad,#nav-open,#speedometer),
+.screen:not([data-state="settled"]) :is(.shore-controls,#shore-pad,#nav-open,#speedometer){display:none}
+@media (pointer:coarse),(max-width:700px){
+  #shore-pad{display:block}
+  .move-tip,.shore-controls kbd,.guide-open kbd{display:none}
+  .masthead strong{font-size:16px}
+  .quay-info{bottom:max(120px,calc(110px + env(safe-area-inset-bottom)));max-width:85%}
+  .shore-controls{right:12px;left:auto;bottom:max(16px,env(safe-area-inset-bottom));max-width:calc(100% - 134px);justify-content:flex-end;gap:5px}
+  .shore-controls button{padding:7px 10px}
+  #nav-open{bottom:auto;top:max(77px,calc(61px + env(safe-area-inset-top)));width:83px;right:var(--edge)}
+  #speedometer{bottom:auto;top:max(143px,calc(128px + env(safe-area-inset-top)))}
+  .screen[data-preview] .quay-info{bottom:68px}
 }
-@media (max-height:450px) and (pointer:coarse) {
-  #shore-pad {width:72px;height:72px;bottom:12px}
-  .quay-info {bottom:96px}
-  .quay-info h1 {font-size:22px}
+@media (max-height:480px) and (pointer:coarse){
+  #shore-pad{width:68px;height:68px}.quay-info{bottom:88px}.quay-info h1{font-size:22px}
+  #nav-open{top:65px;width:65px}#speedometer{top:115px}
 }

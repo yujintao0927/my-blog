@@ -1,5 +1,5 @@
 function makeWheelsAudio() {
-  let context, motor, engineLevel, surface, master;
+  let context, motor, windings, engineLevel, surface, master;
   let muted = false;
   let bumpAt = -1;
   let lastThump = 0;
@@ -13,14 +13,21 @@ function makeWheelsAudio() {
       master.connect(context.destination);
       const soft = context.createBiquadFilter();
       soft.type = 'lowpass';
-      soft.frequency.value = 470;
+      soft.frequency.value = 1450;
       engineLevel = context.createGain();
       engineLevel.gain.value = 0;
       motor = context.createOscillator();
-      motor.type = 'triangle';
-      motor.frequency.value = 52;
+      motor.type = 'sine';
+      motor.frequency.value = 72;
       motor.connect(soft).connect(engineLevel).connect(master);
       motor.start();
+      windings=context.createOscillator();
+      const harmonic=context.createGain();
+      harmonic.gain.value=.18;
+      windings.type='triangle';
+      windings.frequency.value=144;
+      windings.connect(harmonic).connect(soft);
+      windings.start();
       const texture = context.createBuffer(1,context.sampleRate,context.sampleRate);
       const samples = texture.getChannelData(0);
       for (let i = 0; i < samples.length; i++) samples[i] = Math.random()*2-1;
@@ -55,9 +62,12 @@ function makeWheelsAudio() {
   function render(driving, pose, throttle) {
     if (!context) return;
     const time = context.currentTime;
-    motor.frequency.setTargetAtTime(47+Math.min(9,pose.speed)*7+Math.abs(throttle)*12,time,.12);
-    engineLevel.gain.setTargetAtTime(driving ? .079+Math.abs(throttle)*.055 : 0,time,.09);
-    surface.gain.setTargetAtTime(driving ? Math.min(.23,pose.skid*.19+pose.speed*.008) : 0,time,.10);
+    const load=Math.abs(throttle);
+    const frequency=72+Math.min(25,pose.speed)*7.6+load*(pose.grounded?17:44);
+    motor.frequency.setTargetAtTime(frequency,time,.10);
+    windings.frequency.setTargetAtTime(2.012*frequency,time,.09);
+    engineLevel.gain.setTargetAtTime(driving ? Math.min(.15,pose.speed*.004+load*.063) : 0,time,.09);
+    surface.gain.setTargetAtTime(driving && pose.grounded ? Math.min(.27,pose.skid*.19+pose.speed*.008) : 0,time,.10);
     if (driving && pose.impact > .20 && pose.impact > lastThump+.115 && time-bumpAt>.18) {
       bumpAt=time;
       blip('sine',119,43,Math.min(.32,pose.impact*.16),.20);

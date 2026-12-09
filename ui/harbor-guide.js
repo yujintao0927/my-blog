@@ -1,52 +1,7 @@
-// The marker buttons and the printed chart share one projection.
-function harborChartPoint(x,z) { return [295+x*7.8,29+(z+44.4)*7.2]; }
-
-function drawHarborChart(map,visited,position) {
-  const canvas=document.querySelector('#street-map');
-  const ctx=canvas.getContext('2d');
-  ctx.save();
-  ctx.scale(canvas.width/590,canvas.height/434);
-  ctx.fillStyle='#a3bdb7';ctx.fillRect(0,0,590,434);
-  ctx.strokeStyle='#71988e';ctx.lineWidth=.7;
-  for (let z=10;z<434;z+=21) {
-    ctx.beginPath();
-    for (let x=0;x<=590;x+=5) {
-      const y=z+Math.sin(x*.023+z*.022)*1.6;
-      if (!x) ctx.moveTo(x,y);else ctx.lineTo(x,y);
-    }
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  harborShoreline.forEach(([x,z],i)=>{
-    const point=harborChartPoint(x,z);
-    if (!i) ctx.moveTo(...point);else ctx.lineTo(...point);
-  });
-  ctx.closePath();ctx.lineJoin='round';
-  for (const [size,color] of [[15,'#abc4b8'],[9,'#cccfb4'],[2,'#6d8273']]) {
-    ctx.lineWidth=size;ctx.strokeStyle=color;ctx.stroke();
-  }
-  ctx.fillStyle='#d1c7a9';ctx.fill();
-  function rect(bounds,color) {
-    ctx.fillStyle=color;
-    ctx.fillRect(...harborChartPoint(bounds.x1,bounds.z1),(bounds.x2-bounds.x1)*7.8,(bounds.z2-bounds.z1)*7.2);
-  }
-  for (const lane of map.lanes) rect(lane,'#f0e7ca');
-  for (const block of map.obstacles) rect(block,'#b1ae91');
-  for (const room of nightRooms) {
-    ctx.beginPath();ctx.arc(...harborChartPoint(room.x,room.z),3.7,0,Math.PI*2);
-    ctx.fillStyle=visited.includes(room.name)?'#a44b31':'#466254';ctx.fill();
-  }
-  ctx.beginPath();ctx.arc(...harborChartPoint(position.x,position.z),6,0,Math.PI*2);
-  ctx.fillStyle='#bb553c';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff2d5';ctx.stroke();
-  ctx.translate(545,50);
-  ctx.fillStyle='#405e58';ctx.font='500 17px serif';ctx.textAlign='center';ctx.fillText('N',0,-9);
-  ctx.beginPath();ctx.moveTo(0,-3);ctx.lineTo(5,17);ctx.lineTo(0,13);ctx.lineTo(-5,17);ctx.closePath();ctx.fill();
-  ctx.restore();
-}
+let drawHarborChart;
 
 (() => {
   const book=document.querySelector('#street-book');
-  const screen=document.querySelector('.screen');
   const catalog=harborGuideCatalog;
   let pageVersion=0;
   let reading;
@@ -74,28 +29,11 @@ function drawHarborChart(map,visited,position) {
   const frame=add(book,'div','','guide-layout');
   const chart=add(frame,'section','','guide-chart');
   const map=document.querySelector('#street-map');
-  const chartFace=add(chart,'div','','guide-survey');
-  chartFace.append(map);
-  for (const [id,label,side] of [['profile','拱窗','left'],['articles','阅览室','right'],['projects','放映间','left'],['notes','邮舍','left']]) {
-    const place=harborDestinations[id];
-    const room=nightRooms.find(item=>item.id===place.roomId);
-    const marker=button(chartFace,label,()=>walkTo(place.roomId),'guide-marker '+side);
-    marker.setAttribute('aria-label','沿岸前往'+place.name);
-    const [x,y]=harborChartPoint(room.x,room.z);
-    marker.style.left=x/590*100+'%';marker.style.top=y/434*100+'%';
-  }
-  chart.append(document.querySelector('#book-progress'));
-  const visits=add(chart,'details','','guide-visits');
-  add(visits,'summary','到访记录');
-  for (const id of ['book-visits','book-discoveries']) {
-    const node=document.getElementById(id);
-    if (node.previousElementSibling?.tagName==='H2') visits.append(node.previousElementSibling);
-    visits.append(node);
-  }
+  drawHarborChart=createIslandChart(chart,map,walkTo);
   const panel=add(frame,'section','','guide-panel');
   panel.tabIndex=-1;
   panel.setAttribute('aria-label','港口目录');
-  document.querySelector('#book-title').textContent='港口导览';
+  document.querySelector('#book-title').textContent='群岛领航图';
   function reset(reader,focus) {
     reading?.abort();
     reading=null;
@@ -106,12 +44,6 @@ function drawHarborChart(map,visited,position) {
     book.scrollTop=0;
     if (focus) panel.focus({preventScroll:true});
     return ++pageVersion;
-  }
-  function showRoute(parent,id) {
-    const destination=harborDestinations[id];
-    if (!destination.roomId || screen.dataset.preview==='true' || screen.dataset.room) return;
-    const route=button(parent,'沿岸前往',()=>walkTo(destination.roomId),'guide-route');
-    route.setAttribute('aria-label','沿岸前往'+destination.name);
   }
   function walkTo(roomId) {
     window.dispatchEvent(new CustomEvent('harbor-walk-to',{detail:{roomId}}));
@@ -136,9 +68,7 @@ function drawHarborChart(map,visited,position) {
     const place=harborDestinations[id];
     const stop=add(parent,'div','','guide-stop');
     const open=button(stop,'',()=>id==='profile'?profile():sectionPage(id,1),'guide-stop-name');
-    add(open,'small',place.subject);
-    add(open,'strong',place.name);
-    showRoute(stop,id);
+    add(open,'strong',place.subject);
     if (items.length) {
       const picks=add(stop,'div','','guide-picks');
       for (const card of items) cardRow(picks,card,id,overview);
@@ -148,10 +78,10 @@ function drawHarborChart(map,visited,position) {
 
   async function overview(focus=true) {
     const version=reset(false,focus);
-    const heading=add(panel,'h2','沿岸去处');
+    const heading=add(panel,'h2','博客目录');
     if (catalog.offline) add(heading,'small','离线示例');
     const stops=add(panel,'nav','','guide-stops');
-    stops.setAttribute('aria-label','博客栏目与地点');
+    stops.setAttribute('aria-label','博客栏目');
     row(stops,'profile');
     const loading=status(panel,'正在读取港口目录…');
     try {
@@ -171,7 +101,7 @@ function drawHarborChart(map,visited,position) {
   }
   function leaf(back,heading,caption) {
     const version=reset(true,true);
-    button(panel,'‹  '+(back===overview?'港口导览':'返回目录'),back,'guide-back');
+    button(panel,'‹  '+(back===overview?'群岛领航图':'返回目录'),back,'guide-back');
     add(panel,'h2',heading);
     if (caption) add(panel,'p',caption,'guide-caption');
     return version;
@@ -181,14 +111,13 @@ function drawHarborChart(map,visited,position) {
     button(panel,'重试',retry,'guide-back');
   }
   async function profile() {
-    const version=leaf(overview,'作者简介','拱窗工作间');
+    const version=leaf(overview,'作者简介',catalog.offline?'离线示例':'');
     const loading=status(panel,'正在读取作者资料…');
     reading=new AbortController();
     try {
       const data=await readWorkshopProfile(location.protocol,fetch,reading.signal);
       if (version!==pageVersion) return;
       loading.remove();
-      if (data.sample) add(panel,'small','离线示例','guide-caption');
       if (data.nickname) add(panel,'h3',data.nickname);
       if (data.bio) add(panel,'p',data.bio);
       if (data.location) add(panel,'p',data.location,'guide-caption');
@@ -206,7 +135,7 @@ function drawHarborChart(map,visited,position) {
       }
       if (data.resume) add(panel,'a','下载简历').href=data.resume;
       if (!data.nickname && !data.bio && !data.location && !data.experiences.length && !data.contacts.length && !data.socialLinks.length && !data.resume) status(panel,'作者暂未公开资料。');
-      showRoute(panel,'profile');
+
     } catch {
       if (version!==pageVersion) return;
       loading.remove();
@@ -215,7 +144,7 @@ function drawHarborChart(map,visited,position) {
   }
   async function sectionPage(id,page) {
     const place=harborDestinations[id];
-    const version=leaf(overview,place.name,place.subject+(catalog.offline?' · 离线示例':''));
+    const version=leaf(overview,place.subject,catalog.offline?'离线示例':'');
     const loading=status(panel,'正在读取目录…');
     try {
       const {items,more}=await catalog.list(id,page);

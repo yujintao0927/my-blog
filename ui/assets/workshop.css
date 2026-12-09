@@ -1,4 +1,4 @@
-.screen[data-room="workshop-room"] {
+.screen[data-room="island-voyage"] {
   --shell: #fbf3df;
   --brass: #dcc394;
   --glass: #162626db;
@@ -6,11 +6,11 @@
   --inset-x: clamp(18px, 3.4vw, 56px);
   --inset-y: clamp(18px, 4vh, 42px);
 }
-.screen[data-room="workshop-room"]::after {
+.screen[data-room="island-voyage"]::after {
   background: linear-gradient(180deg, #10191e57, transparent 22%, transparent 77%, #0f161b65),
     radial-gradient(ellipse at 50% 45%, transparent 51%, #17252c48 106%);
 }
-.screen[data-room="workshop-room"]::before {
+.screen[data-room="island-voyage"]::before {
   content: "";
   position: absolute;
   z-index: 3;
@@ -20,7 +20,7 @@
   animation: workshop-threshold .55s ease-out both;
 }
 @keyframes workshop-threshold { to { opacity: 0; } }
-.screen[data-room="workshop-room"] .masthead { display: none; }
+.screen[data-room="island-voyage"] .masthead { display: none; }
 #workshop-controls {
   position: absolute;
   z-index: 2;
@@ -128,7 +128,7 @@
   border-color: #f1dcb0;
   background: #334543;
 }
-.screen[data-room="workshop-room"] :is(button,a,.workshop-copy):focus-visible {
+.screen[data-room="island-voyage"] :is(button,a,.workshop-copy):focus-visible {
   outline: 2px solid #ffe2a3;
   outline-offset: 3px;
 }
@@ -257,7 +257,7 @@
 .workshop-profile button:disabled { opacity: .45; cursor: default; }
 .workshop-profile a { text-underline-offset: .22em; }
 .workshop-profile :is(button:enabled,a):hover { color: #884e31; }
-.screen[data-room="workshop-room"] .workshop-profile :is(button,a,.workshop-copy):focus-visible {
+.screen[data-room="island-voyage"] .workshop-profile :is(button,a,.workshop-copy):focus-visible {
   outline-color: #4c725d;
 }
 .workshop-pages { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
@@ -372,7 +372,7 @@
   .workshop-keyboard, #workshop-leave { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .screen[data-room="workshop-room"]::before { display: none; }
+  .screen[data-room="island-voyage"]::before { display: none; }
   .workshop-spread { animation: none; }
   .workshop-interact, .workshop-touch button { transition: none; }
 }

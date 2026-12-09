@@ -22,26 +22,27 @@ test('the guide respects configured ordering, visibility and section type bounda
   assert.equal(homeSections[1].items.length,0);
 });
 
-test('guide and film lever share concurrent public requests and recover from server failure',async()=>{
+test('concurrent catalogue openings share site settings and can retry after a server failure',async()=>{
   let attempts=0;
   const catalog=create('https:',async path=>{
-    assert.equal(path,'/api/v1/contents?type=project&featured=true&sort=featuredOrder&pageSize=100&page=1');
+    assert.equal(path,'/api/v1/site');
     if (++attempts===1) return {ok:false,status:503};
-    return response({items:[{...note,type:'project'}]});
+    return response({homeSections:[{id:'notes',enabled:true,items:[note]}]});
   });
-  const first=await Promise.allSettled([catalog.featured(),catalog.featured()]);
+  const first=await Promise.allSettled([catalog.site(),catalog.site()]);
   assert.equal(attempts,1);
   assert.ok(first.every(result=>result.status==='rejected'));
-  assert.equal((await catalog.featured())[0].title,'第一封');
+  assert.equal((await catalog.site()).homeSections[0].items[0].id,note.id);
 });
 
-test('the screening follows featured order beyond the first page of published projects',async()=>{
-  const project=i=>({id:'p'+i,type:'project'});
-  const catalog=create('https:',async path=>response({items:path.endsWith('page=1') ?
-    Array.from({length:100},(_,i)=>project(i)) : [project(100)]},{total:101}));
-  const items=await catalog.featured();
-  assert.equal(items.length,101);
-  assert.equal(items[100].id,'p100');
+test('featured reading preserves the server order on the next page',async()=>{
+  const catalog=create('https:',async path=>{
+    assert.equal(path,'/api/v1/contents?featured=true&sort=featuredOrder&page=2&pageSize=12');
+    return response({items:[note,{id:'p1',type:'project'}]},{total:14});
+  });
+  const {items,more}=await catalog.list('featured',2);
+  assert.deepEqual(Array.from(items,row=>row.id),['n1','p1']);
+  assert.equal(more,false);
 });
 
 test('a protected reading carries the same-origin credential only to its own content endpoint',async()=>{

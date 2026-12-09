@@ -1,124 +1,160 @@
-const { test, before } = require('node:test');
-const assert = require('node:assert/strict');
-const { readFileSync, existsSync } = require('node:fs');
-const { join } = require('node:path');
-const { runInThisContext } = require('node:vm');
-
-const root = join(__dirname, '..');
-function read(file) {
-  const path = join(root, file);
-  assert.ok(existsSync(path), file + ' should be available in the standalone prototype');
-  return readFileSync(path, 'utf8');
-}
-function map() {
-  return runInThisContext(read('map.js') + '\ncreateNightMap()');
-}
-
-test('the main street reaches its end and the junction leads into both side streets', () => {
-  const layout = map();
-  for (const [x, z] of [[0, 4.7], [0, -13], [-12, -13], [13, -13], [0, -29]]) {
-    assert.ok(layout.canStand(x, z, .20), `accessible at ${x}, ${z}`);
-  }
-  assert.ok(!layout.canStand(3.3, -7, .20));
-  assert.ok(!layout.canStand(-3.3, -7, .20));
-  assert.ok(!layout.canStand(14, -5, .20));
-  assert.ok(!layout.canStand(0, -46, .20));
-  assert.ok(!layout.canStand(1.6, 2.6, .20));
-});
-
-let R;
-let createDrive;
-let layout;
-function go(drive, seconds, input = {}) {
-  for (let i = 0; i < Math.round(seconds * 120); i++) drive.step(1 / 120, input);
-}
-before(async () => {
-  const library = join(root, 'vendor', 'rapier.js');
-  if (!existsSync(library) || !existsSync(join(root, 'drive.js'))) return;
-  R = runInThisContext(read('vendor/rapier.js') + '\nRAPIER');
+const {test,before}=require('node:test');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {runInThisContext,runInNewContext}=require('node:vm');
+const source=name=>readFileSync(join(__dirname,'..',name+'.js'),'utf8');
+let R,map,createDrive;
+before(async()=>{
+  R=runInThisContext(source('vendor/rapier')+'\nRAPIER');
   await R.init();
-  createDrive = runInThisContext(read('drive.js') + '\ncreateNightDrive');
-  layout = map();
+  map=runInThisContext(source('neighborhood-data')+'\n'+source('map')+'\ncreateNightMap()');
+  createDrive=runInThisContext(source('drive')+'\ncreateNightDrive');
 });
-
-function drive() {
-  assert.ok(createDrive, 'The physical vehicle controller should be available.');
-  return createDrive(R, layout);
+function simulate(d,seconds,controls) {
+  for(let i=0;i<Math.round(seconds*120);i++)d.step(1/120,controls);
+  return d.pose;
 }
-
-test('the car accelerates up the lane, brakes, and backs up', () => {
-  const car = drive();
-  go(car, .65);
-  const start = car.pose.z;
-  go(car, 1.0, {throttle: 1});
-  assert.ok(car.pose.z < start - 1.3, JSON.stringify(car.pose));
-  const fast = car.pose.speed;
-  assert.ok(fast > 2);
-  go(car, .5, {brake: true});
-  assert.ok(car.pose.speed < fast * .35);
-  const stop = car.pose.z;
-  go(car, .95, {throttle: -1});
-  assert.ok(car.pose.z > stop + .8);
+test('the buggy accelerates, stops and backs up through its parking position',()=>{
+  const d=createDrive(R,map);
+  const start={...d.pose};
+  assert.ok(start.grounded);
+  simulate(d,.8,{throttle:1});
+  assert.ok(d.pose.z < start.z-2 && d.pose.speed>6);
+  simulate(d,.9,{brake:true});
+  assert.ok(d.pose.speed<.3);
+  const stop=d.pose.z;
+  simulate(d,1.3,{throttle:-1});
+  assert.ok(d.pose.z>stop+2);
 });
-
-test('front steering tracks the direction of travel and the chassis stops at a wall', () => {
-  const car = drive();
-  car.place(0, -13.3, Math.PI);
-  go(car, .7);
-  go(car, .77, {throttle: 1, steer: -1});
-  assert.ok(car.pose.x < -.30, JSON.stringify(car.pose));
-  car.place(0, -37.2, Math.PI);
-  go(car, 2.0, {throttle: 1, boost: true});
-  assert.ok(car.pose.z > -41.06 && car.pose.speed < .10, JSON.stringify(car.pose));
-});
-
-test('braking after a boost keeps the chassis low and stops the car', () => {
-  const car = drive();
-  go(car, 1.4, {throttle: 1, boost: true});
-  assert.ok(car.pose.speed > 8.0);
-  let roofHeight = 0;
-  for (let i = 0; i < 108; i++) {
-    car.step(1/120, {brake: true});
-    roofHeight = Math.max(roofHeight, car.pose.y);
+test('a driver can steer in either direction and contact a real building wall',()=>{
+  const d=createDrive(R,map);
+  for (const side of [-1,1]) {
+    d.place(0,0,Math.PI);
+    simulate(d,.6,{parked:true});
+    simulate(d,.62,{throttle:1,steer:side});
+    assert.ok(side*d.pose.x>.20);
   }
-  assert.ok(roofHeight < .48 && car.pose.speed < .36,
-    JSON.stringify({roofHeight, speed:car.pose.speed}));
+  const b=map.walls.find(w=>w.building);
+  const sx=Math.sin(b.yaw),cz=Math.cos(b.yaw),distance=b.d/2+4.4;
+  d.place(b.x+sx*distance,b.z+cz*distance,b.yaw+Math.PI);
+  simulate(d,.7,{parked:true});
+  simulate(d,1.3,{throttle:1});
+  const front=(d.pose.x-b.x)*sx+(d.pose.z-b.z)*cz;
+  assert.ok(front>b.d/2+.55 && front<b.d/2+1.4,JSON.stringify(d.pose));
 });
-
-test('the bumper transfers momentum to a loose crate and reset restores its place', () => {
-  const car = drive();
-  const first = car.props[0].spawn;
-  car.place(first.x + 3.7, first.z, -Math.PI / 2);
-  go(car, 1.7, {throttle: 1});
-  const after = car.props[0].body.translation();
-  assert.ok(after.x < first.x - .30, JSON.stringify(after));
-  car.reset();
-  const restored = car.props[0].body.translation();
-  assert.ok(Math.abs(restored.x - first.x) < .001 && Math.abs(restored.z - first.z) < .001);
+test('braking holds an unattended buggy on a steep ridge until the driver returns',()=>{
+  const d=createDrive(R,map);
+  d.place(-74,-90,Math.PI/2);
+  simulate(d,1.4,{parked:true});
+  const start={...d.pose};
+  assert.ok(start.y>10 && start.grounded);
+  simulate(d,12,{parked:true});
+  assert.ok(Math.hypot(d.pose.x-start.x,d.pose.z-start.z)<.01);
+  simulate(d,.9,{throttle:1});
+  assert.ok(d.pose.speed>3);
 });
-
-function followRoute(car,route) {
-  for (const [x,z] of route) {
-    const distance=()=>Math.hypot(x-car.pose.x,z-car.pose.z);
-    for(let i=0;i<1_700 && distance()>=.95;i++){
-      const p=car.pose;
-      const difference=Math.atan2(x-p.x,z-p.z)-p.yaw;
-      const turn=Math.atan2(Math.sin(difference),Math.cos(difference));
-      car.step(1/120,{
-        throttle:p.speed<(Math.abs(turn)>.27?1.95:3.70)?1:0,
-        steer:-Math.max(-1,Math.min(1,turn*3.4))
-      });
+test('driving onto the timber jump launches all four wheels, then the buggy lands on the runout',()=>{
+  const d=createDrive(R,map);
+  const ramp=map.ramps.find(r=>r.id==='launch-ramp');
+  const sx=Math.sin(ramp.yaw),cz=Math.cos(ramp.yaw);
+  d.place(ramp.x-sx*(ramp.d/2+7),ramp.z-cz*(ramp.d/2+7),ramp.yaw);
+  simulate(d,.7,{parked:true});
+  let airtime=0,gap=0,landed=false;
+  for(let i=0;i<450;i++){
+    d.step(1/120,{throttle:1,boost:true});
+    if(!d.pose.grounded) {
+      airtime+=1/120;
+      gap=Math.max(gap,d.pose.y-d.pose.groundY);
+    } else if(airtime>.2) landed=true;
+  }
+  assert.ok(airtime>.45 && gap>1.2 && landed,JSON.stringify({airtime,gap,landed}));
+  assert.ok(d.pose.upY>.5 && d.pose.speed>9);
+});
+test('the red suspension bridge connects its two islands under real wheel contact',()=>{
+  const d=createDrive(R,map);
+  const bridge=map.roads.find(r=>r.id==='redspan');
+  const [a,b]=bridge.points,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+  d.place(a[0],a[1],Math.atan2(dx,dz));
+  simulate(d,.8,{parked:true});
+  let seaFrames=0,contacts=0;
+  for(let i=0;i<850;i++){
+    d.step(1/120,{throttle:d.pose.speed<8?1:0});
+    if(map.islandAt(d.pose.x,d.pose.z)<0){
+      seaFrames++;
+      if(d.pose.grounded)contacts++;
     }
-    assert.ok(distance()<.95,`Reached ${x},${z} from the adjacent street`);
+    if((d.pose.x-a[0])*dx/len+(d.pose.z-a[1])*dz/len>len+1)break;
   }
-}
-
-test('a car can make each turn at the crossroads from the starting street', () => {
-  for (const side of [-1,1]) followRoute(drive(),[[0,-7.9],[0,-11.4],[side*2.2,-13],[side*5.8,-13],[side*12,-13]]);
+  assert.ok(seaFrames>100 && contacts>seaFrames*.85);
+  assert.equal(map.islandAt(d.pose.x,d.pose.z),1);
+});
+test('falling into open water restores the most recent safe stop and leaves the cargo in place',()=>{
+  const d=createDrive(R,{...map,props:[{x:0,z:-4,w:.6,h:.4,d:.5}]});
+  d.place(52,-17,0);
+  simulate(d,2.1,{parked:true});
+  const safe={...d.pose};
+  const box=d.props[0].body;
+  box.setTranslation({x:2,y:.21,z:-4},true);
+  d.place(121,9,0);
+  simulate(d,1.1,{});
+  assert.ok(Math.hypot(d.pose.x-safe.x,d.pose.z-safe.z)<1);
+  assert.ok(Math.abs(box.translation().x-2)<.03);
+  d.recover();
+  assert.ok(Math.abs(box.translation().x-2)<.03);
+  d.reset();
+  assert.ok(Math.abs(box.translation().x)<.01);
+});
+test('the shipped renderer and physical tyres paint the road only during an actual skid',()=>{
+  const T=runInThisContext(source('vendor/three')+'\nTHREE');
+  const build=runInThisContext(source('visitor')+'\n'+source('car')+'\nbuildStreetCar');
+  const scene=new T.Scene(),d=createDrive(R,map),car=build(T,scene,d);
+  simulate(d,.6,{throttle:1});
+  car.render({parked:false});
+  const tracks=scene.children.find(n=>n.isMesh && n.material.polygonOffset);
+  assert.equal(tracks.geometry.drawRange.count,0);
+  for(let i=0;i<60;i++){
+    d.step(1/120,{steer:1,brake:true});
+    car.render({parked:false,brake:true});
+  }
+  assert.ok(tracks.geometry.drawRange.count>=12);
+  const data=tracks.geometry.attributes.position.array;
+  assert.ok(Math.abs(data[1]-map.heightAt(data[0],data[2]))<.1);
 });
 
-test('the car can drive through the kiln bypass, over the bridge and back via the west lane', () => {
-  followRoute(drive(),[[0,-7.9],[0,-11.4],[2.2,-13],[13,-13],[15.1,-13.8],[16.8,-16.3],
-    [16.05,-23.8],[14.1,-26.3],[12.55,-29.7],[12.55,-38],[10.3,-39.5],[0,-39.5],
-    [-9,-39.5],[-10.63,-37.5],[-10.63,-22.5],[-10.7,-14.3],[-8.2,-13],[0,-13]]);
+test('the entire timed rally can be driven from the parking bay using steering, gas and brakes',()=>{
+  const T=runInNewContext(source('vendor/three')+'\nTHREE');
+  const makeRally=runInNewContext(source('island-rally')+'\ncreateIslandRally',{
+    document:{createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}
+  });
+  const d=createDrive(R,map);
+  const finishes=[];
+  const rally=makeRally(T,new T.Scene(),map,time=>finishes.push(time));
+  const course=[[-1.7,-5.5],[0,-7],[4,-7.6],[15,-9],[27,-10.65],[37,-12],[48,-11.4],
+    [51,-11],[57,-21],[64,-34],[78,-43],[94,-42],[101,-54],[96.8,-60.5],[95,-65],
+    [79,-78],[70,-78.3],[51,-78.8],[43,-79],[15,-79],[-10,-73],[-28,-65],[-38,-48],
+    [-31,-30],[-18,-18],[-7,-13]];
+  const gates=new Set();
+  let distance=0,waypoint=0;
+  for(let tick=0;tick<120*65 && waypoint<course.length && !finishes.length;tick++){
+    const [x,z]=course[waypoint];
+    const p=d.pose;
+    const dx=x-p.x,dz=z-p.z;
+    if(Math.hypot(dx,dz)<(waypoint===0?1:1.75)){waypoint++;continue;}
+    const angle=Math.atan2(dx,dz)-p.yaw;
+    const error=Math.atan2(Math.sin(angle),Math.cos(angle));
+    const target=Math.abs(error)>.65?3.2:Math.abs(error)>.25?5.6:9;
+    const previous={x:p.x,z:p.z};
+    d.step(1/120,{throttle:p.speed<target?1:0,brake:p.speed>target+1,
+      steer:-Math.max(-1,Math.min(1,error*2.2))});
+    const travelled=Math.hypot(previous.x-p.x,previous.z-p.z);
+    assert.ok(travelled<1,'no rescue or discontinuity along the route');
+    distance+=travelled;
+    rally.step(p,1/120);
+    gates.add(rally.index);
+  }
+  assert.equal(finishes.length,1);
+  assert.equal(gates.size,map.course.gates.length);
+  assert.ok(distance>300 && finishes[0]>25);
+  assert.ok(Math.abs(finishes[0]-rally.best)<.001);
 });

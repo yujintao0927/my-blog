@@ -1,6 +1,6 @@
 /* Each station is a moored light buoy. The plate seams and rivets are painted on
    the curved float, and the spars, ladders and guard rails are instanced. */
-function buildWorkshopInstruments(art,kit,scene) {
+function buildWorkshopInstruments(art,scene) {
   const {T,group,model,canvas,texture}=art;
   const geometryCache=new Map();
   function turned(profile,steps=56) {
@@ -99,6 +99,16 @@ function buildWorkshopInstruments(art,kit,scene) {
   const glass=new T.MeshStandardMaterial({color:'#fbe3a7',emissive:'#e89a49',emissiveIntensity:.56,
     transparent:true,opacity:.56,depthWrite:false,roughness:.17,metalness:.08});
   const lens=[];
+  const jewelGeometry=new T.SphereGeometry(1,9,7);
+  const jewelMaterial=new T.MeshBasicMaterial({color:'#fff0b7'});
+  const haze=canvas(96,96);
+  const falloff=haze.createRadialGradient(48,48,0,48,48,47);
+  falloff.addColorStop(0,'rgba(255,184,102,.42)');
+  falloff.addColorStop(1,'rgba(0,0,0,0)');
+  haze.fillStyle=falloff;
+  haze.fillRect(0,0,96,96);
+  const haloMaterial=new T.SpriteMaterial({map:texture(haze),transparent:true,
+    opacity:.60,depthWrite:false,blending:T.AdditiveBlending});
   for(let i=0;i<9;i++){
     const y=2.255+i*.040;
     lens.push([.148,y],[.181,y+.006],[.161,y+.036]);
@@ -152,10 +162,14 @@ function buildWorkshopInstruments(art,kit,scene) {
       [.247,2.166],[.207,2.191],[.19,2.209]],paint);
     shell([[.181,2.188],[.220,2.200],[.219,2.228],[.177,2.245],[.162,2.257]],brass);
     shell(lens,glass);
-    const jewel=kit.oval(mount,art.ink('#fff0b7'),0,2.425,0,.097,.133,.097);
+    const jewel=model(mount,jewelGeometry,jewelMaterial,0,2.425,0);
+    jewel.scale.set(.097,.133,.097);
     shell([[.178,2.602],[.219,2.615],[.224,2.656],[.233,2.668],[.246,2.681],
       [.24,2.7],[.172,2.737],[.061,index===1?2.872:2.773],[.01,index===1?2.88:2.776]],paint);
-    art.glow(mount,0,2.43,0,.98,.77,.60);
+    const halo=new T.Sprite(haloMaterial);
+    halo.position.set(0,2.43,0);
+    halo.scale.set(.98,.77,1);
+    mount.add(halo);
     return {data,mount,jewel,jewelSize:jewel.scale.clone()};
   });
 }

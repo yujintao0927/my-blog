@@ -1,17 +1,17 @@
 const harborDestinations = {
-  profile: {name:'拱窗工作间', subject:'作者简介', roomId:'workshop-room'},
-  projects: {name:'港口放映间', subject:'项目作品', roomId:'screen-room', type:'project'},
-  articles: {name:'楼上阅览室', subject:'长文章', roomId:'reading-room', type:'article'},
-  notes: {name:'河湾邮舍', subject:'短记录', roomId:'post-room', type:'note'},
-  featured: {name:'本期精选', subject:'精选内容'}
+  profile: {subject:'作者简介'},
+  projects: {subject:'项目作品',type:'project'},
+  articles: {subject:'长文章',type:'article'},
+  notes: {subject:'短记录',type:'note'},
+  featured: {subject:'精选内容'}
 };
 
 function createHarborCatalog(protocol, request) {
   const offline=protocol==='file:';
   const sampleRows=[
     ['project','纸舟与航标','让一张折纸在海湾里留下航迹。','船头所指的方向决定下一次转弯。靠近一座灯浮标，船上的手记便可以翻到对应的那一页。'],
-    ['article','拱窗里的海面','一间工作室，窗前有三个航标。','从港口的第一扇门出发，视线越过低处的窗台。远处的灯比眼前的水更早告诉旅人该往哪里去。'],
-    ['note','收船时','风铃响过，纸舟在窗前绕了一个圈。','天色还亮着。收船的时候，一道尾浪慢慢追上了码头边的浮子。']
+    ['article','从潮门埠出发','在码头认出海上的三个航标。','傍晚从木栈桥上解缆。驶过第一座灯浮标时，回头还能望见发车工棚，第二座灯已经在水面另一边亮了起来。'],
+    ['note','收船时','纸舟在防波堤边绕了一个圈。','天色还亮着。收船的时候，一道尾浪慢慢追上了码头边的浮子。']
   ];
   const samples=sampleRows.map(([type,title,summary,bodyMarkdown])=>({
     id:'sample-'+type,slug:'sample-'+type,type,title,summary,bodyMarkdown,sample:true
@@ -51,21 +51,6 @@ function createHarborCatalog(protocol, request) {
     }))};
     return share('site',async()=>({homeSections:sectionRows((await api('/site')).data.homeSections)}));
   }
-  async function featured() {
-    if (offline) return samples.slice(0,1);
-    return share('featured-projects',async()=>{
-      const path='/contents?type=project&featured=true&sort=featuredOrder&pageSize=100&page=';
-      const first=await api(path+'1');
-      const projects=cards(first.data.items,'project');
-      const total=first.page?.total ?? projects.length;
-      for (let page=2;(page-1)*100<total;page++) {
-        const next=await api(path+page);
-        if (!next.data.items?.length) break;
-        projects.push(...cards(next.data.items,'project'));
-      }
-      return projects;
-    });
-  }
   async function list(section,page=1) {
     const {type}=harborDestinations[section];
     if (offline) return {items:samples.filter(item=>!type || item.type===type),more:false};
@@ -85,7 +70,7 @@ function createHarborCatalog(protocol, request) {
     });
     return (await api(endpoint+'/body',{signal})).data;
   }
-  return {site,featured,list,body,offline};
+  return {site,list,body,offline};
 }
 
 const harborGuideCatalog=createHarborCatalog(location.protocol,(...args)=>fetch(...args));

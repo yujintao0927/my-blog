@@ -20,7 +20,7 @@
 
 ## 来源与协作
 
-- 功能以 [backend/README.md](../backend/README.md) 的 16 章为准；设计以 [UI 交接](../ui/FRONTEND-HANDOFF.md)、[规格](../ui/design-spec.md) 及已批准截图为准。原型局部规则不因本目录存在而改变。
+- 功能以 [backend/README.md](../backend/README.md) 的 16 章为准；此目录的历史设计依据见 [旧版 UI 交接](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/FRONTEND-HANDOFF.md)及[规格](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/design-spec.md)。本轮 UI 项目见 [陶釉旧街](../ui/README.md)。
 - API PR #3 的 `84d5dd0832cda5ccadababa0ef0dc895e3d9962a:backend/api/README.md` 已在主线 `7477de3` 合并，当前来源为 `backend/api/README.md`；它仍是契约草案，不称业务 API 已实现，关注其第 10 节待定项。
 - 不把示例个人介绍、文章、照片或项目作为用户真实经历；不增加独立相册、视频上传、评论、访客账号、付费或正文搜索。
 - 保留其他工作区及用户改动。选择性提交本任务文件，执行必要类型检查、行为测试及构建；文档检查不等于功能测试。

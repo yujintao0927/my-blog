@@ -10,8 +10,8 @@
 | --- | --- | --- |
 | 当前主线 | `30aa23ae897e3b6f42a8f90c13741d8dfd9d04b6`，已合并需求 PR #1 与 UI PR #2 | 本文读取基线；后续实现前检查漂移 |
 | 业务需求 | [backend/README.md](../backend/README.md)，需求原始版本 `29e4c2ff81b82a99cd0c7a1251180cec711ec435`，合并提交 `819c05f7f5592dacea874bdaa42ad42e4e52658b` | 已确认功能；全部 16 章映射见第 10 节 |
-| 首页与设计 | [交接](../ui/FRONTEND-HANDOFF.md)、[规格](../ui/design-spec.md)、[联调差距](../ui/frontend-integration.md)、[已批准截图](../ui/desktop-prototype/review/desktop.png) | 已批准桌面首页与演示浏览；其他正式页面和管理流程未批准 |
-| 原型实物 | [局部规则](../ui/desktop-prototype/AGENTS.md)、[说明](../ui/desktop-prototype/README.md)、[历史 QA](../ui/desktop-prototype/design-qa.md)、`src/` 与 `tests/`；核心交互提交 `62ad08d` | 可复用视觉、交互经验；不是业务契约或全站验收 |
+| 首页与设计 | [交接](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/FRONTEND-HANDOFF.md)、[规格](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/design-spec.md)、[联调差距](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/frontend-integration.md)、[已批准截图](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/desktop-prototype/review/desktop.png) | 已批准桌面首页与演示浏览；其他正式页面和管理流程未批准 |
+| 原型实物 | [局部规则](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/desktop-prototype/AGENTS.md)、[说明](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/desktop-prototype/README.md)、[历史 QA](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/desktop-prototype/design-qa.md)、`src/` 与 `tests/`；核心交互提交 `62ad08d` | 可复用视觉、交互经验；不是业务契约或全站验收 |
 | API 规划参考 | [PR #3](https://github.com/yujintao0927/my-blog/pull/3)，分支 `yujintao0927/API-Doc`，固定提交 [84d5dd0832cda5ccadababa0ef0dc895e3d9962a](https://github.com/yujintao0927/my-blog/blob/84d5dd0832cda5ccadababa0ef0dc895e3d9962a/backend/api/README.md) | 未合并、未定稿；仅参考，不代表 API 已实现或已批准 |
 
 API 文档从独立工作树 `D:/orca/workspaces/my-blog/API-Doc` 对应提交只读读取，未切分支、未复制为正式契约、未自行合入。复核命令：`git show 84d5dd0832cda5ccadababa0ef0dc895e3d9962a:backend/api/README.md`。本文所有 API 示例均指该草案；方法、字段、错误码、并发与认证技术仍待前后端确认，特别是草案第 10 节。
@@ -284,7 +284,7 @@ API草案推荐同源 HttpOnly、Secure Cookie，与业务 API 或同源反向�
 
 ### 9.2 视觉与可访问性
 
-首页以已批准 [desktop.png](../ui/desktop-prototype/review/desktop.png) 及实际CSS为基准：物件相对位置、笔记本／电脑文字热区、低饱和配色、系统字体气质、正文可读性、首尾禁用与焦点恢复一致；不得使用历史高饱和参考替换。优化素材前后在同视口并排检查，记录字体／加载环境，允许真实内容长度差异但不能遮挡入口。
+首页以已批准 [desktop.png](https://github.com/yujintao0927/my-blog/blob/fe20bb302e5441ae94ea0276b8a9b9ad771e9fb4/ui/desktop-prototype/review/desktop.png) 及实际CSS为基准：物件相对位置、笔记本／电脑文字热区、低饱和配色、系统字体气质、正文可读性、首尾禁用与焦点恢复一致；不得使用历史高饱和参考替换。优化素材前后在同视口并排检查，记录字体／加载环境，允许真实内容长度差异但不能遮挡入口。
 
 新增阅读／密码／专题／管理页面在用户明确审核其设计后实现，并按批准稿验收，不能拿首页截图证明其他页面通过。各指定宽度、手机触屏、键盘、读屏、减少动效、200%缩放、长标题／代码／缺图／错误状态均记录结果；固定内容截图和行为状态证据分开，截图不是授权或权限测试。
 

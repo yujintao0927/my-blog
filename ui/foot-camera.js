@@ -2,7 +2,7 @@ function createFootCamera() {
   let yaw = 0;
   let heldYaw = null;
 
-  function update({x,z}, dt) {
+  function streetYaw({x,z}) {
     // Hold a common bearing down the main street. Open the view into each wing
     // only after the visitor has crossed the mouth of the side street.
     const mainJunction = z > -18.55 && z < -8.15;
@@ -10,7 +10,11 @@ function createFootCamera() {
     const amount = mainJunction ? Math.max(0, Math.min(1, (Math.abs(x) - 2.15) / 4.35)) :
       outerCourt ? Math.max(0, Math.min(1, (Math.abs(x) - 13.4) / 4.05)) : 0;
     const turn = amount * amount * (3 - 2 * amount);
-    const target = -Math.sign(x) * turn * 1.27;
+    return -Math.sign(x) * turn * 1.27;
+  }
+
+  function update(pose, dt) {
+    const target = streetYaw(pose);
     yaw += (target - yaw) * -Math.expm1(-3.4 * dt);
   }
 
@@ -37,8 +41,8 @@ function createFootCamera() {
   }
 
   function release() { heldYaw = null; }
-  function reset() {
-    yaw = 0;
+  function reset(pose) {
+    yaw = pose ? streetYaw(pose) : 0;
     release();
   }
 

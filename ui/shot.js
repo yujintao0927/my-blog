@@ -277,7 +277,7 @@
     if (!transfer.entering && fraction>=.53 && mode==='car') {
       walk.place(transfer.x,transfer.z,transfer.yaw);
       mode='foot';
-      footCamera.release();
+      footCamera.reset(walk.pose);
       footView=true;
     }
     if (fraction>=1) {

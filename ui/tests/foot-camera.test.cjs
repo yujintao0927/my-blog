@@ -45,3 +45,15 @@ test('held input keeps its direction through a camera turn while a new press fol
   const forward=camera.input(0,-1);
   assert.ok(forward.x>.93 && forward.z<0);
 });
+
+test('starting to walk at a new location immediately uses that street’s bearing', () => {
+  const camera = footCamera();
+  camera.update({x:-8,z:-13}, 1);
+  assert.ok(camera.input(0,-1).x < -.93);
+
+  const exit = {x:8,z:-13};
+  camera.reset(exit);
+  assert.ok(camera.frame(exit,0).eye.x < 3);
+  const firstMove = camera.input(0,-1);
+  assert.ok(firstMove.x > .93 && firstMove.z < 0);
+});

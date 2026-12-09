@@ -29,6 +29,8 @@ npm run dev
 
 macOS 使用系统 SF Pro 和苹方，其他系统使用本机字体回退。项目不打包 Apple 字体文件。
 
+个人资料的所在地可以选择省、市、区县，也可以通过「其他地区」保留原有地点或输入境外地点。头像和 PDF 简历可拖入上传区，也可选择已有文件。填写社交网址时会自动识别站点，加载站点图标失败时显示内置平台图标或通用图标。省市区数据和内置平台图标分别来自 [Vant Area Data](https://www.npmjs.com/package/@vant/area-data) 和 [Simple Icons](https://github.com/simple-icons/simple-icons)。
+
 ## 验证
 
 ```powershell

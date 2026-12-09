@@ -1,7 +1,7 @@
 import { planLabels, types } from './api.js';
 import { profilePage, settingsPage } from './settings.js';
 import { badge, button, check, collect, confirm, dialog, empty, entryRoute, errorBox, esc, getTitle, icon, input, label, loading, opts, pageHead,
-  pagination, pathId, sizeText, textDate, timeValue, toast, typeOptions, withPublicConfirmation } from './ui.js';
+  pagination, pathId, sizeText, textDate, timeValue, toast, typeOptions, validateUpload, withPublicConfirmation } from './ui.js';
 
 const labels = {
   schedules: ['发布计划', '查看定时发布状态、失败原因并重试。'],
@@ -305,14 +305,6 @@ function mediaFile(item) {
 
 function mediaThumbnail(item) {
   return item.variants?.find(variant => variant.name === 'thumbnail')?.url || mediaFile(item);
-}
-
-function validateUpload(file, policy) {
-  const allowed = policy?.allowedTypes || policy?.allowedMimeTypes;
-  if (file.type.startsWith('video/')) throw new Error('视频请使用外部链接。');
-  if (file.type && allowed?.length && !allowed.includes(file.type)) throw new Error('文件类型超出后端的上传范围。');
-  const maxSize = (file.type === 'application/pdf' ? policy?.maxPdfBytes : policy?.maxImageBytes) || policy?.maxBytes;
-  if (maxSize && file.size > maxSize) throw new Error('此类文件的大小上限为 ' + sizeText(maxSize) + '。');
 }
 
 async function media(context) {

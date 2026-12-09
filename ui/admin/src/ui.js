@@ -41,6 +41,14 @@ export const pathId = id => encodeURIComponent(id);
 export const sizeText = size => size == null ? '—' : size >= 1048576 ? `${(size / 1048576).toFixed(1)} MB` : `${(size / 1024).toFixed(0)} KB`;
 export const typeOptions = value => opts(types, value);
 
+export function validateUpload(file, policy) {
+  const allowed = policy?.allowedTypes || policy?.allowedMimeTypes;
+  if (file.type.startsWith('video/')) throw new Error('视频请使用外部链接。');
+  if (file.type && allowed?.length && !allowed.includes(file.type)) throw new Error('文件类型超出后端的上传范围。');
+  const maxSize = (file.type === 'application/pdf' ? policy?.maxPdfBytes : policy?.maxImageBytes) || policy?.maxBytes;
+  if (maxSize && file.size > maxSize) throw new Error('此类文件的大小上限为 ' + sizeText(maxSize) + '。');
+}
+
 export function pageHead(title, subtitle = '', action = '') {
   return `<header class="page-head"><div><h1>${esc(title)}</h1>${subtitle ? `<p>${esc(subtitle)}</p>` : ''}</div>${action}</header>`;
 }
@@ -133,12 +141,13 @@ export async function withPublicConfirmation(api, path, options) {
   }
 }
 
-export async function collect(api, path) {
+export async function collect(api, path, onFirstPage) {
   const items = [];
   let page = 1;
   let total;
   do {
     const response = await api(`${path}${path.includes('?') ? '&' : '?'}page=${page}&pageSize=100`);
+    if (page === 1) onFirstPage?.(response);
     const batch = response.data.items || [];
     items.push(...batch);
     total = batch.length ? response.page?.total : undefined;

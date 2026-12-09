@@ -104,6 +104,7 @@ svg { display: block; flex: 0 0 auto; }
 .main { padding: 32px 35px 37px; min-width: 0; }
 .nav-toggle { display: none !important; }
 .skip-link { position: fixed; z-index: 4; top: 6px; left: 6px; padding: 8px 12px; background: white; transform: translateY(-150%); }
+.skip-link:not(:focus) { clip-path: inset(50%); }
 .skip-link:focus { transform: none; }
 .page-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 0 0 24px; }
 .page-head h1 { font-size: clamp(27px, 3.1vw, 39px); line-height: 1.21; letter-spacing: -.052em; font-weight: 740; }
@@ -247,6 +248,41 @@ dialog::backdrop { background: #26355e46; backdrop-filter: blur(4px); }
 .editor-meta [data-editor-badges] { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .project-panel { margin-top: 15px; }
 .account-form { max-width: 520px; }
+.profile-location { display: grid; gap: 10px; padding: 10px 11px 13px; }
+.location-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.location-grid select, .profile-media-selected select { width: 100%; text-overflow: ellipsis; }
+.location-grid select:disabled { background-color: #f3f5fa; color: var(--muted); cursor: default; }
+.profile-avatar-section { display: grid; gap: 7px; }
+.profile-dropzone {
+  display: flex; align-items: center; gap: 10px; padding: 12px;
+  border: 1px dashed #a7b7e4; border-radius: 13px; background: #eff3ffaf;
+}
+.profile-dropzone.drop-active { border-style: solid; background: #e5ebff; }
+.profile-dropzone > div { flex: 1; min-width: 0; }
+.profile-dropzone strong, .profile-dropzone small { display: block; }
+.profile-dropzone strong { font-size: 12px; }
+.profile-dropzone small { margin-top: 2px; font-size: 11px; }
+.drop-symbol, .profile-avatar, .profile-site-icon {
+  display: grid; place-items: center; flex: 0 0 auto; color: #4e64ad; background: #e0e8fd;
+}
+.drop-symbol { width: 37px; height: 37px; border-radius: 10px; }
+.profile-avatar { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; }
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-media-selected { display: flex; align-items: end; gap: 8px; margin-top: 9px; }
+.profile-media-selected > label { flex: 1; }
+.profile-upload-feedback { color: var(--secondary); font-size: 12px; overflow-wrap: anywhere; }
+.profile-upload-feedback:not(:empty) { margin-block: 6px; }
+.profile-social-row { display: flex; align-items: center; gap: 9px; min-width: 0; overflow-wrap: anywhere; }
+.profile-page .simple-list .row-actions { flex-shrink: 0; flex-wrap: nowrap; }
+.profile-social-row small, .profile-contact-row small { display: block; margin-top: 2px; }
+.profile-site-icon { width: 30px; height: 30px; border-radius: 8px; position: relative; }
+.profile-site-icon img { position: absolute; inset: 6px; width: 18px; height: 18px; object-fit: contain; visibility: hidden; }
+.profile-site-icon:has(img.loaded) { background: #f7f8fd; }
+.profile-site-icon img.loaded { visibility: visible; }
+.profile-site-icon:has(img.loaded) svg { visibility: hidden; }
+.contact-input-row [data-contact-value] { display: grid; gap: 9px; }
+.contact-input-row [name=kind] { min-width: 115px; }
+.dialog-body input[type=date] { min-height: 35px; cursor: pointer; }
 .editor-card { overflow: hidden; }
 .editor-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; padding: 10px 13px; border-bottom: 1px solid var(--line); }
 .editor-card .title-input { display: block; border: 0; border-radius: 0; background: transparent; width: 100%; font-size: 23px; font-weight: 720; padding: 15px 18px 10px; }
@@ -326,6 +362,11 @@ dialog::backdrop { background: #26355e46; backdrop-filter: blur(4px); }
   .editor-card .writing[data-mode=split] { grid-template-columns: 1fr; }
   .writing[data-mode=split] .reading { border-left: 0; border-top: 1px solid var(--line); }
   .pane { padding: 12px; }
+  .profile-dropzone { padding: 8px; gap: 6px; }
+  .profile-dropzone .button { padding-inline: 7px; }
+  .location-grid select { padding-left: 5px; padding-right: 19px; background-position: right 4px center; }
+  .profile-page .simple-list .row-actions { gap: 2px; }
+  .profile-page .simple-list .icon-button { width: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

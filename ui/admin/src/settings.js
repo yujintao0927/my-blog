@@ -1,5 +1,5 @@
 import { bindSave, mediaNames, orderedPicker } from './management.js';
-import { area, button, check, collect, dialog, esc, input, label, opts, pathId, toast, withPublicConfirmation } from './ui.js';
+import { area, button, check, collect, dialog, esc, input, label, opts, toast, withPublicConfirmation } from './ui.js';
 
 const experienceTypes = { education: '教育', internship: '实习', work: '工作' };
 const modules = { projects: '项目作品', articles: '长文章', notes: '短记录', featured: '首页精选' };
@@ -10,56 +10,65 @@ const column = (title, content) => `<section class="surface pane stack"><h2>${ti
 const get = (container, name) => container.querySelector(`[name="${name}"]`);
 
 export async function profilePage({ api, page, current, container }) {
-  const [response, media] = await Promise.all([api('/profile'), collect(api, '/media')]);
+  let policy;
+  const [response, media, profileFields] = await Promise.all([
+    api('/profile'),
+    collect(api, '/media', response => { policy = response.uploadPolicy || response.data.uploadPolicy; }),
+    import('./profile-fields.js')
+  ]);
   if (!current()) return;
+  const { contactEditor, experienceDate, mountLocation, mountProfileUpload, mountSiteIcons, parseExperience, socialEditor, socialRow } = profileFields;
   const profile = response.data;
   const fields = profile.fields || {};
   const visibility = profile.visibility || {};
-  const images = media.filter(item => item.mime?.startsWith('image/'));
-  const pdfs = media.filter(item => item.mime === 'application/pdf');
-  const basicFields = { nickname: '昵称', bio: '简介', location: '所在地', avatar: '头像' };
-  page(`<div class="stack"><div class="panes">
-    ${column('基本资料', Object.entries(basicFields).map(([name, title]) => `<div>
-      ${name === 'avatar' ? mediaPicker('avatar', title, images, fields.avatar) :
-        label(title, name === 'bio' ? area(name, fields[name], 'rows="4"') : input(name, fields[name]))}
-      ${check('visible-' + name, '在前台公开' + title, visibility[name])}</div>`).join(''))}
+  const basicFields = { nickname: '昵称', bio: '简介' };
+  const publicField = (name, title) => check('visible-' + name, '在前台公开' + title, visibility[name]);
+  page(`<div class="profile-page stack"><div class="panes">
+    ${column('基本资料', '<section class="profile-avatar-section"><h3>头像</h3><div data-profile-upload="avatar"></div>' +
+      publicField('avatar', '头像') + '</section>' + Object.entries(basicFields).map(([name, title]) => `<div>
+      ${label(title, name === 'bio' ? area(name, fields[name], 'rows="4"') : input(name, fields[name]))}
+      ${publicField(name, title)}</div>`).join('') + '<div data-location></div>' + publicField('location', '所在地'))}
     <div class="stack">
-      ${column('简历', mediaPicker('resume', 'PDF 文件', pdfs, profile.resume?.mediaId) +
-        check('resume-download', '允许访客下载简历', profile.resume?.downloadEnabled) +
-        '<p class="hint">可先在媒体库上传 PDF，再选择文件。</p>')}
+      ${column('简历', '<div data-profile-upload="resume"></div>' +
+        check('resume-download', '允许访客下载简历', profile.resume?.downloadEnabled))}
       ${column('联系方式', check('visible-contacts', '公开可见的联系方式', visibility.contacts) + '<div data-contacts></div>')}
       ${column('社交链接', check('visible-socialLinks', '公开可见的社交链接', visibility.socialLinks) + '<div data-social></div>')}
     </div>
     </div>${column('经历', check('visible-experiences', '公开可见的经历', visibility.experiences) + '<div data-experiences></div>')}
     <div data-error></div><div>${button('保存个人资料', 'data-save-profile', 'check', 'primary')}</div></div>`);
-  const contactRows = (target, values, title) => editRows(container.querySelector(target), values, '添加' + title,
-    item => [item.label, item.value].filter(Boolean).join(' · '), (item, add) => ({
-      title: (add ? '添加' : '编辑') + title,
-      body: label('名称', input('label', item.label, 'required')) + label('内容', input('value', item.value, 'required')) +
-        check('visible', '公开此项', item.visible),
-      parse: values => ({ label: values.get('label'), value: values.get('value'), visible: values.has('visible') })
-    }));
-  const contacts = contactRows('[data-contacts]', fields.contacts, '联系方式');
-  const social = contactRows('[data-social]', fields.socialLinks, '社交链接');
+  const location = mountLocation(container.querySelector('[data-location]'), fields.location);
+  const formatUpload = (kind, value) => mountProfileUpload(container.querySelector(`[data-profile-upload=${kind}]`),
+    { api, current, media, policy, kind, value });
+  const avatar = formatUpload('avatar', fields.avatar);
+  const resume = formatUpload('resume', profile.resume?.mediaId);
+  const contacts = editRows(container.querySelector('[data-contacts]'), fields.contacts, '添加联系方式',
+    item => `<div class="profile-contact-row"><strong>${esc(item.label)}</strong><small>${esc(item.value)}</small></div>`, contactEditor);
+  const social = editRows(container.querySelector('[data-social]'), fields.socialLinks, '添加社交链接', socialRow, socialEditor, mountSiteIcons);
   const experience = editRows(container.querySelector('[data-experiences]'), profile.experiences, '添加经历',
-    item => [experienceTypes[item.type], item.organization, [item.startDate, item.endDate].filter(Boolean).join(' – ')].filter(Boolean).join(' · '),
+    item => `<strong>${esc([experienceTypes[item.type], item.organization, [item.startDate, item.endDate].filter(Boolean).join(' – ')].filter(Boolean).join(' · '))}</strong>`,
     (item, add) => ({
       title: add ? '添加经历' : '编辑经历',
       body: select('type', '经历类型', experienceTypes, item.type || 'education') +
         label('单位', input('organization', item.organization)) +
-        `<div class="form-grid">${label('开始时间', input('startDate', item.startDate, 'placeholder="YYYY-MM 或 YYYY-MM-DD"'))}
-        ${label('结束时间', input('endDate', item.endDate, 'placeholder="YYYY-MM 或 YYYY-MM-DD"'))}</div>` +
+        `<div class="form-grid">${experienceDate('startDate', '开始时间', item.startDate)}
+        ${experienceDate('endDate', '结束时间', item.endDate)}</div>` +
         label('说明', area('description', item.description, 'rows="3"')) + check('visible', '公开此经历', item.visible),
-      parse: values => Object.fromEntries([...values].filter(([key, value]) => key !== 'visible' && value).concat([['visible', values.has('visible')]]))
+      onMount: form => form.querySelectorAll('input[type=date]').forEach(calendar => {
+        calendar.onclick = () => {
+          try { calendar.showPicker?.(); } catch { /* Keep the browser's default date control. */ }
+        };
+      }),
+      parse: values => parseExperience(values, item)
     }));
   bindSave(container.querySelector('[data-save-profile]'), container.querySelector('[data-error]'), async () => {
-    const allVisibility = [...Object.keys(basicFields), 'contacts', 'socialLinks', 'experiences'];
+    if (avatar.pending() || resume.pending()) throw new Error('请等待头像或简历上传完成后再保存。');
+    const allVisibility = [...Object.keys(basicFields), 'location', 'avatar', 'contacts', 'socialLinks', 'experiences'];
     const body = {
       fields: { ...Object.fromEntries(Object.keys(basicFields).map(name => [name, get(container, name).value || null])),
-        contacts: contacts(), socialLinks: social() },
+        location: location() || null, avatar: avatar.value(), contacts: contacts(), socialLinks: social() },
       visibility: Object.fromEntries(allVisibility.map(name => [name, get(container, 'visible-' + name).checked])),
       experiences: experience(),
-      resume: { mediaId: get(container, 'resume').value || null, downloadEnabled: get(container, 'resume-download').checked }
+      resume: { mediaId: resume.value(), downloadEnabled: get(container, 'resume-download').checked }
     };
     if (body.resume.downloadEnabled && !body.resume.mediaId) throw new Error('请先选择一份 PDF 简历。');
     const result = await withPublicConfirmation(api, '/profile', { method: 'PATCH', revision: profile.revision, body });
@@ -83,7 +92,7 @@ export async function settingsPage({ api, page, current, container }) {
     ${column('首页展示顺序', '<div data-modules></div>')}
     <div data-error></div><div>${button('保存网站设置', 'data-site-save', 'check', 'primary')}</div></div>`);
   const navigation = editRows(container.querySelector('[data-navigation]'), site.navigation, '添加导航入口',
-    item => item.label + ' · ' + item.url, (item, add) => ({
+    item => `<strong>${esc(item.label + ' · ' + item.url)}</strong>`, (item, add) => ({
       title: add ? '添加导航入口' : '编辑导航入口',
       body: label('显示名称', input('label', item.label, 'required')) + label('链接地址', input('url', item.url, 'required placeholder="/articles 或 https://…"')),
       parse: values => Object.fromEntries(values)
@@ -152,21 +161,27 @@ function wireRowControls(node, rows, render) {
   });
 }
 
-function editRows(node, inputRows, action, format, editor) {
+function editRows(node, inputRows, action, renderItem, editor, onRender) {
   const rows = [...(inputRows || [])];
   function render() {
     node.innerHTML = `<div class="stack">
-      <ul class="simple-list">${rows.map((item, i) => `<li><strong>${esc(format(item))}</strong>${rowControls(i, rows.length, true)}</li>`).join('') ||
+      <ul class="simple-list">${rows.map((item, i) => `<li>${renderItem(item)}${rowControls(i, rows.length, true)}</li>`).join('') ||
         '<li><small>尚未填写</small></li>'}</ul>
       <div>${button(action, 'data-new-row', 'plus')}</div></div>`;
     wireRowControls(node, rows, render);
     node.querySelector('[data-new-row]').onclick = () => open(rows.length);
     node.querySelectorAll('[data-edit-row]').forEach(control => control.onclick = () => open(Number(control.dataset.editRow)));
+    onRender?.(node);
   }
   function open(index) {
     const layout = editor(rows[index] || {}, index === rows.length);
     dialog(layout.title, layout.body, {
-      onSubmit: values => { rows[index] = layout.parse(values); render(); }
+      onMount: layout.onMount,
+      onSubmit: (values, form) => {
+        const value = layout.parse(values, form);
+        rows.splice(index, index === rows.length ? 0 : 1, ...[value].flat());
+        render();
+      }
     });
   }
   render();

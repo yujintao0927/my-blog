@@ -37,4 +37,4 @@ npm run test:browser
 npm run build
 ```
 
-浏览器测试使用本机 Microsoft Edge。配置好上述独立联调库后，`node tests/live-smoke.mjs` 会用真实登录打开后台，创建一条短记录，验证预览、定时计划、发布、历史和删除，然后移除该记录。联调结论见 [后台 API 对照](api-audit.md)。
+浏览器测试使用本机 Microsoft Edge。配置好上述独立联调库后，`node tests/live-smoke.mjs` 会用真实登录打开后台，创建一条短记录，验证预览、定时计划、发布、历史和删除，然后移除该记录。

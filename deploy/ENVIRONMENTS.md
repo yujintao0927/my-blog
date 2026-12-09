@@ -80,7 +80,7 @@ docker compose --env-file /opt/my-blog/shared/deploy.env \
 python3 scripts/validate-production.py --release ../release.env
 ```
 
-实际路径中的 `deploy` 是指向 `releases/<SHA>/deploy` 的链接。先用 `cd -P` 进入实际发布目录，再加载其父目录的 release.env；不要将符号链接与 `..` 拼接后交给 Compose，否则路径规范化可能指向 `/opt/my-blog/release.env`。发布脚本写 release.env、脱敏校验，再验证本地 Nginx/MySQL amd64 缓存，只拉 GHCR 两份应用镜像。拉取和非 root 权限检查通过后才进入停机窗口，保留 Docker Hub 不通时的离线基础镜像能力。PR 不登录 GHCR、不 SSH；main 在全部验证通过后才发布已验证的镜像。`DEPLOY_ENABLED=false` 保持关闭，合并/首次生产运行均需用户另外决定。
+实际路径中的 `deploy` 是指向 `releases/<SHA>/deploy` 的链接。先用 `cd -P` 进入实际发布目录，再加载其父目录的 release.env；不要将符号链接与 `..` 拼接后交给 Compose，否则路径规范化可能指向 `/opt/my-blog/release.env`。发布脚本写 release.env、脱敏校验，再验证本地 Nginx/MySQL amd64 缓存，只拉 GHCR 两份应用镜像。拉取和非 root 权限检查通过后才进入停机窗口，保留 Docker Hub 不通时的离线基础镜像能力。PR 不登录 GHCR、不 SSH；main 在全部验证通过后才发布已验证的镜像。用户已开启 `DEPLOY_ENABLED=true`，因此候选合并需先完成 UI 和主工作区审查。
 
 证书 bootstrap/renew 使用 shared 配置；生产 Nginx reload 另加载实际发布目录父级的 release.env。2026-12-08 已核验正式证书到期 2026-12-14，并在首次生产上线后启用 timer，真实续期 service 成功。日后应检查 timer、service journal 与证书剩余时间，不能只依赖历史到期日。
 

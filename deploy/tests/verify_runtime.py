@@ -22,7 +22,7 @@ MYSQL = "mysql:8.4.8"
 
 
 def docker(*args, check=True):
-    result = subprocess.run(["docker", *args], capture_output=True, text=True)
+    result = subprocess.run(["docker", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
     if check and result.returncode:
         raise AssertionError(result.stderr or result.stdout)
     return result
@@ -133,7 +133,13 @@ Path('/test/privkey.pem').write_bytes(key.private_bytes(serialization.Encoding.P
         fixture = self.directory / "upstream.conf"
         payload = b'{"data":{"message":"compressed API acceptance"}}'
         compressed = gzip.compress(payload)
-        (self.directory / "api.json.gz").write_bytes(compressed)
+        # The parent contains TLS material and stays private. Bind only public fake response data.
+        compressed_directory = self.directory / "compressed"
+        compressed_directory.mkdir(mode=0o755)
+        compressed_directory.chmod(0o755)
+        compressed_file = compressed_directory / "api.json.gz"
+        compressed_file.write_bytes(compressed)
+        compressed_file.chmod(0o644)
         fixture.write_text('server { listen 3000; listen 8080; '
                            'location = /api/v1/compressed { alias /fixtures/api.json.gz; '
                            'default_type application/json; add_header Content-Encoding gzip; } '
@@ -142,7 +148,7 @@ Path('/test/privkey.pem').write_bytes(key.private_bytes(serialization.Encoding.P
                            '$http_x_forwarded_proto|$request_uri\"; } }', encoding="utf-8")
         upstream = self.start("-upstream", "--network", network, "--network-alias", "frontend", "--network-alias", "backend",
                              "--mount", bind(fixture, "/etc/nginx/conf.d/default.conf", True),
-                             "--mount", bind(self.directory, "/fixtures", True), NGINX)
+                             "--mount", bind(compressed_directory, "/fixtures", True), NGINX)
         nginx = self.start("-tls", "--network", network, "-p", "127.0.0.1::80", "-p", "127.0.0.1::443",
                            "-e", "PUBLIC_IP=139.224.75.93", "-e", "NGINX_ENVSUBST_FILTER=^PUBLIC_IP$",
                            "--mount", bind(DEPLOY / "nginx/site.conf.template", "/etc/nginx/templates/default.conf.template", True),

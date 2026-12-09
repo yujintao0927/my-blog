@@ -29,7 +29,7 @@ Internet → Nginx 80/443：静态页面转发 frontend 3000，`/api/v1/` 直接
 - `/opt/my-blog/deploy` 指向当前尝试版本；`last-successful` 指向最近成功版本；`bootstrap/deploy` 用于证书准备。
 - `/opt/my-blog/state/` 保留 mysql、runtime、backups、acme、letsencrypt、certbot-work、certbot-logs；不清空这些目录。
 
-Dockerfile 从仓库根构建，排除个人环境文件和产物，后端 UID/GID 10001。PR 构建两份 Linux amd64 应用镜像，完成完整 Compose 流程后保存镜像产物；main 验证通过后加载相同产物发布到 GHCR，不重新构建。PR 不发布、不 SSH。DEPLOY_ENABLED 保持 false。
+Dockerfile 从仓库根构建，排除个人环境文件和产物，后端 UID/GID 10001。PR 构建两份 Linux amd64 应用镜像，完成完整 Compose 流程后保存镜像产物；main 验证通过后加载相同产物发布到 GHCR，不重新构建。PR 不发布、不 SSH；用户已开启 DEPLOY_ENABLED，main 验证和发布通过后会实际部署。
 
 服务器 Docker Hub 不通，已准备 Nginx/MySQL/Certbot 基础镜像。`prepare_images.py` 在停机前验证本地基础镜像及 amd64，只拉两份 GHCR 应用镜像，禁止回退为全栈 compose pull。GHCR HTTP 可达不证明应用认证和层下载成功，首次发布仍需验证。
 
@@ -81,7 +81,7 @@ openssl x509 -in /opt/my-blog/state/letsencrypt/live/139.224.75.93/fullchain.pem
 
 ## 7. 备份与恢复
 
-业务备份沿用 [后端运维](../backend/server/OPERATIONS.md)：北京时间 03:00、最近 7 天与 4 周、失败在后台可见，运行目录与备份分开。内容密码/现有管理员的恢复边界不变。异地备份目标尚待用户配置，不把同盘目录视为异地完成。
+业务备份沿用 [后端运维](../backend/server/OPERATIONS.md)：北京时间 03:00、最近 7 天与 4 周，状态及失败可经管理员 API 查询，运行目录与备份分开。旧管理网页已退役；内容密码/现有管理员的恢复边界不变。异地备份目标尚待用户配置，不把同盘目录视为异地完成。
 
 升级前发布脚本估算空间、干净停止数据库并核对退出码/OOM 状态，才离线打包 mysql/runtime，同时保存普通配置、secret 文件及其权限、旧 release.env 或 legacy.env。快照目录 0700，含敏感资料；需复制到受控异地存储，不自动删除旧快照。
 

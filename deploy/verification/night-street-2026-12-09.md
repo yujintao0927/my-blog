@@ -16,7 +16,7 @@
 | --- | --- |
 | UI 行为回归 | 21 项通过 |
 | Windows 部署回归 | 27 项执行，26 通过，Linux 续期回归 1 项按平台跳过；不将 Windows 视为权限证明 |
-| 真实基础容器 | 2 项通过；TLS/客户端 IP/缺失或恶意 Origin/跨站写入、gzip 原始字节/HEAD/Range，以及 448 MiB MySQL |
+| Windows 真实基础容器 | 2 项通过；TLS/客户端 IP/缺失或恶意 Origin/跨站写入、gzip 原始字节/HEAD/Range，以及 448 MiB MySQL；Linux CI 首轮失败情况另见下文 |
 | 非 root 静态运行 | Nginx 在 3000 启动；此前发现默认 proxy_temp 路径权限错误，改为 /tmp 下的临时路径后真实启动成功 |
 | 目标机完整新架构 | 根页面精确等于 UI 入口，24 份资源逐字节/MIME 验证，视频 Range/HEAD，退役页面/测试/文档 404 |
 | 直接 API 链路 | HTTPS Nginx → Java → MySQL 登录，Secure/HttpOnly/SameSite/七天 Cookie，Origin/CSRF 拒绝，编辑发布与公开 API，PDF 字节及私有鉴权通过 |
@@ -45,3 +45,11 @@ Orca 浏览器打开实际静态镜像的本地回环端口：横屏选择 `asse
 结束后验收项目容器/网络/临时 state 由脚本清理。服务器仅剩原四个正式容器，ID 与运行时长保持原值；正式入口、数据库、账号和 release 链接未改。保存的候选镜像缓存和 root-only 验收代码属于验证资料，不代表上线。
 
 本记录不声称 PR CI 已结束或生产已切换。部署 PR 应先等待 PR #13 审查通过与合并，再由主工作区审查并决定生产合并；由于自动部署开关为 true，合并到 main 是实际部署动作。
+
+## Linux CI 首轮失败与修正
+
+`8583454` 的 [CI 48272231037](https://github.com/yujintao0927/my-blog/actions/runs/48272231037) 中，Linux 部署单测 27 项、Python 3.6 专项及 shell 语法均通过，但真实容器测试的 gzip GET 得到 403，导致 application-images 未执行。该轮不能作为候选新构建两份镜像的验收证明。
+
+已在独立 Linux 容器复现上游错误 `open() "/fixtures/api.json.gz" failed (13: Permission denied)`：Nginx 非 root worker 无法遍历绑定的 TemporaryDirectory 0700 根目录。将假响应目录改为 0755 后，同一请求从 403 变为 200，生产鉴权配置不变。修复只将专用 compressed 子目录以 0755、假响应文件以 0644 挂载；含测试 TLS 材料的父临时目录继续私有，所有状态、字节、HEAD/Range 断言保留。容器命令封装同时采用 Python 3.6 支持的进程 API，便于在目标 Linux 独立复验。修复后的 Linux 完整 CI 需另行记录，不复用旧轮结果。
+
+修复后在目标 Linux/Python 3.6.8/Compose 2.27 上独立重跑完整 `verify_runtime.py`：两项均通过（29.136 秒），包括全部 gzip GET/HEAD/Range 断言。Windows 部署套件再次为 26 项通过、1 项按平台跳过。这些结果仍不代替修复 SHA 的 GitHub 完整镜像构建与验收。

@@ -1,0 +1,46 @@
+function createFootCamera() {
+  let yaw = 0;
+  let heldYaw = null;
+
+  function update({x,z}, dt) {
+    // Hold a common bearing down the main street. Open the view into each wing
+    // only after the visitor has crossed the mouth of the side street.
+    const mainJunction = z > -18.55 && z < -8.15;
+    const outerCourt = z > -39.98 && z < -21.85;
+    const amount = mainJunction ? Math.max(0, Math.min(1, (Math.abs(x) - 2.15) / 4.35)) :
+      outerCourt ? Math.max(0, Math.min(1, (Math.abs(x) - 13.4) / 4.05)) : 0;
+    const turn = amount * amount * (3 - 2 * amount);
+    const target = -Math.sign(x) * turn * 1.27;
+    yaw += (target - yaw) * -Math.expm1(-3.4 * dt);
+  }
+
+  function frame({x,z}, portrait) {
+    const forwardX = -Math.sin(yaw);
+    const forwardZ = -Math.cos(yaw);
+    const arm = 5.55 + portrait * .81;
+    const lead = 1.19 + portrait * .30;
+    const side = Math.min(1, Math.abs(x) / 4.65);
+    const centerX = x * (.70 + side * .30);
+    return {
+      eye: {x: centerX - forwardX * arm, y: 3.72 + portrait * .47, z: z - forwardZ * arm},
+      focus: {x: centerX + forwardX * lead, y: .73, z: z + forwardZ * lead},
+      fov: 53 + portrait * 8
+    };
+  }
+
+  function input(x,z) {
+    if (x === 0 && z === 0) return {x,z};
+    if (heldYaw === null) heldYaw = yaw;
+    const cos = Math.cos(heldYaw);
+    const sin = Math.sin(heldYaw);
+    return {x: x * cos + z * sin, z: z * cos - x * sin};
+  }
+
+  function release() { heldYaw = null; }
+  function reset() {
+    yaw = 0;
+    release();
+  }
+
+  return {update,frame,input,release,reset,get yaw() { return yaw; }};
+}

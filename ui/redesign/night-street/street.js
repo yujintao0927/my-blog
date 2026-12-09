@@ -1,5 +1,5 @@
 /* The lane is built in metres. Local façades face +Z before being placed in the lane. */
-function buildStreet(T, scene) {
+function buildStreet(T, scene, map) {
   let seed = 2719;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -59,7 +59,7 @@ function buildStreet(T, scene) {
     function collect(object) {
       if (moving.has(object)) return;
       if (object.isMesh && !Array.isArray(object.material) && !object.material.transparent) {
-        const key = object.geometry.id + '/' + object.material.id;
+        const key = object.geometry.id + '/' + object.material.id + '/' + object.castShadow + '/' + object.receiveShadow;
         if (!buckets.has(key)) buckets.set(key, []);
         buckets.get(key).push(object);
       }
@@ -70,6 +70,8 @@ function buildStreet(T, scene) {
       if (batch.length < 4) continue;
       const {geometry, material} = batch[0];
       const instances = new T.InstancedMesh(geometry, material, batch.length);
+      instances.castShadow=batch[0].castShadow;
+      instances.receiveShadow=batch[0].receiveShadow;
       batch.forEach((object, i) => {
         instances.setMatrixAt(i, inverse.clone().multiply(object.matrixWorld));
         object.removeFromParent();
@@ -110,14 +112,14 @@ function buildStreet(T, scene) {
   }
   function masonry(isBrick) {
     const ctx = canvas(1024, 768);
-    ctx.fillStyle = isBrick ? '#443739' : '#756e62';
+    ctx.fillStyle = isBrick ? '#524034' : '#a19479';
     ctx.fillRect(0, 0, 1024, 768);
     if (isBrick) {
       for (let row = 0; row < 26; row++) {
         for (let col = -1; col < 18; col++) {
           const x = col * 62 + row % 2 * 31 + range(-1, 1);
           const y = row * 30 + range(-1, 1);
-          ctx.fillStyle = pick(['#975f4d', '#865345', '#86594d', '#a06752', '#784e42', '#996049']);
+          ctx.fillStyle = pick(['#9d7755', '#926b50', '#9b755d', '#ab825d', '#886549', '#a07755']);
           ctx.fillRect(x + 1, y + 1, 60, 28);
           ctx.fillStyle = '#c8926b35';
           ctx.fillRect(x + 2, y + 1, 58, 2);
@@ -141,11 +143,11 @@ function buildStreet(T, scene) {
 
   const brick = masonry(true);
   const stucco = masonry(false);
-  const stone = paint('#747472');
-  const trim = paint('#444045');
+  const stone = paint('#9b8c74');
+  const trim = paint('#555143');
   const archTrim = Array.from({ length: 7 }, () => {
-    const color = new T.Color('#a47058').multiplyScalar(range(0.66, 1.12));
-    return paint(color);
+    const color = new T.Color('#b67e50').multiplyScalar(range(0.79, 1.10));
+    return paint(color,.64);
   });
 
   function startArch(path, radius, bottom, spring) {
@@ -171,7 +173,7 @@ function buildStreet(T, scene) {
     for (let i = 0; i < position.count; i++) {
       uv.setXY(i, position.getX(i) / width + 0.5, position.getY(i) / height);
     }
-    model(parent, geometry, [brick, archTrim[3]], 0, 0, -0.13);
+    model(parent, geometry, [stucco, archTrim[3]], 0, 0, -0.13);
 
     for (let i = 0; i < 21; i++) {
       const a = i * Math.PI / 21 + 0.011;
@@ -182,12 +184,13 @@ function buildStreet(T, scene) {
       rim.lineTo((radius + 0.18) * Math.cos(b), spring + (radius + 0.18) * Math.sin(b));
       rim.absarc(0, spring, radius + 0.18, b, a, true);
       rim.closePath();
-      const voussoir = new T.ExtrudeGeometry(rim, {depth: 0.075, bevelEnabled: false, curveSegments: 3});
+      const voussoir = new T.ExtrudeGeometry(rim, {depth:.082, bevelEnabled:true,
+        bevelSize:.010, bevelThickness:.014, bevelSegments:2, curveSegments:5});
       model(parent, voussoir, pick(archTrim), 0, 0, 0);
     }
     for (const x of [-radius - 0.072, radius + 0.072]) {
       for (let y = sill + 0.085; y < spring; y += 0.174) {
-        block(parent, pick(archTrim), x, y, 0.027, 0.15, 0.166, 0.09);
+        ceramic.round(parent,pick(archTrim),x,y,.042,.172,.166,.108,.014);
       }
     }
     const frame = new T.Shape();
@@ -215,6 +218,7 @@ function buildStreet(T, scene) {
     emission.position.set(x, y, z);
     emission.scale.set(width, height, 1);
     parent.add(emission);
+    return emission;
   }
   function hangingLamp(parent, x, y, z, scale = 1) {
     const fixture = group(parent, x, y, z);
@@ -223,9 +227,9 @@ function buildStreet(T, scene) {
     rod(fixture, iron, [0, 0.35, -0.27], [0, 0.48, -0.05], 0.022);
     rod(fixture, iron, [0, 0.48, -0.05], [0, 0.35, 0.07], 0.022);
     rod(fixture, iron, [0, 0.35, 0.07], [0, 0.22, 0.07], 0.022);
-    model(fixture, new T.CylinderGeometry(0.067, 0.22, 0.11, 24), iron, 0, 0.165, 0.07);
+    model(fixture, new T.CylinderGeometry(0.067, 0.22, 0.11, 24), ceramic.jade[1], 0, 0.165, 0.07);
     model(fixture, new T.CylinderGeometry(0.197, 0.194, 0.012, 24), lampWhite, 0, 0.103, 0.07);
-    model(fixture, new T.SphereGeometry(0.041, 10, 8), lampWhite, 0, 0.078, 0.07);
+    model(fixture, new T.SphereGeometry(0.069, 12, 9), lampWhite, 0, 0.068, 0.07);
     glow(fixture, 0, 0.095, 0.14, 0.93, 0.69, 0.55);
     return fixture;
   }
@@ -292,17 +296,28 @@ function buildStreet(T, scene) {
     }
   }
 
+  const art = {T,scene,map,canvas,texture,paint,ink,model,panel,block,rod,group,
+    wash,speckle,letterMaterial,hangingLamp,glow,light,tree};
+  const ceramic=ceramicStreetKit(T,art);
   const shop = group(scene, -2.5, 0, 1.7, Math.PI / 2);
   block(shop, brick, 0, 1.73, -2.55, 5.42, 3.46, 0.13);
-  for (const x of [-2.66, 2.66]) block(shop, brick, x, 1.73, -1.31, 0.14, 3.46, 2.6);
+  for (const x of [-2.66, 2.66]) block(shop, stucco, x, 1.73, -1.31, 0.14, 3.46, 2.6);
   block(shop, dark, 0, 3.55, -1.18, 5.6, 0.22, 2.92);
   block(shop, slate, 0, 3.69, -1.14, 5.69, 0.073, 3.06);
+  ceramic.tiledRoof(shop,0,3.63,-1.04,5.68,2.96);
   block(shop, wood, 0, 0.031, -1.25, 5.2, 0.06, 2.45);
   wallWithArch(shop, 1.19, 0.80, 1.72, 5.38, 3.46);
   block(shop, iron, 0, 1.77, -0.006, 0.052, 1.91, 0.14);
   block(shop, iron, 0, 1.73, -0.006, 2.31, 0.065, 0.12);
   block(shop, brass, 0.021, 1.44, 0.069, .016, .052, .022);
-  block(shop, slate, 0, 0.17, .013, 5.36, .34, .085);
+  block(shop, brick, 0, 0.24, .013, 5.36, .48, .092);
+  const entrance = group(shop, -1.87, 0, .071);
+  block(entrance, stone, 0, .082, .045, .80, .16, .21);
+  block(entrance, trim, 0, 1.042, .03, .76, 1.88, .10);
+  block(entrance, wood, 0, 1.049, .089, .65, 1.76, .029);
+  block(entrance, dark, -.010, 1.524, .108, .47, .56, .014);
+  block(entrance, paint('#765944'), -.010, .735, .107, .46, .61, .022);
+  block(entrance, brass, .239, 1.006, .123, .040, .13, .043);
   const plaque = letterMaterial('工 作 间', 89, '#302c29', '#efd0a0', 'WORKSHOP');
   panel(shop, plaque, 0.006, 3.150, .023, 1.31, .39);
   hangingLamp(shop, 0.43, 3.28, 0.3, .6);
@@ -383,6 +398,9 @@ function buildStreet(T, scene) {
   plant(shop, .82, 1.11, -.55, .33, '#687b50');
   plant(shop, -1.55, .08, .45, .52, '#4b6555');
   plant(shop, 1.99, .08, .28, .34, '#485d49');
+  ceramic.flowers(shop,-1.48,.075,.43,.61);
+  ceramic.vessel(shop,ceramic.jade[2],.38,1.11,-.50,.075,.16);
+  ceramic.vessel(shop,ceramic.porcelain,.51,1.11,-.53,.08,.19);
   block(shop, iron, -2.37, 1.69, .087, .053, 3.32, .047);
   for (let j = 0; j < 4; j++) block(shop, trim, -2.37, .42 + j * .77, .1, .12, .038, .09);
 
@@ -393,6 +411,7 @@ function buildStreet(T, scene) {
   block(reader, stone, 0, .16, .025, 5.85, .32, .13);
   block(reader, slate, 0, 5.06, -1.04, 6.19, .21, 2.96);
   block(reader, dark, 0, 5.19, -1.12, 6.14, .29, 2.86);
+  ceramic.tiledRoof(reader,0,5.27,-1.04,5.96,2.54);
   block(readingDoor, dark, 0, .95, .06, 1.62, 1.94, .18);
   block(readingDoor, front, 0, .95, .15, 1.46, 1.79, .096);
   block(readingDoor, ember, .11, 1.13, .202, 1.16, 1.05, .013);
@@ -414,7 +433,7 @@ function buildStreet(T, scene) {
     const x = -2.36 + i * tread;
     const height = rise * (i + 1);
     block(stair, stucco, x, height / 2, .31, tread + .003, height, .82);
-    block(stair, stone, x - .014, height + .013, .32, tread + .048, .045, .86);
+    ceramic.round(stair,stone,x-.014,height+.012,.32,tread+.048,.076,.864,.021);
     rod(stair, iron, [x,height,.741], [x,height+.73,.741], i % 4 === 0 ? .025 : .013);
   }
   rod(stair, iron, [-2.42, .85, .741], [1.41, 3.03, .741], .027);
@@ -428,66 +447,57 @@ function buildStreet(T, scene) {
   plant(reader, 1.43, 2.24, .49, .35, '#47624c');
   plant(reader, 1.96, .055, .64, .6, '#435d47');
 
-  function noticePaper(parent, x, y, width, height, angle, theme, heading) {
-    const notes = canvas(256, 320);
-    notes.fillStyle = theme;
-    notes.fillRect(0, 0, 256, 320);
-    notes.fillStyle = '#543f309d';
-    notes.font = '600 33px "Microsoft YaHei","PingFang SC",sans-serif';
-    notes.fillText(heading, 26, 68, 203);
-    notes.fillRect(24, 87, 203, 3);
-    for (let y = 116; y < 267; y += 18) notes.fillRect(27, y, range(95, 191), range(1, 4));
-    speckle(notes, 3500, 2);
-    const sheet = group(parent, x, y, .124);
-    sheet.rotation.z = angle;
-    panel(sheet, new T.MeshStandardMaterial({ map: texture(notes) }), 0, 0, 0, width, height);
-    model(sheet, new T.SphereGeometry(.012, 7, 5), brass, 0, height * .42, .014);
-    return sheet;
-  }
   const corner = group(scene, 2.15, 0, 2.42, -0.94);
   block(corner, stucco, 0.28, 1.02, -.31, 3.4, 2.04, .58);
-  block(corner, slate, .28, 2.055, -.29, 3.43, .13, .68);
-  block(corner, wood, -.11, 1.11, .047, 1.75, 1.17, .16);
+  ceramic.round(corner,ceramic.jade[0],.28,2.057,-.29,3.46,.173,.70,.063);
+  ceramic.round(corner,ceramic.timber,-.11,1.11,.047,1.82,1.22,.18,.065);
   block(corner, paint('#775744'), -.11, 1.11, .137, 1.61, 1.03, .03);
   const board = group(corner, -.11, 1.11, .039);
   for (const y of [-.56, .56]) block(board, wood, 0, y, .137, 1.76, .074, .078);
   for (const x of [-.853, .853]) block(board, wood, x, 0, .137, .07, 1.16, .075);
-  const looseNote = noticePaper(board, -.48, .188, .43, .45, .12, '#d6bc8e', '雨停');
-  noticePaper(board, .039, .205, .32, .42, -.115, '#c0b490', '随手记');
-  noticePaper(board, .49, .106, .39, .51, .12, '#d1ad80', '灯下');
-  noticePaper(board, -.13, -.246, .48, .34, .04, '#ba9671', '近况');
-  panel(corner, letterMaterial('短 记 录', 106, '#302d27', '#efd0a0'), -.1, 1.87, .038, 1.20, .32);
+  const directions = canvas(800, 470);
+  directions.fillStyle = '#d6bd91';
+  directions.fillRect(0, 0, 800, 470);
+  const streetSeed = seed;
+  speckle(directions, 4500, 2.8);
+  seed = streetSeed;
+  directions.font = '700 50px "Segoe UI", "Segoe UI Symbol", sans-serif';
+  directions.fillStyle = directions.strokeStyle = '#30221b';
+  directions.textAlign = 'center';
+  directions.textBaseline = 'middle';
+  directions.lineWidth = 6;
+  const keyWidth = 65;
+  const keyHeight = 60;
+  for (const [left, keys] of [[107, ['W', 'A', 'S', 'D']], [466, ['↑', '←', '↓', '→']]]) {
+    keys.forEach((letter, index) => {
+      const x = left + [79, 0, 79, 158][index];
+      const y = index === 0 ? 56 : 126;
+      directions.beginPath();
+      directions.roundRect(x, y, keyWidth, keyHeight, 6);
+      directions.stroke();
+      directions.fillText(letter, x + keyWidth / 2, y + keyHeight / 2 + 2);
+    });
+  }
+  directions.fillRect(74, 221, 652, 2);
+  directions.font = '700 59px "Segoe UI", "Microsoft YaHei", sans-serif';
+  directions.fillText('Enter  上车 / 下车', 400, 281);
+  directions.font = '600 36px "Segoe UI", "Microsoft YaHei", sans-serif';
+  directions.fillText('空格 手刹   Shift 加速   J 跳跃', 400, 359);
+  directions.fillText('E 入内与互动   L 夜访手记', 400, 415);
+  panel(board, new T.MeshStandardMaterial({map: texture(directions)}), 0, 0, .132, 1.43, .854);
+  for (const x of [-.66, .66]) {
+    for (const y of [-.37, .37]) model(board, new T.SphereGeometry(.015, 8, 6), brass, x, y, .141);
+  }
+  panel(corner, letterMaterial('行 走 · 驾 驶', 100, '#302d27', '#efd0a0'), -.1, 1.87, .038, 1.42, .34);
   hangingLamp(corner, -.39, 2.08, .33, .89);
   light(corner, '#efaa64', 14, 6, -.38, 2.12, .77);
   for (const x of [-1.25, 1.21]) plant(corner, x, .03, .26, x < 0 ? .38 : .55, '#4b6352');
+  ceramic.flowers(corner,-1.08,.03,.38,.61);
 
-  function paving() {
-    const ctx = canvas(960, 2048);
-    ctx.fillStyle = '#2e3b42';
-    ctx.fillRect(0, 0, 960, 2048);
-    for (let j = 0; j < 92; j++) {
-      for (let i = -1; i < 19; i++) {
-        const x = i * 53 + (j % 2) * 26 + range(-2, 2);
-        const y = j * 23 + range(-2, 2);
-        ctx.fillStyle = pick(['#46565c','#506069','#4b565a','#53616a','#53636b','#465359','#47545b','#3d4b51','#5d6664']);
-        ctx.beginPath();
-        ctx.moveTo(x + 3, y);
-        ctx.lineTo(x + 48, y + range(-2, 2));
-        ctx.lineTo(x + 52, y + 5);
-        ctx.lineTo(x + 49, y + 20);
-        ctx.lineTo(x + 6, y + 22);
-        ctx.lineTo(x + 1, y + 17);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#90a5a025';
-        ctx.fillRect(x + 5, y + 1, 40, 2);
-      }
-    }
-    speckle(ctx, 37000, 3);
-    return new T.MeshStandardMaterial({map: texture(ctx), roughness: .72});
-  }
-  const road = panel(scene, paving(), 0, -.007, -11, 9, 46);
+  const road = panel(scene, ceramic.paving(['#5d6255','#637065','#5f6a5c','#736b57','#586154','#77725d'],61,14),
+    0, -.007, -13.5, 8.92, 48);
   road.rotation.x = -Math.PI / 2;
+  road.receiveShadow=true;
   function spill(x, z, w, l, color, rotation) {
     const ctx = canvas(192, 192);
     wash(ctx, 96, 96, 95, color);
@@ -510,7 +520,9 @@ function buildStreet(T, scene) {
   for (const side of [-1,1]) {
     for (let j = 0; j < 48; j++) {
       const x = side * (2.19 + (side === 1 ? .21 : 0));
-      block(scene, pick([stone, slate, slate]), x, .022, 5.18 - j * .61, .145, .072, .592);
+      const z = 5.18 - j * .61;
+      if (z <= -10.9 && z >= -15.25) continue;
+      block(scene, pick([stone, slate, slate]), x, .022, z, .145, .072, .592);
     }
   }
   const drain = model(scene, new T.CylinderGeometry(.24,.24,.025,22), iron, .88, .009, 4.15);
@@ -519,7 +531,7 @@ function buildStreet(T, scene) {
     block(scene, dark, drain.position.x + i * .039, .024, drain.position.z, .018, .009, length);
   }
 
-  const distanceWall = [paint('#4b5a61'), paint('#536063'), paint('#464f52'), paint('#5f6462')];
+  const distanceWall = [paint('#536359'), paint('#687066'), paint('#54605a'), paint('#797763')];
   const unlitGlass = ink('#344549');
   const weakGlass = ink('#8f7456');
   function windows(parent, height, width, sparse) {
@@ -539,14 +551,16 @@ function buildStreet(T, scene) {
   }
   for (const side of [-1,1]) {
     const startZ = side < 0 ? -8.8 : -1.0;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < (side < 0 ? 5 : 8); i++) {
       const x = side * range(2.92, 3.39);
       const z = startZ - 3.45 * i;
       const h = range(3.7, 6.61);
       const w = range(3.11, 3.48);
+      if (z - w / 2 < -10.90 && z + w / 2 > -15.25) continue;
+      if (z - w / 2 < -25.30) continue;
       const house = group(scene, x, 0, z, -side * Math.PI / 2);
       block(house, pick(distanceWall), 0, h / 2, -1.15, w, h, 2.34);
-      block(house, slate, 0, h, -1.13, w + .19, .17, 2.46);
+      ceramic.tiledRoof(house,0,h,-1.16,w,2.38);
       block(house, dark, .33, h + .34, -1.22, .36, .6, .36);
       windows(house, h, w, .24);
     }
@@ -555,7 +569,7 @@ function buildStreet(T, scene) {
     const h = range(4.2, 11);
     const depth = range(1.7, 3.9);
     const width = range(1.6, 3.3);
-    const house = group(scene, -17 + 2.0 * i, 0, range(-34,-28));
+    const house = group(scene, -22 + 2.65 * i, 0, range(-62,-52));
     block(house, pick(distanceWall), 0, h / 2, -depth / 2, width, h, depth);
     windows(house, h, width, .47);
   }
@@ -604,25 +618,42 @@ function buildStreet(T, scene) {
   const drip = model(shop, new T.SphereGeometry(.009,8,8), ink('#e7be88'), .65, .78, .25);
   drip.scale.y = 1.74;
 
-  scene.add(new T.HemisphereLight('#a0b8d7', '#292521', 1.6));
-  const moonlight = new T.DirectionalLight('#aec8e4', 1.00);
+  scene.add(new T.HemisphereLight('#afc7bd', '#3a2c22', 1.39));
+  const moonlight = new T.DirectionalLight('#91b9ac', .81);
   moonlight.position.set(4.3, 9, -6.5);
+  moonlight.target.position.set(-.55,0,1.4);
+  moonlight.castShadow=true;
+  moonlight.shadow.mapSize.set(1024,1024);
+  Object.assign(moonlight.shadow.camera,{left:-7.6,right:7.6,top:6.7,bottom:-6.7,near:.2,far:21});
+  moonlight.shadow.normalBias=.027;
+  moonlight.shadow.bias=-.0003;
+  scene.add(moonlight.target);
   scene.add(moonlight);
   const bounce = new T.DirectionalLight('#879aa5', .27);
   bounce.position.set(0, 2, 8);
   scene.add(bounce);
-  scene.background = new T.Color('#18252c');
-  scene.fog = new T.FogExp2('#243742', .040);
-  instanceRepeats(scene, new Set([canopy, farCanopy, looseNote, bead, drip]));
+  scene.background = new T.Color('#152d2e');
+  scene.fog = new T.FogExp2('#263e3b', .036);
+  const districts=buildNightDistricts(art,ceramic);
+  const neighborhood=buildNeighborhoodArt(art,ceramic,districts);
+  for(const landmark of [shop,reader,corner]){
+    landmark.traverse(part=>{
+      if(!part.isMesh || Array.isArray(part.material) || part.material.transparent) return;
+      part.castShadow=true;
+      part.receiveShadow=true;
+    });
+  }
+  instanceRepeats(scene, new Set([canopy, farCanopy, bead, drip,...neighborhood.moving]));
   instanceRepeats(canopy);
   instanceRepeats(farCanopy);
 
   return {
+    neighborhood,
+    makeRoom: room => buildNightRoom(art,ceramic,room),
     animate(time) {
       const breeze = Math.sin(time * 1.13) + .31 * Math.sin(time * 2.81);
       canopy.rotation.z = breeze * .009;
       farCanopy.rotation.z = -breeze * .006;
-      looseNote.rotation.x = .028 + breeze * .024;
       streaks.forEach(([x,y,z,speed,size], i) => {
         const height = ((y - time * speed) % 6 + 6) % 6;
         const offset = i * 6;

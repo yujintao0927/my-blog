@@ -32,6 +32,7 @@
   <script defer src="drive.js"></script>
   <script defer src="car.js"></script>
   <script defer src="drive-audio.js"></script>
+  <script defer src="island-music.js"></script>
   <script defer src="island-rally.js"></script>
   <script defer src="island-instruments.js"></script>
   <script defer src="shot.js"></script>
@@ -40,7 +41,11 @@
   <main class="screen" data-state="ready">
     <canvas id="street" role="img" tabindex="-1" aria-label="潮间海港。方向键或 WASD 移动，拖动转向镜头。E 互动，Enter 上下车，L 打开港口导览，Esc 离开房间。"></canvas>
     <header class="masthead"><span class="port-mark" aria-hidden="true">≋</span><strong>潮间笔记</strong></header>
-    <button class="guide-open" type="button" id="harbor-guide-open" aria-haspopup="dialog">群岛地图 <kbd>L</kbd></button>
+    <div class="island-toolbar">
+      <button class="sound-toggle" type="button" data-sound-toggle aria-label="声音" aria-pressed="false"><span aria-hidden="true">♪</span><span>开启声音</span></button>
+      <button class="guide-open" type="button" id="harbor-guide-open" aria-haspopup="dialog">群岛地图 <kbd>L</kbd></button>
+    </div>
+    <audio id="island-music" preload="none"></audio>
     <section class="quay-info" aria-label="当前位置">
       <p id="quay-bearing">正在打开港口</p>
       <h1 id="quay-name">潮门港</h1>
@@ -97,7 +102,10 @@
         <div class="workshop-leaf">
           <h1 id="workshop-title" tabindex="-1"></h1>
           <div class="workshop-copy" id="workshop-copy" tabindex="0" role="region" aria-labelledby="workshop-title"></div>
-          <footer><button id="workshop-close" type="button">合上手记 <kbd>Esc</kbd></button></footer>
+          <footer>
+            <button class="sound-toggle" type="button" data-sound-toggle aria-label="声音" aria-pressed="false"><span aria-hidden="true">♪</span><span>开启声音</span></button>
+            <button id="workshop-close" type="button">合上手记 <kbd>Esc</kbd></button>
+          </footer>
         </div>
       </div>
     </section>
@@ -107,6 +115,14 @@
         <button type="button" id="book-close">合上</button>
       </div>
       <canvas id="street-map" width="800" height="520" role="img" aria-label="三岬群岛地图，包括海岸线、公路、桥梁、码头与当前位置。"></canvas>
+      <details class="music-credits">
+        <summary>配乐署名</summary>
+        <ul>
+          <li>群岛：<a href="https://opengameart.org/content/feel-good-island-loop" target="_blank" rel="noopener">Feel Good Island Loop</a> · Brandon Morris 作曲，AntumDeluge 剪辑循环版</li>
+          <li>海湾：<a href="https://opengameart.org/content/forget-me-not" target="_blank" rel="noopener">Forget Me Not</a> · Kistol</li>
+        </ul>
+        <p><a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a> · 两首均降低音量并转为 MP3</p>
+      </details>
     </dialog>
   </main>
 </body>

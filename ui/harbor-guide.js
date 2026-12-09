@@ -31,6 +31,7 @@ let drawHarborChart;
   const map=document.querySelector('#street-map');
   drawHarborChart=createIslandChart(chart,map,walkTo);
   const panel=add(frame,'section','','guide-panel');
+  book.append(book.querySelector('.music-credits'));
   panel.tabIndex=-1;
   panel.setAttribute('aria-label','港口目录');
   document.querySelector('#book-title').textContent='群岛领航图';

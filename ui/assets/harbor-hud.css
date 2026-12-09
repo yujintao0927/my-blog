@@ -12,13 +12,19 @@
 .masthead{gap:9px;top:max(22px,env(safe-area-inset-top))}
 .masthead strong{color:white;font:800 18px/1 system-ui,sans-serif;letter-spacing:.1em;text-shadow:0 1px 8px #253841}
 .masthead .port-mark{display:grid;place-items:center;background:var(--signal);color:var(--ink);border-radius:1px 10px 1px 10px;font:bold 31px/1 Arial;width:34px;height:32px;letter-spacing:0;transform:skewX(-9deg)}
-.guide-open,.quay-info,.shore-controls,#shore-pad,#nav-open,#speedometer{position:absolute;z-index:2}
-.guide-open,.shore-controls button,.room-keys button{
+.island-toolbar,.quay-info,.shore-controls,#shore-pad,#nav-open,#speedometer{position:absolute;z-index:2}
+.guide-open,.sound-toggle,.shore-controls button,.room-keys button{
   min-height:44px;padding:9px 13px;border:1px solid #b7c8c4aa;background:#20383eee;color:#fff8df;border-radius:4px;
   font:600 12px/1.4 system-ui,sans-serif;cursor:pointer;touch-action:manipulation
 }
-.guide-open{right:max(var(--edge),env(safe-area-inset-right));top:max(19px,env(safe-area-inset-top));background:#f8f1d9;color:#20363c}
-.guide-open:hover,.shore-controls button:hover,.room-keys button:hover{border-color:var(--signal)}
+.island-toolbar{right:max(var(--edge),env(safe-area-inset-right));top:max(19px,env(safe-area-inset-top));display:flex;gap:6px}
+.guide-open{background:#f8f1d9;color:#20363c}
+.sound-toggle{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sound-toggle span:first-child{font-size:15px}
+.sound-toggle[aria-pressed="true"] span:first-child{color:var(--signal)}
+.guide-open:hover,.sound-toggle:hover,.shore-controls button:hover,.room-keys button:hover{border-color:var(--signal)}
+.screen:has(.workshop-profile:not([hidden])) .island-toolbar{visibility:hidden}
+.workshop-leaf footer .sound-toggle{margin-inline-end:auto}
 .screen button:focus-visible,.screen a:focus-visible{outline:3px solid #ffca41;outline-offset:3px}
 .guide-open kbd,.shore-controls kbd,.move-tip kbd{font:600 10px/1.4 system-ui;border:1px solid #9ca99e;border-radius:2px;padding:2px 4px}
 .quay-info{left:max(var(--edge),env(safe-area-inset-left));bottom:max(71px,env(safe-area-inset-bottom));text-shadow:0 2px 8px #152832;pointer-events:none}
@@ -49,6 +55,7 @@
   #shore-pad{display:block}
   .move-tip,.shore-controls kbd,.guide-open kbd{display:none}
   .masthead strong{font-size:16px}
+  .island-toolbar .sound-toggle{padding-inline:9px}
   .quay-info{bottom:max(120px,calc(110px + env(safe-area-inset-bottom)));max-width:85%}
   .shore-controls{right:12px;left:auto;bottom:max(16px,env(safe-area-inset-bottom));max-width:calc(100% - 134px);justify-content:flex-end;gap:5px}
   .shore-controls button{padding:7px 10px}

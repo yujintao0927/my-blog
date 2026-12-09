@@ -13,6 +13,11 @@
   const sailingTouches=new Map();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const $=id=>document.getElementById(id);
+  const mutePreference='island-sound-muted';
+  let savedMute=false;
+  try { savedMute=localStorage.getItem(mutePreference)==='true'; } catch {}
+  const music=createIslandMusic($('island-music'),savedMute);
+  const soundButtons=[...document.querySelectorAll('[data-sound-toggle]')];
   const pad=$('shore-pad');
   const thumb=pad.firstElementChild;
   const actionButton=$('shore-act');
@@ -404,6 +409,28 @@
     messageTimer=setTimeout(()=>{message.hidden=true;},2950);
   }
 
+  function updateSoundButtons() {
+    for(const button of soundButtons) {
+      button.setAttribute('aria-pressed',String(music.enabled));
+      button.lastElementChild.textContent=music.enabled?'声音开启':'开启声音';
+    }
+  }
+
+  function startMusic() {
+    if(music.muted) return;
+    music.start();
+    updateSoundButtons();
+  }
+
+  function toggleSound() {
+    const muted=music.enabled;
+    music.setMuted(muted);
+    sound?.setMuted(muted);
+    try { localStorage.setItem(mutePreference,String(muted)); } catch {}
+    if(!muted) music.start();
+    updateSoundButtons();
+  }
+
   function useNearby() {
     if (mode!=='foot' || activeRoom || transfer) return;
     const item=discovery.nearest(walk.pose.x,walk.pose.z);
@@ -419,6 +446,8 @@
       bay.ready.then(()=>{if(activeRoom?.view===bay && reduced.matches) render();});
       workshopControls.hidden=false;
       canvas.focus({preventScroll:true});
+      music.useScene('sea');
+      startMusic();
     } else {
       activeRoom={workshop:false};
       screen.dataset.room=item.id;
@@ -459,6 +488,7 @@
       workshopHint.hidden=true;
       workshopControls.hidden=true;
       canvas.focus({preventScroll:true});
+      music.useScene('island');
     }
     if (roomCard.contains(document.activeElement)) document.activeElement.blur();
     activeRoom=null;
@@ -502,6 +532,7 @@
     activeRoom=null;
     delete screen.dataset.room;
     roomCard.hidden=workshopHint.hidden=workshopControls.hidden=true;
+    music.useScene('island');
     workshopProfile.hide();
     previewOnly=true;
     screen.dataset.preview='true';
@@ -513,6 +544,10 @@
 
   $('harbor-guide-open').addEventListener('click',toggleBook);
   $('book-close').addEventListener('click',()=>book.close());
+  for(const button of soundButtons) button.addEventListener('click',toggleSound);
+  music.setHidden(document.hidden);
+  // Pointer-up runs after touch activation and also covers a drag on the mobile joystick.
+  for(const control of [canvas,pad]) control.addEventListener('pointerup',startMusic);
   try {
     map=createNightMap();
     const gl=T && canvas.getContext('webgl2',{antialias:true,alpha:false,depth:true});
@@ -538,7 +573,7 @@
       visitor=buildVisitor(T,scene,walk);
       drive=createNightDrive(R,map);
       van=buildStreetCar(T,scene,drive);
-      sound=makeWheelsAudio();
+      sound=makeWheelsAudio(music.muted);
       instruments=createIslandInstruments($('nav-dial'),map);
       rally=createIslandRally(T,scene,map,(seconds,best,record)=>{
         announce('完赛 '+seconds.toFixed(1)+' s　'+(record?'个人最佳':'最佳 '+best.toFixed(1)+' s'));
@@ -561,6 +596,11 @@
       if(!event.repeat && key==='KeyL') {event.preventDefault();book.close();}
       return;
     }
+    if (key==='KeyM' && !event.repeat) {
+      event.preventDefault();
+      toggleSound();
+      return;
+    }
     if (activeRoom) {
       if (!event.repeat && key==='Escape') {
         event.preventDefault();
@@ -579,22 +619,22 @@
     if (previewOnly && key==='KeyL' && !event.repeat) {event.preventDefault();toggleBook();return;}
     if (previewOnly || state!=='settled') return;
     if (event.target.closest?.('button,a,input,textarea,select') && (key==='Enter'||key==='Space')) return;
-    const command=['Enter','KeyE','KeyL','KeyR','KeyH','KeyM'].includes(key);
+    const command=['Enter','KeyE','KeyL','KeyR','KeyH'].includes(key);
     if (!movement.has(key) && !command) return;
     event.preventDefault();
+    if (!event.repeat && (travelKeys.has(key) || key==='Enter')) startMusic();
     if (!event.repeat && key==='Enter') toggleSeat();
     if (!event.repeat && key==='KeyE') useNearby();
     if (!event.repeat && key==='KeyL') toggleBook();
     if (!event.repeat && key==='KeyR') recover();
     if (!event.repeat && key==='KeyH' && mode==='car') sound.horn();
-    if (!event.repeat && key==='KeyM') sound.mute();
     if (movement.has(key) && (!event.repeat || input.has(key))) input.add(key);
     liveTail=4;
     if (!request) previous=null;
     queue();
   });
   actionButton.addEventListener('click',()=>{useNearby();wake();});
-  seatButton.addEventListener('click',()=>{toggleSeat();wake();});
+  seatButton.addEventListener('click',()=>{startMusic();toggleSeat();wake();});
   $('shore-stop').addEventListener('click',()=>{setDestination(null);wake();});
   $('shore-reset').addEventListener('click',()=>recover());
   window.addEventListener('harbor-walk-to',event=>{
@@ -764,6 +804,7 @@
     }
   });
   document.addEventListener('visibilitychange',()=>{
+    music.setHidden(document.hidden);
     if (previewOnly) return;
     if (document.hidden) {
       clearKeys();

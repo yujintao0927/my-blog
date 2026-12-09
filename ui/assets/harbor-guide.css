@@ -39,6 +39,10 @@
 .chart-key-position::before {width:7px;height:7px;border-radius:50%;background:#b63d2c}
 #street-book .guide-panel {min-width:0;overflow-wrap:anywhere}
 #street-book .guide-panel:focus {outline:none}
+#street-book .music-credits{border-top:1px solid var(--rule);margin-top:18px;padding-top:9px;font-size:12px}
+#street-book .music-credits summary{min-height:30px;display:list-item;align-content:center}
+#street-book .music-credits :is(li,p){font-size:12px;line-height:1.6}
+#street-book .music-credits ul{margin:0;padding-inline-start:18px}
 #street-book .guide-panel h2 {display:flex;align-items:baseline;gap:12px;margin:0 0 12px;font-size:19px}
 #street-book .guide-panel h2 small,#street-book .guide-caption,#street-book small {color:var(--faded);font-size:12px;font-weight:500;line-height:1.55}
 #street-book p {color:var(--type);font-size:14px;line-height:1.75}

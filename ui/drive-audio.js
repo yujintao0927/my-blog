@@ -1,6 +1,5 @@
-function makeWheelsAudio() {
+function makeWheelsAudio(muted=false) {
   let context, motor, windings, engineLevel, surface, master;
-  let muted = false;
   let bumpAt = -1;
   let lastThump = 0;
   function enable() {
@@ -9,7 +8,7 @@ function makeWheelsAudio() {
       if (!Audio) return;
       context = new Audio();
       master = context.createGain();
-      master.gain.value = .24;
+      master.gain.value = muted ? 0 : .24;
       master.connect(context.destination);
       const soft = context.createBiquadFilter();
       soft.type = 'lowpass';
@@ -79,16 +78,14 @@ function makeWheelsAudio() {
     blip('triangle',291,279,.38,.35);
     blip('sine',373,360,.19,.29);
   }
-  function mute() {
-    enable();
-    if (!context) return;
-    muted=!muted;
-    master.gain.setTargetAtTime(muted ? 0 : .24,context.currentTime,.09);
+  function setMuted(value) {
+    muted=value;
+    if (context) master.gain.setTargetAtTime(muted ? 0 : .24,context.currentTime,.09);
   }
   function chime(tone) {
     enable();
     blip('sine',tone,tone*.987,.27,.65);
     blip('sine',tone*2.03,tone*2.02,.07,.44);
   }
-  return {enable, render, horn, mute, chime};
+  return {enable, render, horn, setMuted, chime};
 }

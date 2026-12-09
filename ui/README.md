@@ -17,9 +17,14 @@
 | 手刹 | 空格，配合转向可侧滑 | 按住「手刹」并转向 |
 | 上下车、操作船或房门 | 车旁 Enter，房门或船旁 E | 屏幕上的对应按钮 |
 | 驾驶救援 | R | 「扶正车身」 |
-| 鸣笛、静音 | H、M | — |
+| 鸣笛、切换声音 | H、M | 点右上角「声音」 |
 | 地图 | L 或点小地图 | 点地图按钮或小地图 |
 | 开船、合上手记或回港 | 方向键划船，E 阅读，Esc 合上或返回 | 海上方向按钮与「返回码头」 |
+
+配乐在首次移动或手动开启声音后播放。登船会切换到海湾钢琴曲，回港会切回群岛配乐。静音同时关闭配乐和音效，并记住本次选择。两首音乐均按 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 使用，保留原循环剪辑，降低音量后转为 MP3。
+
+- 群岛使用 Brandon Morris 的 [Feel Good Island Loop](https://opengameart.org/content/feel-good-island-loop)，循环版由 AntumDeluge 剪辑。
+- 海湾使用 Kistol 的 [Forget Me Not](https://opengameart.org/content/forget-me-not) 循环版。
 
 双击本地文件时，博客内容会标记为离线示例；通过 HTTP 服务运行时，使用同源公开 API 和后台栏目配置。WebGL 2 不可用时仍可通过导览阅读。浏览器的减少动态效果设置会减少环境动画。
 

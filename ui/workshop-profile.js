@@ -37,10 +37,10 @@ function workshopProfileData(data, sample = false) {
 async function readWorkshopProfile(protocol, request, signal) {
   if (protocol === 'file:') return workshopProfileData({
     nickname:'见汐', location:'海边',
-    bio:'你好，欢迎进来坐坐。我喜欢做网页，也喜欢记录那些容易被日常忽略的事。这间书房收着我写过的东西，以及还没想清楚、想继续做下去的点子。',
+    bio:'你好，我喜欢做网页，也喜欢记录那些容易被日常忽略的事。这里收着我写过的东西，以及还没想清楚、想继续做下去的点子。',
     experiences:[{type:'education',organization:'示例大学',description:'软件工程',startDate:'2023',endDate:'2027'},
       {type:'internship',organization:'示例工作室',description:'参与网页开发与设计。',startDate:'2026'}],
-    contacts:[{label:'邮箱',value:'hello@example.com'}],
+    contacts:[{label:'邮箱',value:'mailto:hello@example.com'}],
   },true);
   const response = await request('/api/v1/profile',{signal,credentials:'omit',cache:'no-store'});
   if (!response.ok) throw new Error('Public profile request failed');
@@ -50,11 +50,11 @@ async function readWorkshopProfile(protocol, request, signal) {
 }
 
 function createWorkshopProfile() {
-  const card = document.querySelector('#workshop-profile');
+  const reflection = document.querySelector('#workshop-profile');
   const title = document.querySelector('#workshop-title');
   const body = document.querySelector('#workshop-copy');
-  const lamp = document.querySelector('#workshop-lamp');
   let pending;
+  let selected;
 
   function element(parent, tag, value, className) {
     const node = document.createElement(tag);
@@ -63,19 +63,8 @@ function createWorkshopProfile() {
     parent.append(node);
     return node;
   }
-  function fold(label) {
-    const details = element(body,'details','','workshop-fold');
-    element(details,'summary',label);
-    return details;
-  }
-  function populate(profile) {
-    body.replaceChildren();
-    const {avatar,nickname,location,bio,experiences,contacts,socialLinks,resume,sample} = profile;
-    if (sample) element(body,'p','离线示例','workshop-sample');
-    if (!avatar && !nickname && !location && !bio && !experiences.length && !contacts.length && !socialLinks.length && !resume) {
-      element(body,'p','暂未提供公开资料。');
-      return;
-    }
+  function identity({avatar,nickname,location,bio}) {
+    if (!avatar && !nickname && !location && !bio) return false;
     if (avatar || nickname || location) {
       const identity = element(body,'div','','workshop-identity');
       if (avatar) {
@@ -84,74 +73,98 @@ function createWorkshopProfile() {
         image.addEventListener('error',() => image.remove(),{once:true});
         image.src = avatar;
       }
-      const name = element(identity,'div');
-      if (nickname) element(name,'h2',nickname);
-      if (location) element(name,'p',location,'workshop-location');
+      if (nickname) element(identity,'h2',nickname);
+      if (location) element(identity,'p',location,'workshop-location');
     }
-    if (bio) {
-      const letters = Array.from(bio);
-      const excerpt = letters.length > 150 ? letters.slice(0,150).join('') + '…' : bio;
-      const paragraph = element(body,'p',excerpt,'workshop-bio');
-      if (excerpt !== bio) {
-        const toggle = element(body,'button','展开简介','workshop-more');
-        toggle.type = 'button';
-        toggle.setAttribute('aria-expanded','false');
-        toggle.addEventListener('click',() => {
-          const open = toggle.getAttribute('aria-expanded') !== 'true';
-          toggle.setAttribute('aria-expanded',String(open));
-          paragraph.textContent = open ? bio : excerpt;
-          toggle.textContent = open ? '收起简介' : '展开简介';
-        });
-      }
+    if (bio) element(body,'p',bio,'workshop-bio');
+    return true;
+  }
+  function experiences({experiences:rows}) {
+    if (!rows.length) return false;
+    const entry=element(body,'div','','workshop-entry');
+    entry.setAttribute('aria-live','polite');
+    const pages=element(body,'div','','workshop-pages');
+    const previous=element(pages,'button','上一段');
+    const count=element(pages,'output');
+    const next=element(pages,'button','下一段');
+    let index=0;
+    function turn(delta) {
+      index+=delta;
+      const row=rows[index];
+      entry.replaceChildren();
+      element(entry,'p',[row.type,row.period].filter(Boolean).join(' · '),'workshop-meta');
+      if (row.organization) element(entry,'h2',row.organization);
+      if (row.description) element(entry,'p',row.description,'workshop-bio');
+      count.textContent=`${index+1} / ${rows.length}`;
+      previous.disabled=index===0;
+      next.disabled=index===rows.length-1;
+      body.scrollTop=0;
     }
-    if (experiences.length) {
-      const list = element(fold('经历簿'),'ol','','workshop-experiences');
-      for (const item of experiences) {
-        const row = element(list,'li');
-        element(row,'p',[item.type,item.period].filter(Boolean).join(' · '),'workshop-meta');
-        if (item.organization) element(row,'h3',item.organization);
-        if (item.description) element(row,'p',item.description);
-      }
-    }
-    if (contacts.length || socialLinks.length) {
-      const list = element(fold('联系方式与社交链接'),'ul','','workshop-contacts');
-      for (const item of [...contacts,...socialLinks]) {
-        const row = element(list,'li');
-        element(row,'span',item.label);
-        if (item.href) element(row,'a',item.value).href = item.href;
-        else element(row,'span',item.value);
-      }
+    previous.addEventListener('click',()=>turn(-1));
+    next.addEventListener('click',()=>turn(1));
+    pages.hidden=rows.length===1;
+    turn(0);
+    return true;
+  }
+  function contacts({contacts,socialLinks,resume}) {
+    const channels=[...contacts,...socialLinks];
+    if (!channels.length && !resume) return false;
+    const list = element(body,'ul','','workshop-contacts');
+    for (const item of channels) {
+      const row = element(list,'li');
+      element(row,'span',item.label,'workshop-meta');
+      const label=item.value.replace(/^mailto:/,'').replace(/^tel:/,'');
+      if (item.href) element(row,'a',label).href = item.href;
+      else element(row,'span',label);
     }
     if (resume) element(body,'a','下载 PDF 简历','workshop-resume').href = resume;
+    return true;
+  }
+  const populate={identity,experiences,contacts};
+
+  function present(profile,mirror) {
+    body.replaceChildren();
+    if (profile.sample) element(body,'p','离线示例','workshop-sample');
+    if (!populate[mirror.id](profile)) element(body,'p','暂无公开资料。');
   }
 
   async function load() {
     pending?.abort();
     const controller = new AbortController();
     pending = controller;
+    const mirror=selected;
     body.replaceChildren();
     const status = element(body,'p','正在读取作者资料…');
     status.setAttribute('role','status');
     try {
       const profile = await readWorkshopProfile(location.protocol,fetch,controller.signal);
-      if (!controller.signal.aborted) populate(profile);
+      if (!controller.signal.aborted) present(profile,mirror);
     } catch {
       if (controller.signal.aborted) return;
       status.textContent = '暂时无法读取作者资料。';
-      const retry = element(body,'button','重试','workshop-more');
+      const retry = element(body,'button','重试');
       retry.addEventListener('click',load);
     }
   }
-  function show(action) {
-    lamp.textContent = action;
-    card.hidden = false;
-    card.scrollTop = 0;
-    title.focus({preventScroll:true});
+  function open(mirror) {
+    selected=mirror;
+    title.textContent=mirror.title;
+    body.scrollTop=0;
     load();
+  }
+  function place(box) {
+    if (!selected || !box) return;
+    for (const [key,value] of Object.entries(box)) reflection.style.setProperty('--mirror-'+key,value.toFixed(2)+'%');
+    if (reflection.hidden) {
+      reflection.hidden=false;
+      title.focus({preventScroll:true});
+    }
   }
   function hide() {
     pending?.abort();
-    card.hidden = true;
+    selected=null;
+    reflection.hidden=true;
+    body.replaceChildren();
   }
-  return {show,hide,setLamp:action => {lamp.textContent=action;}};
+  return {open,place,hide};
 }

@@ -10,6 +10,9 @@
   const message=document.querySelector('#street-message');
   const book=document.querySelector('#street-book');
   const workshopProfile=createWorkshopProfile();
+  const workshopHint=document.querySelector('#workshop-interact');
+  const workshopControls=document.querySelector('#workshop-controls');
+  const sailingTouches=new Map();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const narrow=matchMedia('(max-aspect-ratio: 3/4)');
   const duration=7.4;
@@ -143,7 +146,18 @@
 
   function render(dt=0, snap=false) {
     if(activeRoom){
-      activeRoom.view.render(renderer,camera.aspect,dt,reduced.matches);
+      const result=activeRoom.view.render(renderer,camera.aspect,dt,reduced.matches);
+      if (activeRoom.workshop) {
+        const {hint,reflection,target}=result;
+        activeRoom.target=target;
+        workshopHint.hidden=!hint;
+        if (hint) {
+          workshopHint.style.left=hint.x+'%';
+          workshopHint.style.top=hint.y+'%';
+          workshopHint.lastElementChild.textContent='照见'+hint.title;
+        }
+        workshopProfile.place(reflection);
+      }
       return;
     }
     const wide=poseAt(desktop,time);
@@ -318,9 +332,10 @@
   }
 
   function queue() {
-    if (activeRoom && reduced.matches) return;
+    if (activeRoom && reduced.matches && (!activeRoom.workshop ||
+        !input.size && !sailingTouches.size && !activeRoom.view.moving)) return;
     if (!request && !usingFilm && !document.hidden &&
-        (state==='playing' || state==='settled' && (!reduced.matches || mode==='car' || input.size || transfer || liveTail>0))) {
+        (state==='playing' || state==='settled' && (!reduced.matches || mode==='car' || input.size || transfer || liveTail>0 || activeRoom?.workshop))) {
       request=requestAnimationFrame(advance);
     }
   }
@@ -330,6 +345,12 @@
     const dt=previous===null ? 0 : (now-previous)/1000;
     previous=now;
     if (activeRoom || book.open) {
+      if(activeRoom?.workshop) {
+        const held=[...sailingTouches.values()];
+        const control=(key,arrow)=>Number(input.has(key)||input.has(arrow)||held.includes(arrow));
+        activeRoom.view.step(Math.min(dt,.075),control('KeyW','ArrowUp')-control('KeyS','ArrowDown'),
+          control('KeyD','ArrowRight')-control('KeyA','ArrowLeft'));
+      }
       if(activeRoom) render(dt);
       queue();
       return;
@@ -364,6 +385,7 @@
 
   function clearKeys() {
     input.clear();
+    sailingTouches.clear();
     footCamera?.release();
     hop=false;
     stopDrag();
@@ -394,7 +416,8 @@
       screen.dataset.room=item.id;
       if (workshop) {
         view.enter();
-        workshopProfile.show(view.action);
+        workshopControls.hidden=false;
+        canvas.focus({preventScroll:true});
         render();
         return;
       }
@@ -420,15 +443,34 @@
     if(!activeRoom) return;
     const {view,workshop}=activeRoom;
     const reply=view.interact();
-    if (workshop) workshopProfile.setLamp(view.action);
-    else document.querySelector('#room-clue').textContent=reply;
+    if (workshop) {
+      if (!reply) return;
+      clearKeys();
+      workshopControls.hidden=true;
+      workshopProfile.open(reply);
+    } else document.querySelector('#room-clue').textContent=reply;
     sound.chime(432);
     if(reduced.matches) render();
   }
 
+  function closeReflection() {
+    if (!activeRoom?.workshop || !activeRoom.view.viewing) return;
+    activeRoom.view.close();
+    workshopProfile.hide();
+    workshopControls.hidden=false;
+    canvas.focus({preventScroll:true});
+    if (reduced.matches) render();
+  }
+
   function leaveRoom() {
     if(!activeRoom) return;
-    if (activeRoom.workshop) workshopProfile.hide();
+    if (activeRoom.workshop) {
+      clearKeys();
+      workshopProfile.hide();
+      workshopHint.hidden=true;
+      workshopControls.hidden=true;
+      canvas.focus({preventScroll:true});
+    }
     if (roomCard.contains(document.activeElement)) document.activeElement.blur();
     activeRoom=null;
     delete screen.dataset.room;
@@ -544,6 +586,14 @@
     cancelAnimationFrame(request);
     request=0;
     clearKeys();
+    if (activeRoom) {
+      activeRoom=null;
+      delete screen.dataset.room;
+      roomCard.hidden=true;
+      workshopHint.hidden=true;
+      workshopControls.hidden=true;
+      workshopProfile.hide();
+    }
     usingFilm=true;
     canvas.hidden=true;
     filmNote.hidden=false;
@@ -596,8 +646,18 @@
       return;
     }
     if (activeRoom) {
-      if (!event.repeat && key==='Escape') {event.preventDefault();leaveRoom();}
+      if (!event.repeat && key==='Escape') {
+        event.preventDefault();
+        if (activeRoom.workshop && activeRoom.view.viewing) closeReflection();
+        else leaveRoom();
+      }
       if (!event.repeat && key==='KeyE') {event.preventDefault();useRoom();}
+      if (activeRoom?.workshop && !activeRoom.view.viewing && travelKeys.has(key)) {
+        event.preventDefault();
+        if (!event.repeat) input.add(key);
+        if (!request) previous=null;
+        queue();
+      }
       return;
     }
     if (!event.repeat && key==='KeyP') { replay(); return; }
@@ -622,8 +682,33 @@
     queue();
   });
   roomAction.addEventListener('click',useRoom);
-  document.querySelector('#workshop-lamp').addEventListener('click',useRoom);
+  workshopHint.addEventListener('click',useRoom);
+  document.querySelector('#workshop-close').addEventListener('click',closeReflection);
   document.querySelector('#workshop-leave').addEventListener('click',leaveRoom);
+  for (const button of workshopControls.querySelectorAll('[data-sail]')) {
+    const buttonActivation=Symbol();
+    let pulseTimer;
+    function hold(id) {
+      if (!activeRoom?.workshop || activeRoom.view.viewing) return false;
+      sailingTouches.set(id,button.dataset.sail);
+      if (!request) previous=null;
+      queue();
+      return true;
+    }
+    button.addEventListener('pointerdown',event=>{
+      if (event.button!==0 || !hold(event.pointerId)) return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+    });
+    button.addEventListener('click',event=>{
+      if (event.detail!==0 || !hold(buttonActivation)) return;
+      clearTimeout(pulseTimer);
+      pulseTimer=setTimeout(()=>sailingTouches.delete(buttonActivation),180);
+    });
+    for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+      button.addEventListener(name,event=>sailingTouches.delete(event.pointerId));
+    }
+  }
   document.querySelector('#room-leave').addEventListener('click',leaveRoom);
   document.querySelector('#book-close').addEventListener('click',()=>book.close());
   book.addEventListener('close',()=>{previous=null;queue();});
@@ -634,6 +719,14 @@
   window.addEventListener('blur',()=>{
     clearKeys();
     if (mode==='car' && sound) sound.render(false,drive.pose,0);
+  });
+  canvas.addEventListener('click',event=>{
+    const target=activeRoom?.target;
+    if (!target?.rx || !target.ry) return;
+    const bounds=canvas.getBoundingClientRect();
+    const x=(event.clientX-bounds.left)*100/bounds.width;
+    const y=(event.clientY-bounds.top)*100/bounds.height;
+    if (Math.hypot((x-target.x)/target.rx,(y-target.y)/target.ry)<1.2) useRoom();
   });
   canvas.addEventListener('pointerdown',event=>{
     if (usingFilm || state!=='settled' || transfer || activeRoom || book.open || drag || event.button!==0) return;

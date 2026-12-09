@@ -17,6 +17,7 @@
   <script defer src="districts.js"></script>
   <script defer src="neighborhood-art.js"></script>
   <script defer src="rooms.js"></script>
+  <script defer src="workshop-sailing.js"></script>
   <script defer src="workshop.js"></script>
   <script defer src="workshop-profile.js"></script>
   <script defer src="street.js"></script>
@@ -30,7 +31,7 @@
 </head>
 <body>
   <main class="screen" data-state="ready">
-    <canvas id="street" role="img" aria-label="雨夜街区。方向键或 WASD 行走和开车，按住鼠标左键拖动视角。靠近标记用 E 进屋或互动，Esc 出屋，L 打开夜访手记。靠近停车的汽车按 Enter 上车。按住 Shift 跑步或驾车加速，空格刹车，J 跳跃，R 回到起点，P 重播。"></canvas>
+    <canvas id="street" role="img" tabindex="-1" aria-label="雨夜街区。方向键或 WASD 行走和开车，按住鼠标左键拖动视角。靠近标记用 E 进屋或互动，Esc 出屋，L 打开夜访手记。靠近停车的汽车按 Enter 上车。按住 Shift 跑步或驾车加速，空格刹车，J 跳跃，R 回到起点，P 重播。"></canvas>
     <video id="film" hidden muted playsinline preload="none" aria-label="雨夜街道镜头"></video>
     <header class="masthead"><span aria-hidden="true"></span>我的博客</header>
     <p id="film-note" hidden>视频预览 · 键盘行走需要 WebGL 2</p>
@@ -43,15 +44,21 @@
         <button type="button" id="room-leave">Esc 返回街道</button>
       </div>
     </section>
+    <div id="workshop-controls" hidden>
+      <p class="workshop-keyboard"><kbd>WASD</kbd> 划船 <kbd>Esc</kbd> 返回街道</p>
+      <div class="workshop-touch" aria-label="纸舟方向">
+        <button type="button" data-sail="ArrowLeft" aria-label="左转">←</button>
+        <button type="button" data-sail="ArrowUp" aria-label="前进">↑</button>
+        <button type="button" data-sail="ArrowDown" aria-label="后退">↓</button>
+        <button type="button" data-sail="ArrowRight" aria-label="右转">→</button>
+        <button type="button" id="workshop-leave">返岸</button>
+      </div>
+    </div>
+    <button class="workshop-interact" id="workshop-interact" type="button" hidden><kbd>E</kbd><span></span></button>
     <section class="workshop-profile" id="workshop-profile" aria-labelledby="workshop-title" hidden>
-      <header class="workshop-header">
-        <h1 id="workshop-title" tabindex="-1">拱窗工作间</h1>
-        <button id="workshop-leave" type="button">返回街道 <kbd>Esc</kbd></button>
-      </header>
+      <h1 id="workshop-title" tabindex="-1"></h1>
       <div class="workshop-copy" id="workshop-copy"></div>
-      <footer class="workshop-footer">
-        <kbd>E</kbd><button id="workshop-lamp" type="button">熄灭桌灯</button>
-      </footer>
+      <button id="workshop-close" type="button">继续划船 <kbd>Esc</kbd></button>
     </section>
     <dialog id="street-book" aria-labelledby="book-title">
       <div class="book-head">

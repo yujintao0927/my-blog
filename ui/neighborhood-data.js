@@ -1,6 +1,6 @@
 // Stable room IDs are the future attachment points for blog content.
 const nightRooms = [
-  {id:'workshop-room', name:'拱窗工作间', x:-1.38,z:3.50, wallX:-2.47,wallZ:3.57,yaw:Math.PI/2, theme:'work', clue:'工作台上的拨杆可以切换桌灯。'},
+  {id:'workshop-room', name:'拱窗工作间', x:-1.38,z:3.50, wallX:-2.47,wallZ:3.57,yaw:Math.PI/2, theme:'work', clue:'拱窗里有一扇通向海面的门。'},
   {id:'reading-room', name:'楼上阅览室', x:-1.15,z:-.85, wallX:-2.68,wallZ:-3.97,yaw:Math.PI/2, theme:'book', clue:'从楼梯脚进入。摊开的书可以翻页。'},
   {id:'screen-room', name:'幕后的放映间', x:-12.69,z:-16.40, wallX:-13.57,wallZ:-16.53,yaw:Math.PI/2, theme:'film', clue:'放映机的胶片轮还在桌上。'},
   {id:'garage-room', name:'修车铺', x:11.65,z:-16.10, wallX:11.65,wallZ:-17.12,yaw:0, theme:'work', clue:'在柜子上可以点一盏试车灯。'},

@@ -9,6 +9,7 @@
   const roomAction=document.querySelector('#room-act');
   const message=document.querySelector('#street-message');
   const book=document.querySelector('#street-book');
+  const workshopProfile=createWorkshopProfile();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const narrow=matchMedia('(max-aspect-ratio: 3/4)');
   const duration=7.4;
@@ -388,8 +389,15 @@
       walk.place(walk.pose.x,walk.pose.z,walk.pose.yaw);
       if(!builtRooms.has(item.id)) builtRooms.set(item.id,world.makeRoom(item));
       const view=builtRooms.get(item.id);
-      activeRoom={view,item};
+      const workshop=item.id==='workshop-room';
+      activeRoom={view,workshop};
       screen.dataset.room=item.id;
+      if (workshop) {
+        view.enter();
+        workshopProfile.show(view.action);
+        render();
+        return;
+      }
       document.querySelector('#room-name').textContent=item.name;
       document.querySelector('#room-clue').textContent=item.clue;
       roomAction.textContent='E  '+view.action;
@@ -410,13 +418,17 @@
 
   function useRoom() {
     if(!activeRoom) return;
-    document.querySelector('#room-clue').textContent=activeRoom.view.interact();
+    const {view,workshop}=activeRoom;
+    const reply=view.interact();
+    if (workshop) workshopProfile.setLamp(view.action);
+    else document.querySelector('#room-clue').textContent=reply;
     sound.chime(432);
     if(reduced.matches) render();
   }
 
   function leaveRoom() {
     if(!activeRoom) return;
+    if (activeRoom.workshop) workshopProfile.hide();
     if (roomCard.contains(document.activeElement)) document.activeElement.blur();
     activeRoom=null;
     delete screen.dataset.room;
@@ -610,6 +622,8 @@
     queue();
   });
   roomAction.addEventListener('click',useRoom);
+  document.querySelector('#workshop-lamp').addEventListener('click',useRoom);
+  document.querySelector('#workshop-leave').addEventListener('click',leaveRoom);
   document.querySelector('#room-leave').addEventListener('click',leaveRoom);
   document.querySelector('#book-close').addEventListener('click',()=>book.close());
   book.addEventListener('close',()=>{previous=null;queue();});

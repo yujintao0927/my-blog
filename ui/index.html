@@ -7,6 +7,7 @@
   <meta name="description" content="博客首页动效原型。雨夜，从工作间的拱窗退到巷口。">
   <title>雨后街口 · 首页动效原型</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="workshop.css">
   <script defer src="vendor/three.js"></script>
   <script defer src="vendor/rapier.js"></script>
   <script defer src="neighborhood-data.js"></script>
@@ -16,6 +17,8 @@
   <script defer src="districts.js"></script>
   <script defer src="neighborhood-art.js"></script>
   <script defer src="rooms.js"></script>
+  <script defer src="workshop.js"></script>
+  <script defer src="workshop-profile.js"></script>
   <script defer src="street.js"></script>
   <script defer src="walk.js"></script>
   <script defer src="foot-camera.js"></script>
@@ -39,6 +42,16 @@
         <button type="button" id="room-act"></button>
         <button type="button" id="room-leave">Esc 返回街道</button>
       </div>
+    </section>
+    <section class="workshop-profile" id="workshop-profile" aria-labelledby="workshop-title" hidden>
+      <header class="workshop-header">
+        <h1 id="workshop-title" tabindex="-1">拱窗工作间</h1>
+        <button id="workshop-leave" type="button">返回街道 <kbd>Esc</kbd></button>
+      </header>
+      <div class="workshop-copy" id="workshop-copy"></div>
+      <footer class="workshop-footer">
+        <kbd>E</kbd><button id="workshop-lamp" type="button">熄灭桌灯</button>
+      </footer>
     </section>
     <dialog id="street-book" aria-labelledby="book-title">
       <div class="book-head">

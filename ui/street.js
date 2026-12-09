@@ -649,7 +649,7 @@ function buildStreet(T, scene, map) {
 
   return {
     neighborhood,
-    makeRoom: room => buildNightRoom(art,ceramic,room),
+    makeRoom: room => room.id==='workshop-room' ? buildFloatingWorkshop(art,ceramic) : buildNightRoom(art,ceramic,room),
     animate(time) {
       const breeze = Math.sin(time * 1.13) + .31 * Math.sin(time * 2.81);
       canopy.rotation.z = breeze * .009;

@@ -9,12 +9,9 @@ body { margin: 0; }
   overflow: hidden;
   isolation: isolate;
   --edge: clamp(22px, 4vw, 64px);
-  --opening: url("assets/landscape-opening.webp");
-  --settled: url("assets/landscape-settled.webp");
-  background: #10191c var(--opening) 50% 50% / cover no-repeat;
+  background: #435656;
 }
-.screen:is([data-state="settled"], [data-state="fallback"]) { background-image: var(--settled); }
-#street, #film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+#street { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #street { touch-action: none; }
 .screen[data-state="settled"]:not([data-room]) #street { cursor: grab; }
 .screen[data-state="settled"]:not([data-room]) #street:active { cursor: grabbing; }
@@ -38,7 +35,6 @@ body { margin: 0; }
   font-size: 13px;
   letter-spacing: .15em;
 }
-.masthead span { width: 6px; height: 6px; border: 1px solid #e4ae73; transform: rotate(45deg); }
 #film-note { right: calc(var(--edge) + env(safe-area-inset-right)); top: calc(16px + env(safe-area-inset-top)); color: #e5dacc; font-size: 11px; white-space: nowrap; }
 [hidden] { display: none !important; }
 .street-message, .room-card {
@@ -95,6 +91,3 @@ body { margin: 0; }
 .book-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 #street-book h2 { font-size: 14px; font-weight: 600; }
 #street-map { display: block; width: 100%; height: auto; border-radius: 10px; }
-@media (max-aspect-ratio: 3/4) {
-  .screen { --opening: url("assets/portrait-opening.webp"); --settled: url("assets/portrait-settled.webp"); }
-}

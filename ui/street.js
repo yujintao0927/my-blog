@@ -112,7 +112,7 @@ function buildStreet(T, scene, map) {
   }
   function masonry(isBrick) {
     const ctx = canvas(1024, 768);
-    ctx.fillStyle = isBrick ? '#524034' : '#a19479';
+    ctx.fillStyle = isBrick ? '#886851' : '#d4caba';
     ctx.fillRect(0, 0, 1024, 768);
     if (isBrick) {
       for (let row = 0; row < 26; row++) {
@@ -143,7 +143,7 @@ function buildStreet(T, scene, map) {
 
   const brick = masonry(true);
   const stucco = masonry(false);
-  const stone = paint('#9b8c74');
+  const stone = paint('#a79a85');
   const trim = paint('#555143');
   const archTrim = Array.from({ length: 7 }, () => {
     const color = new T.Color('#b67e50').multiplyScalar(range(0.79, 1.10));
@@ -321,8 +321,8 @@ function buildStreet(T, scene, map) {
   const plaque = letterMaterial('工 作 间', 89, '#302c29', '#efd0a0', 'WORKSHOP');
   panel(shop, plaque, 0.006, 3.150, .023, 1.31, .39);
   hangingLamp(shop, 0.43, 3.28, 0.3, .6);
-  light(shop, '#f3994b', 12, 6, .4, 3.29, .58);
-  light(shop, '#f6a855', 10.5, 6, -.24, 1.94, -.86);
+  light(shop, '#f3994b', 4, 6, .4, 3.29, .58);
+  light(shop, '#f6a855', 3.6, 6, -.24, 1.94, -.86);
   light(shop, '#ffd49b', 2.5, 4, .67, 1.62, -.25);
   block(shop, stucco, 0, 1.68, -2.43, 5.2, 3.3, 0.12);
   bookcase(shop, -.8, .93, -2.23, 1.66, 4, 1.81);
@@ -387,7 +387,7 @@ function buildStreet(T, scene, map) {
     glassGeometry.attributes.uv.setXY(i, (glassPositions.getX(i) + 1.15) / 2.3, (glassPositions.getY(i) - .83) / 2.04);
   }
   model(shop, glassGeometry, new T.MeshBasicMaterial({map: texture(glass), transparent: true, depthWrite: false}), 0,0,.036);
-  const bead = model(shop, new T.SphereGeometry(.008, 8, 7), new T.MeshStandardMaterial({color:'#829b9c', roughness:.18, metalness:.27, emissive:'#a48d6d', emissiveIntensity:.17}), -.23,2.14,.047);
+  model(shop, new T.SphereGeometry(.008, 8, 7), new T.MeshStandardMaterial({color:'#829b9c', roughness:.18, metalness:.27, emissive:'#a48d6d', emissiveIntensity:.17}), -.23,2.14,.047);
   const deskLamp = group(shop, -.71, 1.11, -.60);
   model(deskLamp, new T.CylinderGeometry(.09, .11, .026, 14), iron, 0, .01, 0);
   rod(deskLamp, iron, [0,.02,0],[-.10,.39,0], .017);
@@ -442,60 +442,13 @@ function buildStreet(T, scene, map) {
   for (let x = .44; x < 1.71; x += .24) rod(reader, iron, [x,2.22,1.10], [x,2.92,1.10], .017);
   rod(reader, iron, [.36,2.93,1.10], [1.71,2.93,1.10], .026);
   hangingLamp(reader, 1.24, 4.05, .37, .85);
-  light(reader, '#ffb363', 17, 6, .7, 3.45, .71);
+  light(reader, '#ffb363', 5, 6, .7, 3.45, .71);
   light(reader, '#eaa359', 5, 4, -.3, 2.15, 1.1);
   plant(reader, 1.43, 2.24, .49, .35, '#47624c');
   plant(reader, 1.96, .055, .64, .6, '#435d47');
 
-  const corner = group(scene, 2.15, 0, 2.42, -0.94);
-  block(corner, stucco, 0.28, 1.02, -.31, 3.4, 2.04, .58);
-  ceramic.round(corner,ceramic.jade[0],.28,2.057,-.29,3.46,.173,.70,.063);
-  ceramic.round(corner,ceramic.timber,-.11,1.11,.047,1.82,1.22,.18,.065);
-  block(corner, paint('#775744'), -.11, 1.11, .137, 1.61, 1.03, .03);
-  const board = group(corner, -.11, 1.11, .039);
-  for (const y of [-.56, .56]) block(board, wood, 0, y, .137, 1.76, .074, .078);
-  for (const x of [-.853, .853]) block(board, wood, x, 0, .137, .07, 1.16, .075);
-  const directions = canvas(800, 470);
-  directions.fillStyle = '#d6bd91';
-  directions.fillRect(0, 0, 800, 470);
-  const streetSeed = seed;
-  speckle(directions, 4500, 2.8);
-  seed = streetSeed;
-  directions.font = '700 50px "Segoe UI", "Segoe UI Symbol", sans-serif';
-  directions.fillStyle = directions.strokeStyle = '#30221b';
-  directions.textAlign = 'center';
-  directions.textBaseline = 'middle';
-  directions.lineWidth = 6;
-  const keyWidth = 65;
-  const keyHeight = 60;
-  for (const [left, keys] of [[107, ['W', 'A', 'S', 'D']], [466, ['↑', '←', '↓', '→']]]) {
-    keys.forEach((letter, index) => {
-      const x = left + [79, 0, 79, 158][index];
-      const y = index === 0 ? 56 : 126;
-      directions.beginPath();
-      directions.roundRect(x, y, keyWidth, keyHeight, 6);
-      directions.stroke();
-      directions.fillText(letter, x + keyWidth / 2, y + keyHeight / 2 + 2);
-    });
-  }
-  directions.fillRect(74, 221, 652, 2);
-  directions.font = '700 59px "Segoe UI", "Microsoft YaHei", sans-serif';
-  directions.fillText('Enter  上车 / 下车', 400, 281);
-  directions.font = '600 36px "Segoe UI", "Microsoft YaHei", sans-serif';
-  directions.fillText('空格 手刹   Shift 加速   J 跳跃', 400, 359);
-  directions.fillText('E 入内与互动   L 夜访手记', 400, 415);
-  panel(board, new T.MeshStandardMaterial({map: texture(directions)}), 0, 0, .132, 1.43, .854);
-  for (const x of [-.66, .66]) {
-    for (const y of [-.37, .37]) model(board, new T.SphereGeometry(.015, 8, 6), brass, x, y, .141);
-  }
-  panel(corner, letterMaterial('行 走 · 驾 驶', 100, '#302d27', '#efd0a0'), -.1, 1.87, .038, 1.42, .34);
-  hangingLamp(corner, -.39, 2.08, .33, .89);
-  light(corner, '#efaa64', 14, 6, -.38, 2.12, .77);
-  for (const x of [-1.25, 1.21]) plant(corner, x, .03, .26, x < 0 ? .38 : .55, '#4b6352');
-  ceramic.flowers(corner,-1.08,.03,.38,.61);
-
-  const road = panel(scene, ceramic.paving(['#5d6255','#637065','#5f6a5c','#736b57','#586154','#77725d'],61,14),
-    0, -.007, -13.5, 8.92, 48);
+  const road = panel(scene, ceramic.paving(['#9c9890','#918e83','#a6a49a','#9f988c','#898c85','#a39c90'],64,9),
+    0, -.007, -10.25, 4.58, 33.72);
   road.rotation.x = -Math.PI / 2;
   road.receiveShadow=true;
   function spill(x, z, w, l, color, rotation) {
@@ -512,11 +465,8 @@ function buildStreet(T, scene, map) {
     object.rotation.x = -Math.PI / 2;
     object.rotateZ(rotation);
   }
-  spill(-1.68, 3.06, 2.83, 5.4, 'rgba(246,145,65,.80)', -.10);
-  spill(1.07, 3.49, 2.54, 5.45, 'rgba(233,146,67,.70)', .20);
-  spill(-1.11, -4.3, 1.7, 4.1, 'rgba(246,161,90,.60)', .22);
-  spill(.44, 5.0, 2.7, 7.9, 'rgba(133,180,199,.56)', .16);
-  spill(.06, -9, 1.95, 7.2, 'rgba(132,172,198,.3)', .1);
+  spill(1.54, 2.20, 1.45, 5.8, 'rgba(255,204,137,.32)', -.21);
+  spill(1.74, -4.81, 1.14, 5.1, 'rgba(255,215,158,.25)', -.19);
   for (const side of [-1,1]) {
     for (let j = 0; j < 48; j++) {
       const x = side * (2.19 + (side === 1 ? .21 : 0));
@@ -531,7 +481,7 @@ function buildStreet(T, scene, map) {
     block(scene, dark, drain.position.x + i * .039, .024, drain.position.z, .018, .009, length);
   }
 
-  const distanceWall = [paint('#536359'), paint('#687066'), paint('#54605a'), paint('#797763')];
+  const distanceWall = [paint('#cabda6'), paint('#c39b83'), paint('#c6c8b3'), paint('#aebbb1')];
   const unlitGlass = ink('#344549');
   const weakGlass = ink('#8f7456');
   function windows(parent, height, width, sparse) {
@@ -554,8 +504,9 @@ function buildStreet(T, scene, map) {
     for (let i = 0; i < (side < 0 ? 5 : 8); i++) {
       const x = side * range(2.92, 3.39);
       const z = startZ - 3.45 * i;
-      const h = range(3.7, 6.61);
+      const h = range(2.7, 4.15);
       const w = range(3.11, 3.48);
+      if (side > 0 && z > -9) continue;
       if (z - w / 2 < -10.90 && z + w / 2 > -15.25) continue;
       if (z - w / 2 < -25.30) continue;
       const house = group(scene, x, 0, z, -side * Math.PI / 2);
@@ -564,14 +515,6 @@ function buildStreet(T, scene, map) {
       block(house, dark, .33, h + .34, -1.22, .36, .6, .36);
       windows(house, h, w, .24);
     }
-  }
-  for (let i = 0; i < 18; i++) {
-    const h = range(4.2, 11);
-    const depth = range(1.7, 3.9);
-    const width = range(1.6, 3.3);
-    const house = group(scene, -22 + 2.65 * i, 0, range(-62,-52));
-    block(house, pick(distanceWall), 0, h / 2, -depth / 2, width, h, depth);
-    windows(house, h, width, .47);
   }
   const remoteLamp = group(scene, 1.46, 0, -10.6);
   rod(remoteLamp, iron,[0,0,0],[0,3.24,0],.044);
@@ -603,70 +546,44 @@ function buildStreet(T, scene, map) {
     return crown;
   }
   const canopy = tree(-2.86, 5.6, false);
-  const farCanopy = tree(3.08, -5.2, true);
-  rod(scene, iron, [-2.56,3.59,2.15], [2.89,3.97,-1.15], .009);
-  rod(scene, iron, [2.89,3.97,-1.15], [-2.64,4.87,-6.04], .009);
-
-  const rainCount = 124;
-  const streaks = Array.from({length: rainCount}, () => [range(-3.6,3.6),range(0,6),range(-16,9),range(2.3,4.0),range(.08,.24)]);
-  const vertices = new Float32Array(rainCount * 6);
-  const rainGeometry = new T.BufferGeometry();
-  rainGeometry.setAttribute('position', new T.BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage));
-  const rain = new T.LineSegments(rainGeometry, new T.LineBasicMaterial({color:'#a7bbc5', transparent:true,opacity:.21,depthWrite:false}));
-  rain.frustumCulled = false;
-  scene.add(rain);
-  const drip = model(shop, new T.SphereGeometry(.009,8,8), ink('#e7be88'), .65, .78, .25);
-  drip.scale.y = 1.74;
-
-  scene.add(new T.HemisphereLight('#afc7bd', '#3a2c22', 1.39));
-  const moonlight = new T.DirectionalLight('#91b9ac', .81);
-  moonlight.position.set(4.3, 9, -6.5);
-  moonlight.target.position.set(-.55,0,1.4);
-  moonlight.castShadow=true;
-  moonlight.shadow.mapSize.set(1024,1024);
-  Object.assign(moonlight.shadow.camera,{left:-7.6,right:7.6,top:6.7,bottom:-6.7,near:.2,far:21});
-  moonlight.shadow.normalBias=.027;
-  moonlight.shadow.bias=-.0003;
-  scene.add(moonlight.target);
-  scene.add(moonlight);
-  const bounce = new T.DirectionalLight('#879aa5', .27);
-  bounce.position.set(0, 2, 8);
-  scene.add(bounce);
-  scene.background = new T.Color('#152d2e');
-  scene.fog = new T.FogExp2('#263e3b', .036);
+  const farCanopy = tree(-5.18, -8.1, true);
+  const harbor = buildHarborScene(art,shop);
+  scene.add(new T.HemisphereLight('#ffead7', '#859999', 1.83));
+  const sunlight = new T.DirectionalLight('#ffd2a0', 2.15);
+  sunlight.position.set(16, 13, -20);
+  sunlight.target.position.set(0,0,0);
+  sunlight.castShadow=true;
+  sunlight.shadow.mapSize.set(1024,1024);
+  Object.assign(sunlight.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.2,far:53});
+  sunlight.shadow.normalBias=.022;
+  sunlight.shadow.bias=-.0003;
+  scene.add(sunlight.target,sunlight);
+  const fill = new T.DirectionalLight('#abc6d2', .56);
+  fill.position.set(-8,5,10);
+  scene.add(fill);
+  scene.fog = new T.FogExp2('#d6b5a4', .0165);
   const districts=buildNightDistricts(art,ceramic);
   const neighborhood=buildNeighborhoodArt(art,ceramic,districts);
-  for(const landmark of [shop,reader,corner]){
+  for(const landmark of [shop,reader]){
     landmark.traverse(part=>{
       if(!part.isMesh || Array.isArray(part.material) || part.material.transparent) return;
       part.castShadow=true;
       part.receiveShadow=true;
     });
   }
-  instanceRepeats(scene, new Set([canopy, farCanopy, bead, drip,...neighborhood.moving]));
+  instanceRepeats(scene, new Set([canopy, farCanopy, ...harbor.moving,...neighborhood.moving]));
   instanceRepeats(canopy);
   instanceRepeats(farCanopy);
+  for(const boat of harbor.moving) instanceRepeats(boat);
 
   return {
-    neighborhood,
+    neighborhood, coastReady:harbor.ready, setFilm:districts.setFilm,
     makeRoom: room => room.id==='workshop-room' ? buildFloatingWorkshop(art,ceramic) : buildNightRoom(art,ceramic,room),
     animate(time) {
       const breeze = Math.sin(time * 1.13) + .31 * Math.sin(time * 2.81);
       canopy.rotation.z = breeze * .009;
       farCanopy.rotation.z = -breeze * .006;
-      streaks.forEach(([x,y,z,speed,size], i) => {
-        const height = ((y - time * speed) % 6 + 6) % 6;
-        const offset = i * 6;
-        vertices.set([x - height * .058, height, z, x - (height + size) * .058, height + size, z + size * .032], offset);
-      });
-      rainGeometry.attributes.position.needsUpdate = true;
-      const slide = Math.min(time, 2.3);
-      bead.visible = time < 2.15;
-      bead.position.set(-.23 + slide * .016, 2.26 - .12 * slide - .19 * slide ** 2, .048);
-      bead.scale.y = 1.2 + slide;
-      const fall = ((time + .17) % 3.2);
-      drip.visible = fall < .73;
-      drip.position.y = .786 - 1.46 * fall * fall;
+      harbor.animate(time);
     }
   };
 }

@@ -1,8 +1,8 @@
-/* One coastal panorama supplies the sky, reflections in the bay and the painted buoys. */
-function buildWorkshopBay({T,scene,model,surface,clock,trails}) {
-  const coast={value:null};
-  const coastReady={value:0};
-  const ready=new Promise(resolve=>{
+/* Both sides of the workshop door use the same decoded coastal panorama. */
+let coastalPanorama;
+function loadCoastalPanorama(T) {
+  if (coastalPanorama) return coastalPanorama;
+  coastalPanorama=new Promise(resolve=>{
     const asset=document.createElement('script');
     asset.src='assets/workshop-coast.js';
     asset.onload=()=>{
@@ -10,18 +10,19 @@ function buildWorkshopBay({T,scene,model,surface,clock,trails}) {
       image.onload=()=>{
         const texture=new T.CanvasTexture(image);
         texture.colorSpace=T.SRGBColorSpace;
-        coast.value=texture;
-        coastReady.value=1;
-        resolve();
+        resolve(texture);
       };
-      image.onerror=()=>{console.warn('海湾全景无法解码，使用渐变天空。');resolve();};
+      image.onerror=()=>{console.warn('海湾全景无法解码，使用渐变天空。');resolve(null);};
       image.src=workshopCoastImage;
     };
-    asset.onerror=()=>{console.warn('海湾全景加载失败，使用渐变天空。');resolve();};
+    asset.onerror=()=>{console.warn('海湾全景加载失败，使用渐变天空。');resolve(null);};
     document.head.append(asset);
   });
 
-  const coastGLSL=`
+  return coastalPanorama;
+}
+
+const coastGLSL=`
     uniform sampler2D coast;
     uniform float coastReady;
     vec3 coastalLight(vec3 dir,float blur){
@@ -41,6 +42,14 @@ function buildWorkshopBay({T,scene,model,surface,clock,trails}) {
     }
     vec3 workshopRadiance(vec3 dir){return coastalLight(dir,0.);}`;
 
+/* One coastal panorama supplies the sky, reflections in the bay and the painted buoys. */
+function buildWorkshopBay({T,scene,model,surface,clock,trails}) {
+  const coast={value:null};
+  const coastReady={value:0};
+  const ready=loadCoastalPanorama(T).then(texture=>{
+    coast.value=texture;
+    coastReady.value=texture ? 1 : 0;
+  });
   const sky=surface(`varying vec3 direction;
     void main(){
       direction=position;

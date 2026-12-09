@@ -189,7 +189,7 @@
 .workshop-coastal-print {
   width: 100%;
   min-height: 0;
-  background: url("assets/workshop-logbook.webp") center / cover no-repeat;
+  background: url("workshop-logbook.webp") center / cover no-repeat;
   mix-blend-mode: multiply;
 }
 .workshop-leaf {

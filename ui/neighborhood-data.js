@@ -1,12 +1,17 @@
-// Stable room IDs are the future attachment points for blog content.
+// Doorway IDs remain stable when the street or the public reading material changes.
+const harborShoreline=[[-8.5,6.55],[2.31,6.55],[2.31,-8.34],[16.85,-8.34],
+  [19.31,-11.7],[19.31,-21.93],[23.64,-21.93],[25.62,-27.42],
+  [23.64,-33.5],[18.8,-39.28],[16.42,-44.4],[-24.71,-44.4],
+  [-25.61,-34.33],[-24.12,-23.01],[-17.78,-17.6],[-16.01,-8.23],[-8.5,-8.23]];
+
 const nightRooms = [
   {id:'workshop-room', name:'拱窗工作间', x:-1.38,z:3.50, wallX:-2.47,wallZ:3.57,yaw:Math.PI/2, theme:'work', clue:'拱窗里有一扇通向海面的门。'},
-  {id:'reading-room', name:'楼上阅览室', x:-1.15,z:-.85, wallX:-2.68,wallZ:-3.97,yaw:Math.PI/2, theme:'book', clue:'从楼梯脚进入。摊开的书可以翻页。'},
-  {id:'screen-room', name:'幕后的放映间', x:-12.69,z:-16.40, wallX:-13.57,wallZ:-16.53,yaw:Math.PI/2, theme:'film', clue:'放映机的胶片轮还在桌上。'},
+  {id:'reading-room', name:'楼上阅览室', x:-1.15,z:-.85, wallX:-2.68,wallZ:-3.97,yaw:Math.PI/2, theme:'book', sectionId:'articles', readAction:'翻阅文章目录', clue:'窗边的书架收着作者的长文章。'},
+  {id:'screen-room', name:'港口放映间', x:-12.69,z:-16.40, wallX:-13.57,wallZ:-16.53,yaw:Math.PI/2, theme:'film', sectionId:'projects', readAction:'打开项目片单', clue:'转动桌上的胶片轮，挑一件作品来看。'},
   {id:'garage-room', name:'修车铺', x:11.65,z:-16.10, wallX:11.65,wallZ:-17.12,yaw:0, theme:'work', clue:'在柜子上可以点一盏试车灯。'},
   {id:'tea-room', name:'桂雨茶屋', x:-17.95,z:-23.22, wallX:-17.95,wallZ:-22.22,yaw:Math.PI, theme:'tea', clue:'桌面上留着一壶热茶。'},
   {id:'pottery-room', name:'青釉作坊', x:18.75,z:-23.41, wallX:18.75,wallZ:-22.28,yaw:Math.PI, theme:'clay', clue:'转一转架上的小花瓶。'},
-  {id:'post-room', name:'河湾邮舍', x:20.45,z:-30.78, wallX:20.45,wallZ:-31.78,yaw:0, theme:'post', clue:'窗边可以翻看一张明信片。'},
+  {id:'post-room', name:'河湾邮舍', x:20.45,z:-30.78, wallX:20.45,wallZ:-31.78,yaw:0, theme:'post', sectionId:'notes', readAction:'翻看短记录', clue:'短记录像明信片一样收在窗边。'},
   {id:'ferry-room', name:'渡口小屋', x:-20.87,z:-32.47, wallX:-20.87,wallZ:-31.24,yaw:Math.PI, theme:'river', clue:'拨动窗台上的纸船。'},
   {id:'garden-room', name:'花木间', x:-3.15,z:-27.72, wallX:-4.17,wallZ:-27.72,yaw:Math.PI/2, theme:'garden', clue:'给屋里的一盆花点灯。'},
   {id:'moon-room', name:'月窗阁', x:1.44,z:-39.46, wallX:1.44,wallZ:-41.54,yaw:0, theme:'moon', clue:'三处风铃是这扇门的线索。', locked:true}

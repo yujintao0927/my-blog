@@ -1,0 +1,84 @@
+#street-book {
+  --paper: #f4ecd9;
+  --type: #2d403b;
+  --faded: #53665f;
+  --rule: #52655845;
+  color-scheme: light;
+  width: min(800px, calc(100vw - 36px));
+  max-height: min(88dvh, 780px);
+  padding: clamp(17px, 3vw, 32px);
+  border: 1px solid #d9c8a8;
+  border-radius: 4px;
+  color: var(--type);
+  background: var(--paper);
+  box-shadow: 0 28px 95px #102d3273, inset 0 0 0 5px #f9f3e7;
+  scrollbar-color: #aaab93 var(--paper);
+}
+#street-book::backdrop { background: #152c30a6; backdrop-filter: blur(5px); }
+#street-book .book-head { border-bottom: 1px solid var(--rule); padding-bottom: 12px; margin-bottom: 18px; }
+#street-book .book-head h1 { font: 600 clamp(22px, 3vw, 30px)/1.2 "Songti SC","SimSun",serif; letter-spacing: .07em; }
+#street-book button, #street-book summary { font: inherit; cursor: pointer; color: inherit; }
+#street-book button { min-height: 42px; border: 0; border-radius: 0; background: transparent; }
+#street-book button:focus-visible, #street-book a:focus-visible, #street-book summary:focus-visible {
+  outline: 2px solid #8a462c; outline-offset: 2px;
+}
+#street-book .book-head button, #street-book .guide-route, #street-book .guide-back, #street-book .guide-pager button {
+  color: var(--faded); font-size: 13px; padding: 3px 9px;
+}
+#street-book button:hover, #street-book a:hover { color: #974b2e; }
+#street-book .guide-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(15px, 3vw, 32px); }
+#street-book .guide-panel { min-width: 0; overflow-wrap: anywhere; }
+#street-book .guide-panel:focus { outline: none; }
+#street-book .guide-panel h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; font-size: 20px; }
+#street-book .guide-panel h2 small, #street-book .guide-caption, #street-book small { color: var(--faded); font-size: 12px; font-weight: 500; line-height: 1.5; }
+#street-book p { color: var(--type); font-size: 14px; line-height: 1.75; }
+#street-book a { color: #31685f; text-underline-offset: .2em; }
+#street-map { border-radius: 2px; border: 1px solid #516252; width: 100%; }
+#street-book .guide-survey { position: relative; }
+#street-book .guide-marker {
+  position: absolute; min-height: 32px; min-width: 44px; padding: 0 9px;
+  color: #284b43; font: 600 12px/1.4 "Songti SC","SimSun",serif;
+  text-shadow: 0 0 2px #fff9dd, 0 0 4px #fff9dd;
+  transform: translateY(-50%); text-align: left;
+}
+#street-book .guide-marker.left { transform: translate(-100%,-50%); text-align: right; }
+#street-book .guide-marker:hover { text-decoration: underline; }
+.screen[data-room] #street-book .guide-marker { display: none; }
+#street-book #book-progress { color: var(--faded); font-size: 12px; }
+#street-book .guide-visits { margin: 18px 0; border-block-start: 1px solid var(--rule); }
+#street-book summary { padding: 12px 0; font-size: 13px; color: var(--faded); }
+#street-book .guide-stop { border-top: 1px solid var(--rule); display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+#street-book .guide-stop-name { text-align: left; padding: 10px 0; display: grid; gap: 3px; }
+#street-book .guide-stop-name strong { font: 600 17px/1.4 "Songti SC","SimSun",serif; }
+#street-book .guide-route { text-decoration: underline; text-underline-offset: 4px; }
+#street-book .guide-picks { grid-column: 1 / -1; }
+#street-book .guide-picks .guide-content { padding: 5px 0 11px 10px; min-height: 40px; }
+#street-book .guide-content { display: grid; width: 100%; padding: 13px 0; text-align: left; gap: 3px; }
+#street-book .guide-content + .guide-content { border-top: 1px dashed var(--rule); }
+#street-book .guide-content strong { font-weight: 600; }
+#street-book .guide-content span { color: var(--faded); font-size: 13px; line-height: 1.6; }
+#street-book.guide-reading .guide-layout { display: block; }
+#street-book.guide-reading .guide-chart,
+.screen[data-state="ready"] #street-book :is(.guide-route,.guide-chart),
+.screen[data-preview="true"] #street-book .guide-route,
+.screen[data-preview="true"] #street-book .guide-chart { display: none; }
+.screen[data-preview="true"] #street-book .guide-layout { display: block; }
+#street-book.guide-reading .guide-panel { max-width: 58ch; margin: 0 auto; padding-bottom: 12px; }
+#street-book .guide-back { padding: 0; }
+#street-book .guide-entry > * { display: block; }
+#street-book .guide-caption { margin: -4px 0 18px; }
+#street-book .guide-body { line-height: 1.75; }
+#street-book .guide-body p, #street-book .guide-body li { white-space: pre-line; }
+#street-book .guide-body h3 { margin: 20px 0 7px; }
+#street-book .guide-body pre { white-space: pre; overflow-x: auto; padding: 12px; background: #e7dfcc; }
+#street-book .guide-body img { display: block; max-width: 100%; max-height: 65vh; margin: 10px auto; object-fit: contain; }
+#street-book .guide-unlock label, #street-book .guide-unlock input { display: block; }
+#street-book .guide-unlock input { background: #fffaf0; border: 1px solid #66796d; color: var(--type); min-height: 44px; max-width: 100%; margin: 12px 0; }
+#street-book .guide-unlock button { background: #354e45; color: #f7f1e0; padding: 6px 15px; }
+#street-book .guide-pager { display: flex; gap: 12px; align-items: center; font-size: 13px; }
+@media (max-width: 580px) {
+  #street-book { width: calc(100vw - 20px); max-height: 90dvh; }
+  #street-book .guide-layout { grid-template-columns: 1fr; }
+  #street-book .guide-chart { order: 2; }
+  #street-book .guide-panel { order: 1; }
+}

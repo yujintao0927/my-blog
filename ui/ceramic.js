@@ -118,42 +118,41 @@ function ceramicStreetKit(T, art) {
 
   function paving(colors,rows=16,cols=19){
     const ctx=canvas(768,1024);
-    ctx.fillStyle='#4b5348';
+    ctx.fillStyle='#686c68';
     ctx.fillRect(0,0,768,1024);
     const cw=768/cols,ch=1024/rows;
+    const pick=(a,b)=>Math.abs(Math.sin(a*13.7+b*49.2)*417.18)%1;
     for(let row=0;row<rows;row++){
       for(let col=-1;col<cols;col++){
-        const s=(row*37+col*17+1031)%colors.length;
-        const dx=(col*19+row*13+70)%9-4;
-        const dy=(col*23+row*11+93)%6-3;
-        const x=col*cw+(row%2)*cw*.44+dx;
-        const y=row*ch+dy;
+        const tint=colors[Math.floor(pick(row+5,col+2)*colors.length)];
+        const x=col*cw+(row%2)*cw*.49;
+        const y=row*ch;
+        const margin=Math.min(cw,ch)*.036;
+        const left=x+margin+pick(row,col)*cw*.045;
+        const right=x+cw-margin+pick(row,col+1)*cw*.045;
+        const top=y+margin,middle=top+ch*.48,bottom=y+ch-margin;
+        const chip=Math.min(cw,ch)*.09;
         ctx.beginPath();
-        ctx.moveTo(x+cw*.28,y+3);
-        ctx.quadraticCurveTo(x+cw*.59,y-.5,x+cw*.83,y+7);
-        ctx.quadraticCurveTo(x+cw*.99,y+ch*.12,x+cw*.96,y+ch*.48);
-        ctx.quadraticCurveTo(x+cw*.99,y+ch*.91,x+cw*.70,y+ch*.94);
-        ctx.quadraticCurveTo(x+cw*.53,y+ch*.99,x+cw*.20,y+ch*.95);
-        ctx.quadraticCurveTo(x+2,y+ch*.82,x+3,y+ch*.49);
-        ctx.quadraticCurveTo(x-2,y+ch*.21,x+cw*.28,y+3);
-        ctx.closePath();
-        const relief=ctx.createLinearGradient(x+cw*.4,y,x+cw*.62,y+ch);
-        const color=new T.Color(colors[s]);
-        relief.addColorStop(0,'#'+color.clone().multiplyScalar(1.14).getHexString());
-        relief.addColorStop(.41,colors[s]);
-        relief.addColorStop(1,'#'+color.clone().multiplyScalar(.87).getHexString());
-        ctx.fillStyle=relief;
-        ctx.fill();
-        ctx.lineWidth=2.4;
-        ctx.strokeStyle='#b2aa894e';
-        ctx.stroke();
-        ctx.strokeStyle='#3f4b405b';
-        ctx.lineWidth=2;
-        ctx.stroke();
+        ctx.moveTo(left+chip,top);ctx.lineTo(right-chip*1.2,top);
+        ctx.lineTo(right,top+chip*.8);ctx.lineTo(right-chip*.5,middle);
+        ctx.lineTo(right,bottom-chip);ctx.lineTo(right-chip,bottom);
+        ctx.lineTo(left+chip*1.6,bottom);ctx.lineTo(left,bottom-chip*.7);
+        ctx.lineTo(left+chip*.26,middle);ctx.lineTo(left,top+chip);ctx.closePath();
+        const base=new T.Color(tint);
+        const relief=ctx.createLinearGradient(left,top,right,bottom);
+        relief.addColorStop(0,'#'+base.clone().multiplyScalar(1.10).getHexString());
+        relief.addColorStop(.23,tint);
+        relief.addColorStop(1,'#'+base.clone().multiplyScalar(.84).getHexString());
+        ctx.fillStyle=relief;ctx.fill();
+        ctx.lineWidth=.8;ctx.strokeStyle='rgba(60,61,57,.50)';ctx.stroke();
+        ctx.beginPath();ctx.moveTo(left,top+chip);ctx.lineTo(left+chip,top);
+        ctx.lineTo(right-chip*1.2,top);
+        ctx.strokeStyle='rgba(231,222,199,.42)';ctx.stroke();
       }
     }
-    art.speckle(ctx,12000,2);
-    return new T.MeshStandardMaterial({map:texture(ctx),roughness:.52});
+    art.speckle(ctx,19000,1.6);
+    const stone=texture(ctx);
+    return new T.MeshStandardMaterial({map:stone,bumpMap:stone,bumpScale:.025,roughness:.47});
   }
 
   function house(parent,room,w,d,plaster){

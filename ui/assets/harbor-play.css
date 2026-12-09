@@ -1,0 +1,38 @@
+.harbor-now-showing {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(7.5rem + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  width: max-content;
+  max-width: min(24rem, 86%);
+  padding: .45rem .5rem .45rem .9rem;
+  transform: translateX(-50%);
+  border: 1px solid #ebd8ba78;
+  border-radius: 4px;
+  background: #263c43f2;
+  color: #fff1d8;
+  font: .83rem/1.5 system-ui, sans-serif;
+}
+.harbor-now-showing button {
+  flex: none;
+  min-height: 44px;
+  border: 1px solid #d7bd96;
+  border-radius: 3px;
+  background: #ead7b5;
+  color: #2f403e;
+  padding: .3rem .65rem;
+  font: inherit;
+  cursor: pointer;
+}
+.harbor-now-showing button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.harbor-now-showing[hidden],
+.harbor-now-showing button[hidden],
+.screen[data-room] .harbor-now-showing,
+.screen[data-preview] .harbor-now-showing,
+.screen:has(dialog[open]) .harbor-now-showing { display: none; }
+@media (pointer: coarse) {
+  .harbor-now-showing { bottom: auto; top: calc(6rem + env(safe-area-inset-top)); }
+}

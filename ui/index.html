@@ -3,21 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#10191c">
-  <meta name="description" content="博客首页动效原型。雨夜，从工作间的拱窗退到巷口。">
-  <title>雨后街口 · 首页动效原型</title>
+  <meta name="theme-color" content="#283e43">
+  <meta name="description" content="在潮间笔记的港口步行、开车，发现项目、文章和短记录。从拱窗工作间出海，翻开作者的航海手记。">
+  <title>潮间笔记 · 海港</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="workshop.css">
+  <link rel="stylesheet" href="assets/workshop.css">
+  <link rel="stylesheet" href="assets/harbor-hud.css">
+  <link rel="stylesheet" href="assets/harbor-guide.css">
+  <link rel="stylesheet" href="assets/harbor-play.css">
   <script defer src="vendor/three.js"></script>
   <script defer src="vendor/rapier.js"></script>
   <script defer src="neighborhood-data.js"></script>
   <script defer src="discovery.js"></script>
   <script defer src="map.js"></script>
+  <script defer src="harbor-route.js"></script>
+  <script defer src="harbor-catalog.js"></script>
+  <script defer src="harbor-guide.js"></script>
   <script defer src="ceramic.js"></script>
   <script defer src="districts.js"></script>
   <script defer src="neighborhood-art.js"></script>
   <script defer src="rooms.js"></script>
   <script defer src="workshop-sailing.js"></script>
+  <script defer src="harbor-scene.js"></script>
   <script defer src="workshop-bay.js"></script>
   <script defer src="workshop-objects.js"></script>
   <script defer src="workshop.js"></script>
@@ -29,14 +36,29 @@
   <script defer src="drive.js"></script>
   <script defer src="car.js"></script>
   <script defer src="drive-audio.js"></script>
+  <script defer src="harbor-play.js"></script>
   <script defer src="shot.js"></script>
 </head>
 <body>
   <main class="screen" data-state="ready">
-    <canvas id="street" role="img" tabindex="-1" aria-label="雨夜街区。方向键或 WASD 行走和开车，按住鼠标左键拖动视角。靠近标记用 E 进屋或互动，Esc 出屋，L 打开夜访手记。靠近停车的汽车按 Enter 上车。按住 Shift 跑步或驾车加速，空格刹车，J 跳跃，R 回到起点，P 重播。"></canvas>
-    <video id="film" hidden muted playsinline preload="none" aria-label="雨夜街道镜头"></video>
-    <header class="masthead"><span aria-hidden="true"></span>我的博客</header>
-    <p id="film-note" hidden>视频预览 · 键盘行走需要 WebGL 2</p>
+    <canvas id="street" role="img" tabindex="-1" aria-label="潮间海港。方向键或 WASD 移动，拖动转向镜头。E 互动，Enter 上下车，L 打开港口导览，Esc 离开房间。"></canvas>
+    <header class="masthead"><span class="port-mark" aria-hidden="true">汐</span><strong>潮间笔记</strong></header>
+    <button class="guide-open" type="button" id="harbor-guide-open" aria-haspopup="dialog"><span aria-hidden="true">⌖</span> 港口导览 <kbd>L</kbd></button>
+    <section class="quay-info" aria-label="当前位置">
+      <p id="quay-bearing">正在打开港口</p>
+      <h1 id="quay-name">拱窗码头</h1>
+      <p id="quay-route" hidden></p>
+    </section>
+    <div class="shore-controls">
+      <span class="move-tip"><kbd>W A S D</kbd> 移动 <i></i> 拖动环顾</span>
+      <button type="button" id="shore-act" hidden><kbd>E</kbd> <span></span></button>
+      <button type="button" id="shore-seat" hidden><kbd>↵</kbd> <span>上车</span></button>
+      <button type="button" id="shore-brake" hidden>手刹</button>
+      <button type="button" id="shore-reset" hidden>回到码头</button>
+      <button type="button" id="shore-stop" hidden>结束带路</button>
+    </div>
+    <div id="shore-pad" aria-label="拖动控制移动"><span aria-hidden="true"></span></div>
+    <p id="film-note" hidden>海港静景 · 可通过导览阅读</p>
     <output class="street-message" id="street-message" aria-live="polite" hidden></output>
     <section class="room-card" id="room-card" aria-labelledby="room-name" hidden>
       <h1 id="room-name"></h1>
@@ -81,7 +103,7 @@
     </section>
     <dialog id="street-book" aria-labelledby="book-title">
       <div class="book-head">
-        <h1 id="book-title">夜访手记</h1>
+        <h1 id="book-title">港口导览</h1>
         <button type="button" id="book-close">合上</button>
       </div>
       <p id="book-progress"></p>

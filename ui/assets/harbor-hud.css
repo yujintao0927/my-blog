@@ -1,0 +1,53 @@
+.screen {
+  --paper:#fff2d9;
+  --serif:"Songti SC","Noto Serif CJK SC","STSong","SimSun",serif;
+  --harbor-view:url("harbor-poster.webp");
+  background:#435656 var(--harbor-view) center/cover no-repeat;
+  color:var(--paper);
+}
+@media (max-aspect-ratio:3/4) { .screen {--harbor-view:url("harbor-portrait.webp")} }
+.screen:not([data-room])::after {background:linear-gradient(180deg,#152c3738,transparent 17%,transparent 70%,#132d3782)}
+.masthead strong {font:600 20px var(--serif);letter-spacing:.13em;text-shadow:0 1px 7px #293635}
+.masthead .port-mark {width:35px;height:35px;display:grid;place-items:center;transform:none;border:1px solid #ffedc9b3;border-radius:50%;background:#324a4cce;color:#fff0cc;font:18px var(--serif);letter-spacing:0}
+.guide-open,.quay-info,.shore-controls,#shore-pad {position:absolute;z-index:2}
+.guide-open,.shore-controls button,.room-keys button,.book-head button {
+  min-height:44px;padding:8px 16px;border:1px solid #dfd5b784;border-radius:5px;
+  color:#fff0d8;background:#253b3eec;font-family:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer;
+}
+.guide-open {display:flex;align-items:center;gap:8px;right:max(var(--edge),env(safe-area-inset-right));top:max(23px,env(safe-area-inset-top))}
+.guide-open span {color:#f4d29a;font-size:20px}
+.guide-open kbd,.shore-controls kbd {font:500 11px system-ui,sans-serif;padding:2px 5px;border:1px solid currentColor;border-radius:3px;opacity:.83}
+.quay-info {left:max(var(--edge),env(safe-area-inset-left));bottom:max(34px,env(safe-area-inset-bottom));text-shadow:0 2px 12px #152528,0 1px 3px #293337;pointer-events:none}
+.quay-info p {margin:0 0 7px;font-size:12px;letter-spacing:.18em}
+.quay-info h1 {margin:0;font:500 clamp(30px,3.5vw,56px)/1.16 var(--serif);letter-spacing:.09em}
+#quay-route {margin:8px 0 0;letter-spacing:.05em}
+.shore-controls {display:flex;align-items:center;flex-wrap:wrap;gap:9px;justify-content:flex-end;max-width:60%;right:max(var(--edge),env(safe-area-inset-right));bottom:max(36px,env(safe-area-inset-bottom))}
+.shore-controls button:hover,.guide-open:hover,.room-keys button:hover {background:#385556}
+.screen button:focus-visible,.screen a:focus-visible {outline:3px solid #fdd794;outline-offset:3px}
+.move-tip {font-size:12px;text-shadow:0 1px 4px #152427;background:#1d323cb8;border-radius:4px;padding:9px 12px}
+.move-tip i {display:inline-block;height:11px;margin:0 7px;border-left:1px solid #eee7cf55;vertical-align:middle}
+#shore-pad {display:none;bottom:max(25px,env(safe-area-inset-bottom));left:max(21px,env(safe-area-inset-left));width:96px;height:96px;border-radius:50%;background:#20373891;border:1px solid #f9deb68f;touch-action:none;user-select:none}
+#shore-pad::before,#shore-pad::after {content:"";position:absolute;inset:50% 9%;height:1px;background:#f0e6cb45}
+#shore-pad::after {transform:rotate(90deg)}
+#shore-pad span {position:absolute;inset:31%;z-index:1;border:1px solid #eedcb3c9;border-radius:50%;background:#ced3bf9c;pointer-events:none}
+#film-note {top:auto;bottom:20px;right:var(--edge);text-shadow:0 1px 3px #1f3538}
+.street-message {top:86px;border-radius:5px;background:#213a3eef}
+.room-card {top:var(--edge);background:#273f40f0;border-radius:5px}
+.room-card h1,.book-head h1 {font:600 22px var(--serif)}
+.screen[data-room] :is(.masthead,.guide-open,.quay-info,.shore-controls,#shore-pad),
+.screen[data-preview] :is(.shore-controls,#shore-pad),
+.screen:not([data-state="settled"]) :is(.shore-controls,#shore-pad) {display:none}
+@media (pointer:coarse),(max-width:680px) {
+  #shore-pad {display:block}
+  .move-tip,.shore-controls kbd,.guide-open kbd {display:none}
+  .quay-info {bottom:max(135px,calc(110px + env(safe-area-inset-bottom)))}
+  .shore-controls {right:18px;bottom:max(35px,env(safe-area-inset-bottom));max-width:55%}
+  .masthead {gap:7px}
+  .masthead strong {font-size:17px}
+  .screen[data-preview] .quay-info {bottom:76px}
+}
+@media (max-height:450px) and (pointer:coarse) {
+  #shore-pad {width:72px;height:72px;bottom:12px}
+  .quay-info {bottom:96px}
+  .quay-info h1 {font-size:22px}
+}

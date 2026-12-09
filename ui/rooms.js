@@ -181,7 +181,8 @@ function buildNightRoom(art,kit,room) {
     enabled.value=!enabled.value;
     shadowDirty=true;
     elapsed=0;toggle();
+    if (room.sectionId) window.dispatchEvent(new CustomEvent('harbor-read',{detail:{sectionId:room.sectionId}}));
     return enabled.value?(journal[room.theme]?.[1] ?? '桌灯亮了'):action;
   }
-  return {render,interact,action};
+  return {render,interact,action:room.readAction ?? action};
 }

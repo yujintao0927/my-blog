@@ -1,3 +1,10 @@
+// The renderer uses these same dimensions for the boards and the three raised joints.
+const harborPierDeck = {
+  startX:-2.59, spacing:.202, boardWidth:.194, count:34, z:-13.075, depth:4.28,
+  height:.041, jointRise:.047, joints:[6,16,26],
+  boardX(index) { return this.startX-index*this.spacing; }
+};
+
 function createNightDrive(R, map) {
   const world = new R.World({x: 0, y: -9.81, z: 0});
   world.numSolverIterations = 6;
@@ -25,6 +32,12 @@ function createNightDrive(R, map) {
   }
   const bump = map.bump;
   fixed(bump.x,bump.h / 2,bump.z,bump.w,bump.h,bump.d);
+  const deck = harborPierDeck;
+  const span = (deck.count-1)*deck.spacing;
+  fixed(deck.startX-span/2,deck.height/2,deck.z,span+deck.boardWidth,deck.height,deck.depth);
+  for (const joint of deck.joints) {
+    fixed(deck.boardX(joint),deck.height+deck.jointRise/2,deck.z,deck.boardWidth,deck.jointRise,deck.depth);
+  }
   for (const ramp of map.ramps) {
     const pitch = -Math.atan2(ramp.rise, ramp.d);
     const [s,c] = [Math.sin(pitch/2), Math.cos(pitch/2)];

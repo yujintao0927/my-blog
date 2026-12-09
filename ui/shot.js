@@ -2,7 +2,6 @@
   const T=window.THREE;
   const R=window.RAPIER;
   const canvas=document.querySelector('#street');
-  const film=document.querySelector('#film');
   const screen=document.querySelector('.screen');
   const filmNote=document.querySelector('#film-note');
   const roomCard=document.querySelector('#room-card');
@@ -14,7 +13,13 @@
   const workshopControls=document.querySelector('#workshop-controls');
   const sailingTouches=new Map();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const narrow=matchMedia('(max-aspect-ratio: 3/4)');
+  const $=id=>document.getElementById(id);
+  const pad=$('shore-pad');
+  const thumb=pad.firstElementChild;
+  const actionButton=$('shore-act');
+  const seatButton=$('shore-seat');
+  const stick={id:null,x:0,z:0};
+  let route=null, harborPlay=null, hudItem=null;
   const duration=7.4;
   const frameStep=1/120;
   const input=new Set();
@@ -28,7 +33,7 @@
     [2.3,-.62,1.66,3.78,.93,.060,50],
     [4.2,-.12,1.81,6.1,.49,.068,51],
     [5.9,.19,1.88,8.82,.140,.057,51],
-    [duration,.28,1.87,10.17,.068,.026,51]
+    [duration,-.90,2.30,9.30,-.200,-.103,58]
   ];
   const portrait=[
     [0,-1.00,1.58,2.33,1.57,-.028,62],
@@ -36,7 +41,7 @@
     [2.3,-.32,1.71,4.26,.83,.088,64],
     [4.2,.05,1.92,7.16,.40,.065,68],
     [5.9,.20,2.05,10.57,.092,.004,72],
-    [duration,.31,2.11,12,.029,-.029,72]
+    [duration,-2.94,2.30,10.1,-.438,-.083,77]
   ];
 
   let state='ready';
@@ -54,8 +59,7 @@
   let hop=false;
   let transfer=null;
   let doorAngle=0;
-  let filmPosition=0;
-  let usingFilm=false;
+  let previewOnly=false;
   let cameraYaw=0;
   let footView=false;
   let orbit=0;
@@ -183,6 +187,11 @@
     camera.fov=T.MathUtils.lerp(camera.fov,fov,ease);
     camera.updateProjectionMatrix();
     world.animate(airTime);
+    if(time>=duration) {
+      const pose=mode==='car'?drive.pose:walk.pose;
+      harborPlay?.update(dt,pose,mode,reduced.matches);
+      updateHud(pose);
+    }
     world.neighborhood.animate(neighborhoodTime,discovery.summary().bells);
     world.neighborhood.reflectPrompt(time>=duration && mode==='foot' && !transfer ?
       discovery.nearest(walk.pose.x,walk.pose.z) : null);
@@ -311,15 +320,16 @@
   function simulation(dt) {
     animateSeat(dt);
     const canDrive=mode==='car' && !transfer;
-    const x=direction('KeyD','ArrowRight')-direction('KeyA','ArrowLeft');
-    const z=direction('KeyS','ArrowDown')-direction('KeyW','ArrowUp');
+    const x=T.MathUtils.clamp(direction('KeyD','ArrowRight')-direction('KeyA','ArrowLeft')+stick.x,-1,1);
+    const z=T.MathUtils.clamp(direction('KeyS','ArrowDown')-direction('KeyW','ArrowUp')+stick.z,-1,1);
     const boost=input.has('ShiftLeft')||input.has('ShiftRight');
     if (mode==='foot') {
       footCamera.update(walk.pose,dt);
       if (!transfer) {
-        const move=footCamera.input(x,z);
+        const guiding=!!route;
+        const move=guiding ? guidedStep(dt) : footCamera.input(x,z);
         walk.update(move.x,move.z,dt,(px,pz)=>
-          freeOfCar(px,pz) && drive.clearForFoot(px,pz,walk.pose.x,walk.pose.z),boost);
+          freeOfCar(px,pz) && drive.clearForFoot(px,pz,walk.pose.x,walk.pose.z),boost || guiding);
       }
       if (walk.pose.distance>.05) footView=true;
     }
@@ -334,8 +344,8 @@
   function queue() {
     if (activeRoom && reduced.matches && (!activeRoom.workshop ||
         !input.size && !sailingTouches.size && !activeRoom.view.moving)) return;
-    if (!request && !usingFilm && !document.hidden &&
-        (state==='playing' || state==='settled' && (!reduced.matches || mode==='car' || input.size || transfer || liveTail>0 || activeRoom?.workshop))) {
+    if (!request && !previewOnly && !document.hidden &&
+        (state==='playing' || state==='settled' && (!reduced.matches || mode==='car' || input.size || stick.id!==null || route || transfer || liveTail>0 || activeRoom?.workshop))) {
       request=requestAnimationFrame(advance);
     }
   }
@@ -344,7 +354,8 @@
     request=0;
     const dt=previous===null ? 0 : (now-previous)/1000;
     previous=now;
-    if (activeRoom || book.open) {
+    if (book.open) return;
+    if (activeRoom) {
       if(activeRoom?.workshop) {
         const held=[...sailingTouches.values()];
         const control=(key,arrow)=>Number(input.has(key)||input.has(arrow)||held.includes(arrow));
@@ -383,8 +394,90 @@
     if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
   }
 
+  function wake() {
+    liveTail=4;
+    if (!request) previous=null;
+    queue();
+  }
+
+  function releaseStick() {
+    stick.id=null;
+    stick.x=stick.z=0;
+    thumb.style.transform='';
+    footCamera?.release();
+  }
+
+  function cancelRoute() {
+    route=null;
+    $('quay-route').hidden=true;
+    $('shore-stop').hidden=true;
+  }
+
+  function startRoute(room) {
+    const cargo=drive.props.map(({body,shape})=>({
+      ...body.translation(),radius:Math.hypot(shape.w,shape.d)*.5+.23
+    }));
+    const points=findHarborRoute(walk.pose,room,(x,z)=>map.canStand(x,z,.26) &&
+      freeOfCar(x,z) && cargo.every(p=>p.y>1.2 || Math.hypot(p.x-x,p.z-z)>p.radius));
+    if (!points) {cancelRoute();announce('通往'+room.name+'的路被挡住了，请移动几步再试。');return;}
+    route={room,points,elapsed:0,remaining:Infinity};
+    $('quay-route').textContent='正在前往'+room.name;
+    $('quay-route').hidden=$('shore-stop').hidden=false;
+    wake();
+  }
+
+  function guidedStep(dt) {
+    const still={x:0,z:0};
+    if (!route.points) {startRoute(route.room);return still;}
+    const next=route.points[0];
+    const dx=next.x-walk.pose.x, dz=next.z-walk.pose.z;
+    const distance=Math.hypot(dx,dz);
+    if (distance<.16) {
+      route.points.shift();
+      if (!route.points.length) {
+        announce('已到'+route.room.name+'，可以进屋了。');
+        cancelRoute();
+      } else route.remaining=Infinity;
+      return still;
+    }
+    if (distance<route.remaining-.035) {route.remaining=distance;route.elapsed=0;}
+    else route.elapsed+=dt;
+    if (route.elapsed>1.2) {
+      cancelRoute();
+      announce('前方有障碍，可以手动绕行。');
+      return still;
+    }
+    return {x:dx/distance,z:dz/distance};
+  }
+
+  function updateHud(pose) {
+    const item=mode==='foot' ? discovery.nearest(pose.x,pose.z) : null;
+    const project=(mode==='car' || item?.id==='film') && harborPlay?.canProject(pose,mode);
+    const action=project ? '拉下放映杆' :
+      item?.id==='workshop-room' ? '推门出海' :
+      item?.theme ? '进入'+item.name : item?.name || '';
+    if (hudItem!==action) {
+      actionButton.lastElementChild.textContent=action;
+      hudItem=action;
+    }
+    actionButton.hidden=!action || !!transfer;
+    const seat=mode==='car' || Math.hypot(pose.x-drive.pose.x,pose.z-drive.pose.z)<1.96;
+    seatButton.hidden=!seat || !!transfer || !entryPoint(mode==='car');
+    const seatLabel=mode==='car'?'下车':'上车';
+    const district=pose.z>-8?'拱窗码头':pose.x<-15?'河湾渡口':pose.x<-5?'放映巷':
+      pose.x>15?'窑街邮舍':pose.x>5?'船厂工坊':pose.z<-35?'北桥':pose.z<-24?'花庭':'沿海大街';
+    const bearing=mode==='car'?'内港 · 驾驶':'内港 · 步行';
+    if (seatButton.lastElementChild.textContent!==seatLabel) seatButton.lastElementChild.textContent=seatLabel;
+    if ($('quay-bearing').textContent!==bearing) $('quay-bearing').textContent=bearing;
+    if ($('quay-name').textContent!==district) $('quay-name').textContent=district;
+    $('shore-brake').hidden=mode!=='car';
+    $('shore-reset').hidden=mode!=='car' || (pose.upY>.6 && pose.y<1.6);
+  }
+
   function clearKeys() {
     input.clear();
+    releaseStick();
+    cancelRoute();
     sailingTouches.clear();
     footCamera?.release();
     hop=false;
@@ -400,7 +493,14 @@
 
   function useNearby() {
     const item=discovery.nearest(walk.pose.x,walk.pose.z);
-    if(!item || mode!=='foot' || transfer) return;
+    if (transfer) return;
+    const pose=mode==='car'?drive.pose:walk.pose;
+    if ((mode==='car'||item?.id==='film') && harborPlay?.project(pose,mode)) {
+      discovery.activate('film');
+      liveTail=6;
+      return;
+    }
+    if(!item || mode!=='foot') return;
     const reply=discovery.activate(item.id);
     if(reply.kind==='locked'){
       announce('月窗阁还没开门。已找到 '+reply.bells+' / 3 处风铃。');
@@ -482,39 +582,14 @@
   }
 
   function drawBook() {
+    if (!discovery) return;
     const summary=discovery.summary();
     const logged=discovery.log();
     document.querySelector('#book-progress').textContent=
       '房间 '+summary.rooms+' / '+nightRooms.length+'　互动 '+summary.activities+' / '+nightActivities.length+'　风铃 '+summary.bells+' / 3';
     document.querySelector('#book-visits').textContent=logged.rooms.join('、') || '从巷口的拱窗开始。';
     document.querySelector('#book-discoveries').textContent=logged.activities.join('、') || '走近街道物件，按 E 试一试。';
-    const surface=document.querySelector('#street-map');
-    const ctx=surface.getContext('2d');
-    const point=(x,z)=>[surface.width/2+x*7.6,32+(z+41.8)*7.65];
-    ctx.fillStyle='#172723';
-    ctx.fillRect(0,0,surface.width,surface.height);
-    ctx.fillStyle='#536b58';
-    for(const lane of map.lanes){
-      const [x,y]=point(lane.x1,lane.z1);
-      ctx.fillRect(x,y,(lane.x2-lane.x1)*7.6,(lane.z2-lane.z1)*7.65);
-    }
-    ctx.fillStyle='#344e45';
-    const [x,y]=point(-22.45,-38.24);
-    ctx.fillRect(x,y,40,32);
-    ctx.font='600 16px "Microsoft YaHei", sans-serif';
-    ctx.fillStyle='#ead2a1';
-    for(const [label,x,z] of [['北桥',-.6,-42.35],['茶巷',-23.8,-25.95],['窑街',24.05,-25.2],['巷口',1.95,7.3],['渡口',-29.1,-36.5]]){
-      ctx.fillText(label,...point(x,z));
-    }
-    for(const room of nightRooms){
-      ctx.fillStyle=logged.rooms.includes(room.name)?'#f0cb8e':'#9a9375';
-      const [rx,ry]=point(room.x,room.z);
-      ctx.fillRect(rx-2.5,ry-2.5,5,5);
-    }
-    ctx.beginPath();
-    ctx.arc(...point(mode==='car'?drive.pose.x:walk.pose.x,mode==='car'?drive.pose.z:walk.pose.z),4.5,0,Math.PI*2);
-    ctx.fillStyle='#fff1ca';
-    ctx.fill();
+    drawHarborChart(map,logged.rooms,mode==='car'?drive.pose:walk.pose);
   }
 
   function toggleBook(){
@@ -522,11 +597,12 @@
     clearKeys();
     drawBook();
     book.showModal();
-    sound.render(false,drive.pose,0);
+    if (sound) sound.render(false,drive.pose,0);
   }
 
   function reset(fromIntro) {
     if (fromIntro) mode='foot';
+    harborPlay?.reset();
     drive.reset();
     walk.reset();
     footCamera.reset();
@@ -551,62 +627,35 @@
 
   function replay() {
     if (state==='ready' || state==='fallback') return;
-    if (usingFilm) {
-      if (film.readyState) film.currentTime=0;
-      filmPosition=0;
-      film.hidden=false;
-      setState('playing');
-      film.play().catch(settleFilm);
-    } else {
-      reset(true);
-      time=airTime=0;
-      setState('playing');
-      render(0,true);
-      queue();
-    }
+    reset(true);
+    time=airTime=0;
+    setState('playing');
+    render(0,true);
+    queue();
   }
 
-  function settleFilm() {
-    film.pause();
-    film.hidden=true;
-    setState('settled');
-  }
-
-  function loadFilm(position) {
-    filmPosition=position;
-    const format=narrow.matches ? 'portrait' : 'landscape';
-    film.poster='assets/'+format+'-opening.webp';
-    film.src='assets/'+format+'.mp4';
-    if (state==='playing') {
-      film.hidden=false;
-      film.play().catch(settleFilm);
-    }
-  }
-
-  function startFilm() {
+  function startPreview() {
     cancelAnimationFrame(request);
     request=0;
     clearKeys();
-    if (activeRoom) {
-      activeRoom=null;
-      delete screen.dataset.room;
-      roomCard.hidden=true;
-      workshopHint.hidden=true;
-      workshopControls.hidden=true;
-      workshopProfile.hide();
-    }
-    usingFilm=true;
+    activeRoom=null;
+    delete screen.dataset.room;
+    roomCard.hidden=workshopHint.hidden=workshopControls.hidden=true;
+    workshopProfile.hide();
+    previewOnly=true;
+    screen.dataset.preview='true';
     canvas.hidden=true;
     filmNote.hidden=false;
-    setState(reduced.matches || state==='settled' ? 'settled' : 'playing');
-    loadFilm(time);
-    if (state==='settled') settleFilm();
+    $('quay-bearing').textContent='内港 · 静景';
+    setState('fallback');
   }
 
+  $('harbor-guide-open').addEventListener('click',toggleBook);
+  $('book-close').addEventListener('click',()=>book.close());
   try {
     const gl=T && canvas.getContext('webgl2',{antialias:true,alpha:false,depth:true});
     if (!gl || !R) {
-      startFilm();
+      startPreview();
     } else {
       renderer=new T.WebGLRenderer({canvas,context:gl});
       renderer.outputColorSpace=T.SRGBColorSpace;
@@ -628,17 +677,24 @@
       drive=createNightDrive(R,map);
       van=buildStreetCar(T,scene,drive);
       sound=makeWheelsAudio();
-      setState('playing');
+      harborPlay=createHarborPlay(T,scene,{
+        chime:t=>sound.chime(t),
+        setFilm:texture=>world.setFilm(texture),
+        redraw:()=>{if(reduced.matches && !activeRoom && state==='settled') render(0);}
+      });
+      time=airTime=duration;
+      setState('settled');
       resize();
-      if (reduced.matches) arrive();
+      if (book.open) drawBook();
+      world.coastReady?.then(()=>{if(!previewOnly && !activeRoom) render(0,true);});
       queue();
     }
   } catch (error) {
-    console.warn('Night street switched to its film preview.',error);
-    startFilm();
+    console.warn('港口场景未能启动，已切换到静景导览。',error);
+    startPreview();
   }
 
-  window.addEventListener('resize',()=>{if (!usingFilm) resize();});
+  window.addEventListener('resize',()=>{if (!previewOnly) resize();});
   window.addEventListener('keydown',event=>{
     if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
     const key=event.code;
@@ -663,10 +719,13 @@
     }
     if (!event.repeat && key==='KeyP') { replay(); return; }
     if (!event.repeat && key==='Escape' && state==='playing') {
-      if (usingFilm) settleFilm(); else arrive();
+      arrive();
       return;
     }
-    if (usingFilm || state!=='settled') return;
+    if (previewOnly && key==='KeyL' && !event.repeat) {event.preventDefault();toggleBook();return;}
+    if (previewOnly || state!=='settled') return;
+    if (event.target.closest?.('button,a,input,textarea,select') && (key==='Enter'||key==='Space')) return;
+    if (travelKeys.has(key) || key==='KeyE' || key==='Enter') cancelRoute();
     const command=['Enter','KeyE','KeyL','KeyJ','KeyR','KeyH','KeyM'].includes(key);
     if (!movement.has(key) && !command) return;
     event.preventDefault();
@@ -682,6 +741,66 @@
     if (!request) previous=null;
     queue();
   });
+  actionButton.addEventListener('click',()=>{cancelRoute();useNearby();wake();});
+  seatButton.addEventListener('click',()=>{cancelRoute();toggleSeat();wake();});
+  $('shore-stop').addEventListener('click',()=>{cancelRoute();wake();});
+  $('shore-reset').addEventListener('click',()=>reset(false));
+  window.addEventListener('harbor-walk-to',event=>{
+    const room=nightRooms.find(item=>item.id===event.detail?.roomId);
+    if (!room || previewOnly || !walk || transfer) return;
+    if (book.open) book.close();
+    if (activeRoom) leaveRoom();
+    if (state==='playing') arrive();
+    clearKeys();
+    if (mode==='car') {
+      if (!entryPoint(true)) {announce('请先停车，再沿岸步行。');return;}
+      toggleSeat();
+      route={room};
+      wake();
+    } else startRoute(room);
+  });
+  function moveStick(event) {
+    const bounds=pad.getBoundingClientRect();
+    const dx=(event.clientX-bounds.left-bounds.width/2)/(bounds.width*.34);
+    const dz=(event.clientY-bounds.top-bounds.height/2)/(bounds.height*.34);
+    const length=Math.max(1,Math.hypot(dx,dz));
+    stick.x=dx/length;
+    stick.z=dz/length;
+    thumb.style.transform='translate('+stick.x*bounds.width*.32+'px,'+stick.z*bounds.width*.32+'px)';
+    wake();
+  }
+  pad.addEventListener('pointerdown',event=>{
+    if (stick.id!==null || event.button!==0) return;
+    event.preventDefault();
+    cancelRoute();
+    stick.id=event.pointerId;
+    pad.setPointerCapture(stick.id);
+    moveStick(event);
+  });
+  pad.addEventListener('pointermove',event=>{if(stick.id===event.pointerId) moveStick(event);});
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+    pad.addEventListener(name,event=>{if(stick.id===event.pointerId) releaseStick();});
+  }
+  const brake=$('shore-brake');
+  brake.addEventListener('keydown',event=>{
+    if (event.code!=='Space' && event.code!=='Enter') return;
+    event.preventDefault();
+    input.add('Space');
+    wake();
+  });
+  brake.addEventListener('keyup',event=>{
+    if (event.code==='Space' || event.code==='Enter') input.delete('Space');
+  });
+  brake.addEventListener('blur',()=>input.delete('Space'));
+  brake.addEventListener('pointerdown',event=>{
+    event.preventDefault();
+    brake.setPointerCapture(event.pointerId);
+    input.add('Space');
+    wake();
+  });
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+    brake.addEventListener(name,()=>input.delete('Space'));
+  }
   roomAction.addEventListener('click',useRoom);
   workshopHint.addEventListener('click',useRoom);
   document.querySelector('#workshop-close').addEventListener('click',closeLogbook);
@@ -711,7 +830,6 @@
     }
   }
   document.querySelector('#room-leave').addEventListener('click',leaveRoom);
-  document.querySelector('#book-close').addEventListener('click',()=>book.close());
   book.addEventListener('close',()=>{previous=null;queue();});
   window.addEventListener('keyup',event=>{
     if (input.delete(event.code) && travelKeys.has(event.code) &&
@@ -730,7 +848,7 @@
     if (Math.hypot((x-target.x)/target.rx,(y-target.y)/target.ry)<1.2) useRoom();
   });
   canvas.addEventListener('pointerdown',event=>{
-    if (usingFilm || state!=='settled' || transfer || activeRoom || book.open || drag || event.button!==0) return;
+    if (previewOnly || state!=='settled' || transfer || activeRoom || book.open || drag || event.button!==0) return;
     drag={id:event.pointerId,x:event.clientX,y:event.clientY,orbit,looking:false};
     canvas.setPointerCapture(event.pointerId);
   });
@@ -758,30 +876,20 @@
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
     sound?.render(false,drive.pose,0);
-    startFilm();
-  });
-  film.addEventListener('error',()=>{
-    film.hidden=true;
-    setState('fallback');
-    filmNote.textContent='街景定帧';
-  });
-  film.addEventListener('loadedmetadata',()=>{film.currentTime=Math.min(filmPosition,film.duration);});
-  film.addEventListener('ended',settleFilm);
-  narrow.addEventListener('change',()=>{
-    if (usingFilm && state!=='fallback') loadFilm(film.readyState ? film.currentTime : filmPosition);
+    startPreview();
   });
   reduced.addEventListener('change',event=>{
     if (event.matches && state==='playing') {
-      if (usingFilm) settleFilm(); else arrive();
+      arrive();
     }
-    if (activeRoom && !usingFilm) {
+    if (activeRoom && !previewOnly) {
       previous=null;
       render();
       queue();
     }
   });
   document.addEventListener('visibilitychange',()=>{
-    if (usingFilm) return;
+    if (previewOnly) return;
     if (document.hidden) {
       clearKeys();
       cancelAnimationFrame(request);

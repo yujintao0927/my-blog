@@ -11,9 +11,6 @@ function buildNightDistricts(art, ceramic) {
   const olive = paint('#526455');
   const warm = ink('#e4a56e');
   const cold = ink('#8bd2cc');
-  const backlot = panel(scene,paint('#333e37'),0,-.028,-18,86,86);
-  backlot.rotation.x=-Math.PI/2;
-
   function courtyard(x,z,width,depth,base,lines) {
     const mesh = panel(scene,ceramic.paving([base,lines,'#6b7060','#716455'],12,16),
       x,.001,z,width,depth);
@@ -88,7 +85,7 @@ function buildNightDistricts(art, ceramic) {
   const screen=panel(cinema,new T.MeshBasicMaterial({map:texture(film)}),0,1.54,.155,4.63,2.07);
   const duskFilm=screen.material.map;
   ceramic.tiledRoof(cinema,0,2.96,-.10,6.83,.87);
-  sign(cinema,'巷 口 放 映',0,2.79,.18,2.12,.34,'#513a41');
+  sign(cinema,'码 头 放 映',0,2.79,.18,2.12,.34,'#513a41');
   for (const x of [-14.41,-6.61]) {
     rod(scene,iron,[x,0,-16.95],[x,3.15,-16.95],.033);
     block(scene,copper,x,.14,-16.95,.24,.26,.24);
@@ -130,7 +127,7 @@ function buildNightDistricts(art, ceramic) {
     block(garage,cold,x,2.19,.66,1.15,.055,.056);
     glow(garage,x,2.19,.74,1.46,.49,.6);
   }
-  sign(garage,'夜 间 工 坊',0,2.69,.763,2.5,.35,'#2e504e');
+  sign(garage,'港 口 车 坊',0,2.69,.763,2.5,.35,'#2e504e');
   const rampPlate = paint('#7f947e');
   for (const ramp of map.ramps) {
     const model=group(scene,ramp.x,Math.abs(ramp.rise)/2-.035,ramp.z,ramp.yaw);

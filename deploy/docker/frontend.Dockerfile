@@ -1,24 +1,11 @@
-# Build on an x86_64 builder, from the reviewed integrated repository root.
-FROM node:22-bookworm-slim AS build
-WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
-COPY frontend/app/package.json frontend/app/package-lock.json ./
-RUN npm ci
-COPY frontend/app/ ./
-RUN npm run build
-
-FROM node:22-bookworm-slim AS runtime
-WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
-# Keep the installed dependency tree: next.config.ts needs TypeScript at runtime.
-# A future standalone conversion must be coordinated with the frontend owner.
-COPY --from=build --chown=node:node /app/package.json ./package.json
-COPY --from=build --chown=node:node /app/package-lock.json ./package-lock.json
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/.next ./.next
-COPY --from=build --chown=node:node /app/public ./public
-COPY --from=build --chown=node:node /app/next.config.ts ./next.config.ts
-USER node
+# Static night street only. No legacy Next.js sources, dependencies or credentials.
+FROM nginx:1.28.0-alpine
+RUN rm -rf /usr/share/nginx/html/*
+COPY ui/index.html ui/style.css ui/*.js /usr/share/nginx/html/
+COPY ui/assets/ /usr/share/nginx/html/assets/
+COPY ui/vendor/ /usr/share/nginx/html/vendor/
+COPY deploy/nginx/frontend.conf /etc/nginx/frontend.conf
+USER nginx
 EXPOSE 3000
-# Override package.json's local-only 127.0.0.1 binding.
-CMD ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0", "--port", "3000"]
+ENTRYPOINT ["nginx", "-c", "/etc/nginx/frontend.conf"]
+CMD ["-g", "daemon off;"]

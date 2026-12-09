@@ -26,30 +26,22 @@ services:
     depends_on:
       frontend:
         condition: service_healthy
-    networks: [edge]
+      backend:
+        condition: service_healthy
+    networks: [edge, application]
 
   frontend:
     <<: *runtime
     image: ${FRONTEND_IMAGE:?Set reviewed FRONTEND_IMAGE}
-    mem_limit: 384m
+    mem_limit: 64m
     init: true
-    environment:
-      NODE_ENV: production
-      NEXT_TELEMETRY_DISABLED: "1"
-      NODE_OPTIONS: --max-old-space-size=256
-      SITE_ORIGIN: ${SITE_ORIGIN:?Set HTTPS SITE_ORIGIN}
-      API_ORIGIN: http://backend:8080
-      TRUSTED_CLIENT_IP_HEADER: x-real-ip
     healthcheck:
-      test: [CMD, node, -e, "const h=require('http');const r=h.get('http://127.0.0.1:3000/admin/login',s=>{s.resume();process.exit(s.statusCode===200?0:1)});r.setTimeout(5000,()=>r.destroy());r.on('error',()=>process.exit(1))"]
+      test: [CMD-SHELL, "wget -q -O /dev/null http://127.0.0.1:3000/index.html && wget -q -O /dev/null http://127.0.0.1:3000/shot.js"]
       interval: 30s
       timeout: 8s
       retries: 5
       start_period: 60s
-    depends_on:
-      backend:
-        condition: service_healthy
-    networks: [edge, application]
+    networks: [edge]
 
   backend:
     <<: *runtime

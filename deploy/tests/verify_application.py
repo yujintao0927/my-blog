@@ -5,6 +5,7 @@ Run on an isolated Linux runner as root after loading/building the two image tag
 No registry login, server connection or ACME request. Never uses a local .env.
 """
 import http.client
+import argparse
 import importlib.util
 import json
 import os
@@ -17,6 +18,7 @@ import sys
 import tempfile
 import time
 import uuid
+from night_street_contract import verify_night_street
 
 DEPLOY = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(DEPLOY / "scripts"))
@@ -34,13 +36,14 @@ def run(*command, check=True, env=None):
     return result
 
 
-def verify(frontend, backend):
+def verify(frontend, backend, rollback_deploy=None, rollback_frontend=None, rollback_backend=None):
     assert sys.platform == "linux" and os.geteuid() == 0, "Use a disposable Linux runner as root"
     for image in (frontend, backend):
         assert run("docker", "image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", image).stdout.strip() == "linux/amd64"
     assert run("docker", "image", "inspect", "--format", "{{.Config.User}}", backend).stdout.strip() == "10001:10001"
+    assert run("docker", "image", "inspect", "--format", "{{.Config.User}}", frontend).stdout.strip() == "nginx"
     run("docker", "run", "--rm", "--network", "none", "--entrypoint", "sh", frontend, "-ec",
-        "test ! -e /app/.env.local && test ! -e /app/.env.production && test ! -e /app/.env")
+        "test ! -e /app && ! command -v node && test ! -e /usr/share/nginx/html/README.md && test ! -e /usr/share/nginx/html/tests")
     with tempfile.TemporaryDirectory(prefix="my-blog-compose-") as temporary:
         root = Path(temporary)
         directory, shared, state = root / "deploy", root / "shared", root / "state"
@@ -113,6 +116,10 @@ def verify(frontend, backend):
                 finally:
                     connection.close()
 
+            verify_night_street(request)
+            for headers in ({"Origin": "https://evil.test"}, {"Origin": ""}, {"Sec-Fetch-Site": "cross-site"}):
+                request("POST", "/api/v1/admin/session", {"username": "acceptance", "password": administrator_password},
+                        headers=headers, status=403)
             raw, response = request("POST", "/api/v1/admin/session", {"username": "acceptance", "password": administrator_password})
             set_cookie = response.getheader("Set-Cookie")
             assert all(part in set_cookie for part in ("Secure", "HttpOnly", "SameSite=Strict", "Max-Age=604800"))
@@ -141,7 +148,7 @@ def verify(frontend, backend):
                     headers={"If-Match": '"' + revision + '"', "Idempotency-Key": uuid.uuid4().hex})
             body_path = "/api/v1/contents/" + content["id"] + "/body"
             assert json.loads(request("GET", body_path)[0])["data"]["bodyMarkdown"] == "edited in real Compose"
-            print("PASS HTTPS Nginx → Next → Java → MySQL login, Secure Cookie, CSRF, edit/publish and private attachment bytes", flush=True)
+            print("PASS HTTPS Nginx → Java → MySQL login, Secure Cookie, Origin/CSRF, edit/publish and private attachment bytes without a Next runtime", flush=True)
             for container in run(*compose, "ps", "-q").stdout.split():
                 assert run("docker", "inspect", "--format", "{{.State.OOMKilled}}", container).stdout.strip() == "false"
             run(*compose, "restart", "mysql", "backend", "frontend")
@@ -159,10 +166,48 @@ def verify(frontend, backend):
             assert request("GET", media_path, authenticated=True)[0] == pdf
             request("GET", media_path, status=403)
             print("PASS restart persistence of published content, administrator session and attachment bytes/authorization", flush=True)
+            if rollback_deploy:
+                previous = root / "previous/deploy"
+                shutil.copytree(rollback_deploy, previous)
+                previous_compose = previous / "compose.yml"
+                previous_compose.write_text(previous_compose.read_text().replace("name: my-blog", "name: " + project)
+                    .replace('"80:80"', '"127.0.0.1::80"').replace('"443:443"', '"127.0.0.1::443"'))
+                previous_release = previous.parent / "release.env"
+                previous_release.write_text(f"FRONTEND_IMAGE={rollback_frontend}\nBACKEND_IMAGE={rollback_backend}\n")
+                rollback = validation.compose_command(previous, envfile, previous_release)
+                # Only this disposable project changes; all business data stays in its own temp state.
+                run(*compose, "stop", "nginx", "frontend", "backend")
+                run(*rollback, "up", "-d", "--wait", "--wait-timeout", "240")
+                port = int(run(*rollback, "port", "nginx", "443").stdout.strip().rsplit(":", 1)[1])
+                legacy_home, _ = request("GET", "/")
+                assert b'id="street"' not in legacy_home
+                request("GET", "/admin/login")
+                request("GET", "/api/v1/admin/session", authenticated=True)
+                assert json.loads(request("GET", body_path)[0])["data"]["bodyMarkdown"] == "edited in real Compose"
+                assert request("GET", media_path, authenticated=True)[0] == pdf
+                request("GET", media_path, status=403)
+                print("PASS previous verified release rollback: legacy page, session, content and private attachment bytes retained", flush=True)
+                run(*rollback, "stop", "nginx", "frontend", "backend")
+                run(*compose, "up", "-d", "--wait", "--wait-timeout", "240")
+                port = int(run(*compose, "port", "nginx", "443").stdout.strip().rsplit(":", 1)[1])
+                verify_night_street(request)
+                request("GET", "/api/v1/admin/session", authenticated=True)
+                assert json.loads(request("GET", body_path)[0])["data"]["bodyMarkdown"] == "edited in real Compose"
+                assert request("GET", media_path, authenticated=True)[0] == pdf
+                print("PASS candidate re-applied after rollback without deleting database, sessions or files", flush=True)
         finally:
             # Remove only this random Compose project; no external workspace service is touched.
             run(*compose, "down", "--volumes", "--remove-orphans", check=False)
 
 
 if __name__ == "__main__":
-    verify(*sys.argv[1:])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("frontend")
+    parser.add_argument("backend")
+    parser.add_argument("--rollback-deploy", type=Path)
+    parser.add_argument("--rollback-frontend")
+    parser.add_argument("--rollback-backend")
+    args = parser.parse_args()
+    if any((args.rollback_deploy, args.rollback_frontend, args.rollback_backend)) and not all((args.rollback_deploy, args.rollback_frontend, args.rollback_backend)):
+        parser.error("All three rollback arguments are required together")
+    verify(args.frontend, args.backend, args.rollback_deploy, args.rollback_frontend, args.rollback_backend)

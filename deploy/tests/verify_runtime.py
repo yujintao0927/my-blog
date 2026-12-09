@@ -5,6 +5,7 @@ Uses temporary directories, a unique Docker network/volume and self-signed test 
 Requires the three versioned images referenced below; no application sources needed.
 """
 import http.client
+import gzip
 import json
 from pathlib import Path
 import ssl
@@ -21,7 +22,7 @@ MYSQL = "mysql:8.4.8"
 
 
 def docker(*args, check=True):
-    result = subprocess.run(["docker", *args], capture_output=True, text=True)
+    result = subprocess.run(["docker", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
     if check and result.returncode:
         raise AssertionError(result.stderr or result.stdout)
     return result
@@ -130,11 +131,24 @@ Path('/test/privkey.pem').write_bytes(key.private_bytes(serialization.Encoding.P
         docker("run", "--rm", "--network", "none", "--mount", bind(self.directory, "/test"),
                "--entrypoint", "python", CERTBOT, "-c", certificate_code)
         fixture = self.directory / "upstream.conf"
-        fixture.write_text('server { listen 3000; location / { return 200 '
+        payload = b'{"data":{"message":"compressed API acceptance"}}'
+        compressed = gzip.compress(payload)
+        # The parent contains TLS material and stays private. Bind only public fake response data.
+        compressed_directory = self.directory / "compressed"
+        compressed_directory.mkdir(mode=0o755)
+        compressed_directory.chmod(0o755)
+        compressed_file = compressed_directory / "api.json.gz"
+        compressed_file.write_bytes(compressed)
+        compressed_file.chmod(0o644)
+        fixture.write_text('server { listen 3000; listen 8080; '
+                           'location = /api/v1/compressed { alias /fixtures/api.json.gz; '
+                           'default_type application/json; add_header Content-Encoding gzip; } '
+                           'location / { return 200 '
                            '\"$http_x_real_ip|$http_x_forwarded_for|$http_host|'
                            '$http_x_forwarded_proto|$request_uri\"; } }', encoding="utf-8")
-        upstream = self.start("-upstream", "--network", network, "--network-alias", "frontend",
-                             "--mount", bind(fixture, "/etc/nginx/conf.d/default.conf", True), NGINX)
+        upstream = self.start("-upstream", "--network", network, "--network-alias", "frontend", "--network-alias", "backend",
+                             "--mount", bind(fixture, "/etc/nginx/conf.d/default.conf", True),
+                             "--mount", bind(compressed_directory, "/fixtures", True), NGINX)
         nginx = self.start("-tls", "--network", network, "-p", "127.0.0.1::80", "-p", "127.0.0.1::443",
                            "-e", "PUBLIC_IP=139.224.75.93", "-e", "NGINX_ENVSUBST_FILTER=^PUBLIC_IP$",
                            "--mount", bind(DEPLOY / "nginx/site.conf.template", "/etc/nginx/templates/default.conf.template", True),
@@ -153,12 +167,46 @@ Path('/test/privkey.pem').write_bytes(key.private_bytes(serialization.Encoding.P
         self.assertEqual(status, 200)
         self.assertNotIn("203.0.113.99", body)
         self.assertTrue(body.endswith("|139.224.75.93|https|/api/v1/test?q=ok"), body)
+        for method, headers, status, expected in (("GET", {"Accept-Encoding": "gzip"}, 200, compressed),
+                ("HEAD", {"Accept-Encoding": "gzip"}, 200, b""),
+                ("GET", {"Range": "bytes=0-15"}, 206, compressed[:16])):
+            connection = http.client.HTTPSConnection("127.0.0.1", https_port,
+                context=ssl.create_default_context(cafile=str(self.directory / "fullchain.pem")), timeout=5)
+            try:
+                connection.request(method, "/api/v1/compressed", headers=headers)
+                response = connection.getresponse()
+                self.assertEqual(response.status, status)
+                body = response.read()
+                self.assertEqual(body, expected)
+                self.assertEqual(response.getheader("Content-Encoding"), "gzip")
+                self.assertIn("no-store", response.getheader("Cache-Control"))
+                if method == "GET" and status == 200:
+                    self.assertEqual(gzip.decompress(body), payload)
+                if method == "HEAD":
+                    self.assertEqual(int(response.getheader("Content-Length")), len(compressed))
+            finally:
+                connection.close()
+        for origin, fetch_site in ((None, None), ("https://evil.test", None), ("https://139.224.75.93", "cross-site")):
+            connection = http.client.HTTPSConnection("127.0.0.1", https_port,
+                context=ssl.create_default_context(cafile=str(self.directory / "fullchain.pem")), timeout=5)
+            try:
+                headers = {}
+                if origin:
+                    headers["Origin"] = origin
+                if fetch_site:
+                    headers["Sec-Fetch-Site"] = fetch_site
+                connection.request("POST", "/api/v1/admin/session", b"{}", headers)
+                response = connection.getresponse()
+                self.assertEqual(response.status, 403)
+                self.assertEqual(json.loads(response.read())["error"]["code"], "CSRF_FAILED")
+            finally:
+                connection.close()
         # Replacement container must remain reachable after DNS cache expiry.
         old_ip = json.loads(docker("inspect", upstream).stdout)[0]["NetworkSettings"]["Networks"][network]["IPAddress"]
         docker("rm", "-f", upstream)
         # Occupy the old address so the replacement MUST get a different address.
         self.start("-address-holder", "--network", network, "--ip", old_ip, NGINX)
-        replacement = self.start("-upstream-new", "--network", network, "--network-alias", "frontend",
+        replacement = self.start("-upstream-new", "--network", network, "--network-alias", "frontend", "--network-alias", "backend",
                                  "--mount", bind(fixture, "/etc/nginx/conf.d/default.conf", True), NGINX)
         new_ip = json.loads(docker("inspect", replacement).stdout)[0]["NetworkSettings"]["Networks"][network]["IPAddress"]
         self.assertNotEqual(old_ip, new_ip)

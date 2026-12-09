@@ -37,7 +37,7 @@ def validate_model(model, settings):
             "Separate state and secrets directories required")
     services = model["services"]
     require(set(services) == {"nginx", "frontend", "backend", "mysql"}, "Four production services required")
-    backend, frontend, mysql = (services[name]["environment"] for name in ("backend", "frontend", "mysql"))
+    backend, frontend, mysql = (services[name].get("environment", {}) for name in ("backend", "frontend", "mysql"))
     expected = {"SPRING_PROFILES_ACTIVE": "prod", "SERVER_ADDRESS": "0.0.0.0", "SERVER_PORT": "8080",
                 "SERVER_FORWARD_HEADERS_STRATEGY": "native", "BLOG_PUBLIC_ORIGIN": origin,
                 "BLOG_COOKIE_SECURE": "true", "BLOG_DATA_DIR": "/var/lib/my-blog/runtime",
@@ -47,9 +47,10 @@ def validate_model(model, settings):
     require(not any(key.startswith(("SPRING_DATASOURCE_", "SPRING_CONFIG_", "SPRING_PROFILES_"))
                     and key not in {"SPRING_PROFILES_ACTIVE", "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE", "SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE"}
                     for key in backend), "Backend native configuration override is forbidden")
-    require(frontend.get("NODE_ENV") == "production" and frontend.get("SITE_ORIGIN") == origin
-            and frontend.get("API_ORIGIN") == "http://backend:8080" and frontend.get("TRUSTED_CLIENT_IP_HEADER") == "x-real-ip",
-            "Frontend production settings differ")
+    require(not frontend and set(services["frontend"]["networks"]) == {"edge"},
+            "Static frontend must have neither runtime configuration nor database access")
+    require(set(services["nginx"]["networks"]) == {"edge", "application"},
+            "Ingress must reach the API through the internal application network")
     require(mysql.get("MYSQL_DATABASE") == settings["DB_NAME"] and mysql.get("MYSQL_USER") == settings["DB_USER"]
             and mysql.get("MYSQL_PASSWORD_FILE") == "/run/secrets/mysql_app_password"
             and mysql.get("MYSQL_ROOT_PASSWORD_FILE") == "/run/secrets/mysql_root_password", "MySQL settings differ")

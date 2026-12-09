@@ -53,19 +53,21 @@ class ComposeContract(unittest.TestCase):
 
     def test_bounded_memory_and_logs(self):
         services = self.model["services"]
-        self.assertEqual(sum(int(s["mem_limit"]) for s in services.values()), 1536 * 1024**2)
+        self.assertEqual(sum(int(s["mem_limit"]) for s in services.values()), 1216 * 1024**2)
         for service in services.values():
             self.assertEqual(service["restart"], "unless-stopped")
             self.assertEqual(service["logging"]["options"]["max-file"], "3")
 
     def test_https_identity_and_proxy_chain(self):
         services = self.model["services"]
-        frontend = services["frontend"]["environment"]
+        frontend = services["frontend"].get("environment", {})
         backend = services["backend"]["environment"]
-        self.assertEqual(frontend["SITE_ORIGIN"], backend["BLOG_PUBLIC_ORIGIN"])
+        self.assertEqual(backend["BLOG_PUBLIC_ORIGIN"], "https://139.224.75.93")
+        self.assertFalse(frontend)
         self.assertEqual(backend["BLOG_COOKIE_SECURE"], "true")
         self.assertEqual(backend["SERVER_ADDRESS"], "0.0.0.0")
-        self.assertEqual(frontend["API_ORIGIN"], "http://backend:8080")
+        self.assertEqual(set(services["frontend"]["networks"]), {"edge"})
+        self.assertEqual(set(services["nginx"]["networks"]), {"edge", "application"})
         self.assertEqual(backend["SPRING_PROFILES_ACTIVE"], "prod")
         self.assertNotIn("BLOG_DB_PASSWORD", backend)
         self.assertEqual(services["mysql"]["environment"]["MYSQL_PASSWORD_FILE"], "/run/secrets/mysql_app_password")

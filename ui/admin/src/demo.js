@@ -17,6 +17,8 @@ const check = (item, revision) => {
 };
 const bump = item => { item.revision = String(Number(item.revision) + 1); };
 const titleOf = item => item.workingCopy.project?.name || item.workingCopy.title || '';
+const legacyAuditCodes = { publish: 'content.publish', withdraw: 'content.withdraw', trash: 'content.trash',
+  access: 'content.access', versions: 'content.version.restore' };
 
 export function createDemoApi(storage) {
   let data = seed();
@@ -83,7 +85,7 @@ export function createDemoApi(storage) {
         list.data.uploadPolicy = policy;
         return list;
       }
-      if (resource === 'audit-logs') return paginate(data.audit.filter(item =>
+      if (resource === 'audit-logs') return paginate(data.audit.map(item => ({ ...item, action: legacyAuditCodes[item.action] || item.action })).filter(item =>
         (!query.get('action') || item.action === query.get('action')) &&
         (!query.get('contentId') || item.targetId === query.get('contentId')) &&
         (!query.get('from') || item.occurredAt >= query.get('from')) &&

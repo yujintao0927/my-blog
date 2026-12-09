@@ -1,23 +1,22 @@
-import { bindSave, mediaNames, orderedPicker } from './management.js';
+import { bindSave, orderedPicker } from './management.js';
+import { loadMediaOptions, mountMediaPicker } from './media-upload.js';
 import { area, button, check, collect, dialog, esc, input, label, opts, toast, withPublicConfirmation } from './ui.js';
 
 const experienceTypes = { education: '教育', internship: '实习', work: '工作' };
 const modules = { projects: '项目作品', articles: '长文章', notes: '短记录', featured: '首页精选' };
 const moduleTypes = { projects: 'project', articles: 'article', notes: 'note' };
 const select = (name, title, data, value) => label(title, `<select name="${name}">${opts(data, value || '')}</select>`);
-const mediaPicker = (name, title, items, value) => select(name, title, { '': '未选择文件', ...mediaNames(items, value) }, value);
 const column = (title, content) => `<section class="surface pane stack"><h2>${title}</h2>${content}</section>`;
 const get = (container, name) => container.querySelector(`[name="${name}"]`);
 
 export async function profilePage({ api, page, current, container }) {
-  let policy;
-  const [response, media, profileFields] = await Promise.all([
+  const [response, mediaOptions, profileFields] = await Promise.all([
     api('/profile'),
-    collect(api, '/media', response => { policy = response.uploadPolicy || response.data.uploadPolicy; }),
+    loadMediaOptions(api),
     import('./profile-fields.js')
   ]);
   if (!current()) return;
-  const { contactEditor, experienceDate, mountLocation, mountProfileUpload, mountSiteIcons, parseExperience, socialEditor, socialRow } = profileFields;
+  const { contactEditor, experienceDate, mountLocation, mountSiteIcons, parseExperience, socialEditor, socialRow } = profileFields;
   const profile = response.data;
   const fields = profile.fields || {};
   const visibility = profile.visibility || {};
@@ -37,10 +36,10 @@ export async function profilePage({ api, page, current, container }) {
     </div>${column('经历', check('visible-experiences', '公开可见的经历', visibility.experiences) + '<div data-experiences></div>')}
     <div data-error></div><div>${button('保存个人资料', 'data-save-profile', 'check', 'primary')}</div></div>`);
   const location = mountLocation(container.querySelector('[data-location]'), fields.location);
-  const formatUpload = (kind, value) => mountProfileUpload(container.querySelector(`[data-profile-upload=${kind}]`),
-    { api, current, media, policy, kind, value });
-  const avatar = formatUpload('avatar', fields.avatar);
-  const resume = formatUpload('resume', profile.resume?.mediaId);
+  const avatar = mountMediaPicker(container.querySelector('[data-profile-upload=avatar]'),
+    { api, ...mediaOptions, value: fields.avatar, name: 'avatar', title: '已选头像', avatar: true });
+  const resume = mountMediaPicker(container.querySelector('[data-profile-upload=resume]'),
+    { api, ...mediaOptions, value: profile.resume?.mediaId, name: 'resume', title: '已选简历', pdf: true });
   const contacts = editRows(container.querySelector('[data-contacts]'), fields.contacts, '添加联系方式',
     item => `<div class="profile-contact-row"><strong>${esc(item.label)}</strong><small>${esc(item.value)}</small></div>`, contactEditor);
   const social = editRows(container.querySelector('[data-social]'), fields.socialLinks, '添加社交链接', socialRow, socialEditor, mountSiteIcons);
@@ -78,19 +77,23 @@ export async function profilePage({ api, page, current, container }) {
 }
 
 export async function settingsPage({ api, page, current, container }) {
-  const [response, images, entries] = await Promise.all([api('/site'), collect(api, '/media?kind=image'), collect(api, '/contents')]);
+  const [response, images, entries] = await Promise.all([api('/site'), loadMediaOptions(api, 'image'), collect(api, '/contents')]);
   if (!current()) return;
   const site = response.data;
   const sections = (site.homeSections || []).map(section => ({ ...section }));
   page(`<div class="stack"><div class="panes">
     ${column('站点信息', label('网站名称', input('name', site.name)) +
       label('网站简介', area('description', site.description, 'rows="3"')) +
-      mediaPicker('iconMediaId', '网站图标', images, site.iconMediaId) +
-      mediaPicker('shareImageMediaId', '默认分享图片', images, site.shareImageMediaId) +
+      '<fieldset><legend>网站图标</legend><div data-site-icon-picker></div></fieldset>' +
+      '<fieldset><legend>默认分享图片</legend><div data-site-share-picker></div></fieldset>' +
       check('showReadCount', '在前台显示累计阅读次数', site.showReadCount))}
     ${column('导航入口', '<div data-navigation></div>')}</div>
     ${column('首页展示顺序', '<div data-modules></div>')}
     <div data-error></div><div>${button('保存网站设置', 'data-site-save', 'check', 'primary')}</div></div>`);
+  const iconPicker = mountMediaPicker(container.querySelector('[data-site-icon-picker]'),
+    { api, ...images, value: site.iconMediaId, name: 'iconMediaId', title: '已选网站图标' });
+  const sharePicker = mountMediaPicker(container.querySelector('[data-site-share-picker]'),
+    { api, ...images, value: site.shareImageMediaId, name: 'shareImageMediaId', title: '已选分享图片' });
   const navigation = editRows(container.querySelector('[data-navigation]'), site.navigation, '添加导航入口',
     item => `<strong>${esc(item.label + ' · ' + item.url)}</strong>`, (item, add) => ({
       title: add ? '添加导航入口' : '编辑导航入口',
@@ -129,9 +132,10 @@ export async function settingsPage({ api, page, current, container }) {
   }
   drawModules();
   bindSave(container.querySelector('[data-site-save]'), container.querySelector('[data-error]'), async () => {
+    if (iconPicker.pending() || sharePicker.pending()) throw new Error('请等待图片上传完成后再保存。');
     const body = {
       name: get(container, 'name').value, description: get(container, 'description').value,
-      iconMediaId: get(container, 'iconMediaId').value || null, shareImageMediaId: get(container, 'shareImageMediaId').value || null,
+      iconMediaId: iconPicker.value(), shareImageMediaId: sharePicker.value(),
       showReadCount: get(container, 'showReadCount').checked, navigation: navigation(),
       homeSections: sections.map(section => ({ id: section.id, enabled: section.enabled, contentIds: section.selection?.() || [] }))
     };

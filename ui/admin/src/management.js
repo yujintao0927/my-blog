@@ -1,7 +1,9 @@
 import { planLabels, types } from './api.js';
+import { mountCuration } from './curation.js';
+import { loadMediaOptions, mountMediaPicker, uploadMedia } from './media-upload.js';
 import { profilePage, settingsPage } from './settings.js';
 import { badge, button, check, collect, confirm, dialog, empty, entryRoute, errorBox, esc, getTitle, icon, input, label, loading, opts, pageHead,
-  pagination, pathId, sizeText, textDate, timeValue, toast, typeOptions, validateUpload, withPublicConfirmation } from './ui.js';
+  pagination, pathId, sizeText, textDate, timeValue, toast, typeOptions, withPublicConfirmation } from './ui.js';
 
 const labels = {
   schedules: ['发布计划', '查看定时发布状态、失败原因并重试。'],
@@ -15,12 +17,21 @@ const labels = {
   maintenance: ['备份与导出', '查看自动备份，恢复数据，或导出 Markdown 和关联文件。'],
   account: ['账号安全', '修改当前管理员密码。']
 };
-const auditActions = { publish: '发布', withdraw: '撤下', trash: '移入回收站', restore: '恢复备份', purge: '彻底删除', access: '访问设置变更',
-  'admin.password_changed': '管理员改密', 'content.create': '新建草稿', 'content.publish': '发布', 'content.withdraw': '撤下',
-  'content.trash': '移入回收站', 'content.restore': '恢复内容', 'content.purge': '彻底删除', 'content.access': '访问设置变更',
-  'content.schedule': '设置发布计划', 'content.schedule.cancel': '取消发布计划', 'content.schedule.failed': '定时发布失败',
-  'content.schedule.retry': '重试发布计划', 'content.version': '手动存版', 'content.version.restore': '恢复历史版本',
-  'content.links': '修改稳定地址', 'backup.restore': '恢复备份' };
+const auditGroups = {
+  '内容': { 'content.create': '新建草稿', 'content.publish': '发布内容', 'content.withdraw': '撤下内容',
+    'content.trash': '移入回收站', 'content.restore': '恢复内容', 'content.purge': '彻底删除', 'content.access': '变更访问设置',
+    'content.schedule': '设置发布计划', 'content.schedule.cancel': '取消发布计划', 'content.schedule.failed': '定时发布失败',
+    'content.schedule.retry': '重试发布计划', 'content.schedule.publish': '执行定时发布', 'content.version': '手动保存版本',
+    'content.version.restore': '恢复历史版本', 'content.links': '修改稳定地址' },
+  '媒体': { 'media.upload': '上传媒体', 'media.update': '修改媒体说明', 'media.delete': '删除媒体', 'media.cleanup': '清理媒体文件' },
+  '分类、标签与专题': { 'organization.category.create': '新建分类', 'organization.category.update': '编辑分类',
+    'organization.category.delete': '删除分类', 'organization.tag.create': '新建标签', 'organization.tag.update': '编辑标签',
+    'organization.tag.delete': '删除标签', 'series.create': '新建专题', 'series.update': '编辑专题',
+    'series.members': '调整专题成员', 'series.delete': '删除专题', 'curation.update': '更新精选与置顶' },
+  '站点、账号与备份': { 'site.update': '更新网站设置', 'profile.update': '更新个人资料', 'admin.initialized': '初始化管理员',
+    'admin.password_changed': '修改管理员密码', 'admin.password_reset': '重置管理员密码', restore: '恢复备份' }
+};
+const auditActions = Object.assign({}, ...Object.values(auditGroups));
 const backupScope = { contents: '内容', siteSettings: '网站设置', uploads: '上传文件', profile: '个人资料', database: '数据库' };
 const operationStates = { pending: '等待执行', running: '执行中', succeeded: '已完成', failed: '失败' };
 const titleLink = (item, id = item.id) => `<a href="${entryRoute(id)}">${esc(item.title || getTitle(item))}</a>`;
@@ -153,21 +164,17 @@ async function organization(context) {
   const [categories, tags, currentCuration, items] = await Promise.all([api('/categories'), api('/tags'), api('/curation'), collect(api, '/contents')]);
   if (!current()) return;
   const tables = { categories: ['分类', categories.data.items], tags: ['标签', tags.data.items] };
-  const curation = currentCuration.data;
-  const sections = { featured: ['首页精选', curation.featuredIds || [], items],
-    ...Object.fromEntries(Object.keys(types).map(type => [type, [types[type] + '置顶', curation.pinnedByType?.[type] || [], items.filter(item => item.type === type)]])) };
-  page(`<div class="stack"><div class="panes">${Object.entries(tables).map(([resource, [name, entries]]) =>
-    `<section class="surface pane stack"><header class="section-actions"><h2>${name}</h2>${button('新建' + name, `data-create="${resource}"`, 'plus')}</header>
-      ${entries.length ? `<ul class="simple-list">${entries.map(item =>
-        `<li><div><strong>${esc(item.name)}</strong><br><small>${esc(item.referenceCount ?? 0)} 条引用</small></div>
-          ${actionButtons(button('编辑', `data-edit="${resource}" data-id="${esc(item.id)}"`, null, 'quiet'),
-            button('', `data-delete="${resource}" data-id="${esc(item.id)}" aria-label="删除${esc(item.name)}"`, 'trash', 'quiet icon-button'))}</li>`).join('')}</ul>` :
-        empty('暂无' + name, '', 'tags')}</section>`).join('')}</div>
-    <section class="surface pane stack"><h2>精选与置顶</h2><p class="hint">已发布内容按设定顺序在前台展示。</p>
-      <div class="panes">${Object.entries(sections).map(([id, [name]]) => `<section class="stack"><h3>${name}</h3><div data-order="${id}"></div></section>`).join('')}</div>
-      <div>${button('保存精选与置顶', 'data-save-curation', 'check', 'primary')}</div><div data-error></div>
-    </section></div>`);
-  const reload = () => organization(context);
+  page(`<div class="stack"><div class="panes" data-taxonomy></div>
+    <section class="surface pane stack" aria-labelledby="curation-heading"><h2 id="curation-heading">内容展示</h2>
+    <div class="stack" data-curation></div></section></div>`);
+  const taxonomy = container.querySelector('[data-taxonomy]');
+  mountCuration(container.querySelector('[data-curation]'), { ...context, curation: currentCuration.data, items });
+  async function reload() {
+    const [categories, tags] = await Promise.all([api('/categories'), api('/tags')]);
+    tables.categories[1] = categories.data.items;
+    tables.tags[1] = tags.data.items;
+    if (current()) drawTaxonomy();
+  }
   function openTaxonomy(resource, item) {
     const name = tables[resource][0];
     dialog((item ? '编辑' : '新建') + name, `${label('名称', input('name', item?.name, 'required'))}${label('地址名称', input('slug', item?.slug, 'placeholder="留空时自动生成"'))}`, {
@@ -179,24 +186,26 @@ async function organization(context) {
       }
     });
   }
-  container.querySelectorAll('[data-create]').forEach(control => control.onclick = () => openTaxonomy(control.dataset.create));
-  container.querySelectorAll('[data-edit]').forEach(control => control.onclick = () => openTaxonomy(control.dataset.edit,
-    tables[control.dataset.edit][1].find(entry => entry.id === control.dataset.id)));
-  container.querySelectorAll('[data-delete]').forEach(control => control.onclick = () => {
-    const item = tables[control.dataset.delete][1].find(entry => entry.id === control.dataset.id);
-    confirm('删除' + item.name, '已被内容引用的分类或标签需要先解除引用。', '删除', async () => {
-      await api('/' + control.dataset.delete + '/' + pathId(item.id), { method: 'DELETE', revision: item.revision });
-      toast('已删除'); await reload();
+  function drawTaxonomy() {
+    taxonomy.innerHTML = Object.entries(tables).map(([resource, [name, entries]]) =>
+      `<section class="surface pane stack"><header class="section-actions"><h2>${name}</h2>${button('新建' + name, `data-create="${resource}"`, 'plus')}</header>
+        ${entries.length ? `<ul class="simple-list">${entries.map(item =>
+          `<li><div><strong>${esc(item.name)}</strong><br><small>${esc(item.referenceCount ?? 0)} 条引用</small></div>
+            ${actionButtons(button('编辑', `data-edit="${resource}" data-id="${esc(item.id)}"`, null, 'quiet'),
+              button('', `data-delete="${resource}" data-id="${esc(item.id)}" aria-label="删除${esc(item.name)}"`, 'trash', 'quiet icon-button'))}</li>`).join('')}</ul>` :
+          empty('暂无' + name, '', 'tags')}</section>`).join('');
+    taxonomy.querySelectorAll('[data-create]').forEach(control => control.onclick = () => openTaxonomy(control.dataset.create));
+    taxonomy.querySelectorAll('[data-edit]').forEach(control => control.onclick = () => openTaxonomy(control.dataset.edit,
+      tables[control.dataset.edit][1].find(entry => entry.id === control.dataset.id)));
+    taxonomy.querySelectorAll('[data-delete]').forEach(control => control.onclick = () => {
+      const item = tables[control.dataset.delete][1].find(entry => entry.id === control.dataset.id);
+      confirm('删除' + item.name, '已被内容引用的分类或标签需要先解除引用。', '删除', async () => {
+        await api('/' + control.dataset.delete + '/' + pathId(item.id), { method: 'DELETE', revision: item.revision });
+        toast('已删除'); await reload();
+      });
     });
-  });
-  const lists = Object.fromEntries(Object.entries(sections).map(([id, [, values, options]]) =>
-    [id, orderedPicker(container.querySelector(`[data-order=${id}]`), values, options)]));
-  bindSave(container.querySelector('[data-save-curation]'), container.querySelector('[data-error]'), async () => {
-    const result = await api('/curation', { method: 'PUT', revision: curation.revision,
-      body: { featuredIds: lists.featured(), pinnedByType: Object.fromEntries(Object.keys(types).map(key => [key, lists[key]()])) } });
-    curation.revision = result.data.revision;
-    toast('精选与置顶已保存');
-  });
+  }
+  drawTaxonomy();
 }
 
 export function orderedPicker(node, selected, options) {
@@ -240,20 +249,26 @@ async function series(context) {
   const { api } = context;
   async function editSeries(item, refresh) {
     const [details, contents, images] = await Promise.all([item ? api('/series/' + pathId(item.id)) : null,
-      collect(api, '/contents'), collect(api, '/media?kind=image')]);
+      collect(api, '/contents'), loadMediaOptions(api, 'image')]);
+    if (!context.current()) return;
     let entry = details?.data;
     const cover = entry?.cover?.id || entry?.coverMediaId;
-    let members;
+    let members, coverPicker;
     dialog(entry ? '编辑系列专题' : '新建系列专题', `${label('名称', input('name', entry?.name, 'required'))}
       ${entry ? label('地址名称', input('slug', entry.slug)) : ''}
       ${label('简介', `<textarea name="intro" rows="3">${esc(entry?.intro)}</textarea>`)}
-      ${label('封面', `<select name="coverMediaId">${opts({ '': '无封面', ...mediaNames(images, cover) }, cover || '')}</select>`)}
+      <fieldset><legend>封面</legend><div data-series-cover></div></fieldset>
       ${check('visible', '在前台展示专题', entry?.visible ?? false)}
       <fieldset><legend>专题目录</legend><div data-members></div></fieldset>`, {
-      onMount: form => { members = orderedPicker(form.querySelector('[data-members]'), (entry?.members || []).map(member => member.contentId || member), contents); },
+      onMount: form => {
+        members = orderedPicker(form.querySelector('[data-members]'), (entry?.members || []).map(member => member.contentId || member), contents);
+        coverPicker = mountMediaPicker(form.querySelector('[data-series-cover]'),
+          { api, ...images, value: cover, name: 'coverMediaId', title: '已选专题封面' });
+      },
       onSubmit: async values => {
+        if (coverPicker.pending()) throw new Error('请等待专题封面上传完成后再保存。');
         const name = values.get('name');
-        const body = { name, intro: values.get('intro'), visible: values.has('visible'), coverMediaId: values.get('coverMediaId') || null };
+        const body = { name, intro: values.get('intro'), visible: values.has('visible'), coverMediaId: coverPicker.value() };
         if (values.get('slug')) body.slug = values.get('slug');
         const result = await withPublicConfirmation(api, '/series' + (entry ? '/' + pathId(entry.id) : ''),
           { method: entry ? 'PATCH' : 'POST', body, revision: entry?.revision });
@@ -289,9 +304,6 @@ async function series(context) {
     }
   });
 }
-
-export const mediaNames = (media, value) => ({ ...(value ? { [value]: '当前文件' } : {}), ...Object.fromEntries(
-  media.filter(item => item.status === 'ready').map(item => [item.id, item.name])) });
 
 async function tryDialog(task) {
   try { await task(); }
@@ -352,9 +364,8 @@ async function media(context) {
         '图片上限 ' + sizeText(policy.maxImageBytes) + '，PDF 上限 ' + sizeText(policy.maxPdfBytes) :
         policy?.maxBytes ? '单个文件上限 ' + sizeText(policy.maxBytes) : '支持图片和附件。'}</p>`, {
         submit: '上传文件', onSubmit: async values => {
-          validateUpload(values.get('file'), policy);
-          const response = await api('/media', { method: 'POST', body: values });
-          toast(response.data.status === 'processing' ? '文件已上传，正在处理' : '文件已上传'); refresh();
+          const { reused } = await uploadMedia(api, values.get('file'), { description: values.get('description'), policy });
+          toast(reused ? '已复用相同文件，保留原说明' : '文件已上传'); refresh();
         }
       }),
     bind: (node, response, refresh) => node.querySelectorAll('[data-media-id]').forEach(control => control.onclick = () =>
@@ -364,7 +375,8 @@ async function media(context) {
 
 async function audit(context) {
   await paged(context, {
-    path: '/audit-logs', filters: filters(label('操作类型', input('action', '', 'placeholder="按操作标识筛选"')) +
+    path: '/audit-logs', filters: filters(label('操作类型', `<select name="action"><option value="">全部操作</option>
+      ${Object.entries(auditGroups).map(([title, actions]) => `<optgroup label="${title}">${opts(actions)}</optgroup>`).join('')}</select>`) +
       label('内容 ID', input('contentId', '')) +
       label('开始（北京时间）', input('from', '', 'type="datetime-local"')) + label('结束（北京时间）', input('to', '', 'type="datetime-local"'))),
     body: ({ data, page }) => tabular(['时间（北京时间）', '操作', '对象', '结果'], data.items.map(item => [

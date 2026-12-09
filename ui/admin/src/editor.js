@@ -1,4 +1,5 @@
 import { planLabels, statusLabels, types } from './api.js';
+import { loadMediaOptions, mountMediaPicker, uploadMedia } from './media-upload.js';
 import { renderMarkdown } from './markdown.js';
 import { area, badge, button, check, confirm, dialog, empty, entryRoute, errorBox, esc, icon, input,
   label, opts, pagination, pathId, route, textDate, timeInput, timeValue, toast, withPublicConfirmation } from './ui.js';
@@ -106,7 +107,7 @@ export async function editorPage({ api, container, current, setGuard, setCleanup
     });
     for (const [selector, handler] of Object.entries({
       save: () => run(async () => { await flush(); toast('已保存'); }),
-      preview: () => setMode('preview'), publish: publishDialog, metadata: metadataDialog, access: accessDialog,
+      preview: () => setMode('preview'), publish: publishDialog, metadata: () => run(metadataDialog), access: accessDialog,
       links: () => run(linkDialog), schedule: scheduleDialog, history: () => run(historyDialog), more: moreDialog,
       media: () => run(mediaDialog), upload: () => container.querySelector('.file-input').click()
     })) container.querySelector(`[data-${selector}]`).onclick = handler;
@@ -311,12 +312,17 @@ export async function editorPage({ api, container, current, setGuard, setCleanup
       toast(updating ? '已更新发布' : '已发布');
     } });
   }
-  function metadataDialog() {
+  async function metadataDialog() {
+    const images = await loadMediaOptions(api, 'image');
+    if (!active) return;
+    let cover;
     dialog('摘要与封面', `${label('摘要', area('summary', working.summary, 'rows="4"'))}${check('summaryPublic', '允许公开已填写的摘要', working.summaryPublic)}
-      ${label('封面', `<select name="cover" data-cover><option value="">无封面</option></select>`)}<p class="hint">封面随发布内容公开。受保护内容的摘要可单独设置。</p>`,
-    { onMount: form => fillMediaSelect(form.querySelector('[data-cover]'), working.coverMediaId, 'image'),
+      <fieldset><legend>封面</legend><div data-cover></div></fieldset><p class="hint">封面随发布内容公开。受保护内容的摘要可单独设置。</p>`,
+    { onMount: form => { cover = mountMediaPicker(form.querySelector('[data-cover]'),
+      { api, ...images, value: working.coverMediaId, name: 'cover', title: '已选封面' }); },
       onSubmit: values => {
-        Object.assign(working, { summary: values.get('summary'), summaryPublic: values.has('summaryPublic'), coverMediaId: values.get('cover') || null });
+        if (cover.pending()) throw new Error('请等待封面上传完成后再保存。');
+        Object.assign(working, { summary: values.get('summary'), summaryPublic: values.has('summaryPublic'), coverMediaId: cover.value() });
         edited();
       } });
   }
@@ -415,28 +421,21 @@ export async function editorPage({ api, container, current, setGuard, setCleanup
       });
     } });
   }
-  async function fillMediaSelect(select, value, kind) {
-    if (value) select.insertAdjacentHTML('beforeend', `<option value="${esc(value)}" selected>当前封面</option>`);
-    try {
-      const response = await api('/media?kind=' + kind + '&pageSize=100');
-      if (!select.isConnected) return;
-      const choices = response.data.items.filter(item => item.status === 'ready' && item.mime?.startsWith('image/'));
-      select.innerHTML = opts({ '': '无封面', ...(value ? { [value]: '当前封面' } : {}),
-        ...Object.fromEntries(choices.map(item => [item.id, item.name])) }, value || '');
-    } catch (error) {
-      if (select.isConnected) select.insertAdjacentHTML('afterend', errorBox(error));
-    }
-  }
   async function mediaDialog(page = 1, q = '') {
     const response = await api('/media?' + new URLSearchParams({ page: String(page), q, pageSize: '10' }));
     const items = response.data.items.filter(item => item.status === 'ready');
     dialog('从媒体库插入', `${label('搜索文件', input('media-search', q, 'type="search"'))}
+      <div>${button('上传新文件', 'data-upload-from-library', 'upload')}</div>
       ${items.length ? `<ul class="simple-list">${items.map(item =>
         `<li><strong>${esc(item.name)}</strong>${button('插入', `data-insert="${esc(item.id)}"`, 'plus')}</li>`).join('')}</ul>` :
         empty('没有可插入的媒体', '可以在编辑器上传文件。', 'image')}
       ${pagination(response.page)}`, {
       submit: '搜索',
       onMount: form => {
+        form.querySelector('[data-upload-from-library]').onclick = () => {
+          form.closest('dialog').close();
+          container.querySelector('.file-input').click();
+        };
         form.querySelectorAll('[data-page]').forEach(control => control.onclick = () => run(() => mediaDialog(Number(control.dataset.page), q)));
         form.querySelectorAll('[data-insert]').forEach(control => control.onclick = () => {
           insertMedia(items.find(item => item.id === control.dataset.insert));
@@ -464,24 +463,16 @@ export async function editorPage({ api, container, current, setGuard, setCleanup
     if (row) row.remove();
     row = document.createElement('div');
     row.className = 'upload-row pane';
-    row.innerHTML = `<span>${esc(file.name)}</span><small>正在上传</small><progress aria-label="上传中"></progress>`;
+    row.innerHTML = `<span>${esc(file.name)}</span><small>正在检查并上传</small><progress aria-label="上传中"></progress>`;
     container.querySelector('[data-upload-status]').append(row);
     uploadCount += 1;
     updateStatus();
     try {
-      if (file.type.startsWith('video/')) throw new Error('视频请使用外部链接。');
-      const form = new FormData();
-      form.set('file', file);
-      let media = (await api('/media', { method: 'POST', body: form })).data;
-      for (let attempt = 0; active && media.status === 'processing' && attempt < 30; attempt += 1) {
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        if (active) media = (await api('/media/' + pathId(media.id))).data;
-      }
+      const { item, reused } = await uploadMedia(api, file);
       if (!active) return;
-      if (media.status !== 'ready') throw new Error(media.lastError || '文件尚未处理完成。');
-      insertMedia({ name: file.name, mime: file.type, ...media });
+      insertMedia(item);
       row.remove();
-      toast('文件已插入正文');
+      toast(reused ? '已复用已有文件并插入正文' : '文件已插入正文');
     } catch (error) {
       if (!active) return;
       uploadErrors += 1;

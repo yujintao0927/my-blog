@@ -283,6 +283,37 @@ dialog::backdrop { background: #26355e46; backdrop-filter: blur(4px); }
 .contact-input-row [data-contact-value] { display: grid; gap: 9px; }
 .contact-input-row [name=kind] { min-width: 115px; }
 .dialog-body input[type=date] { min-height: 35px; cursor: pointer; }
+.curation-start, .curation-heading, .curation-footer {
+  display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap;
+}
+.curation-heading { padding-block: 4px; }
+.curation-heading h3 { font-size: 16px; margin-bottom: 4px; }
+.curation-list {
+  list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 13px;
+  overflow: hidden; background: #fff9;
+}
+.curation-list li {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; align-items: center; gap: 9px;
+  min-height: 54px; padding: 6px 10px; border-bottom: 1px solid var(--line);
+}
+.curation-list li:last-child { border-bottom: 0; }
+.curation-index {
+  display: grid; place-items: center; width: 23px; height: 23px; border-radius: 7px;
+  background: #ecf0ff; color: var(--blue-dark); font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.curation-item strong, .curation-item small { display: block; overflow-wrap: anywhere; }
+.curation-list .row-actions { flex-wrap: nowrap; gap: 2px; }
+.curation-empty { padding: 20px 14px; background: #f2f4ff; border-radius: 12px; }
+.curation-empty p { margin-top: 3px; }
+.curation-footer { border-top: 1px solid var(--line); padding-top: 12px; }
+.curation-options { max-height: min(350px, 46vh); overflow-y: auto; display: grid; gap: 5px; }
+.curation-choice {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  min-height: 36px; padding: 7px 9px; border-radius: 8px; background: #fff8; cursor: pointer;
+}
+.curation-choice:has(:checked) { background: #e9eeff; }
+.curation-choice strong { font-size: 12px; overflow-wrap: anywhere; }
+.curation-choice small { font-size: 11px; }
 .editor-card { overflow: hidden; }
 .editor-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; padding: 10px 13px; border-bottom: 1px solid var(--line); }
 .editor-card .title-input { display: block; border: 0; border-radius: 0; background: transparent; width: 100%; font-size: 23px; font-weight: 720; padding: 15px 18px 10px; }
@@ -367,6 +398,11 @@ dialog::backdrop { background: #26355e46; backdrop-filter: blur(4px); }
   .location-grid select { padding-left: 5px; padding-right: 19px; background-position: right 4px center; }
   .profile-page .simple-list .row-actions { gap: 2px; }
   .profile-page .simple-list .icon-button { width: 30px; }
+  .curation-list li { grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 4px; padding-inline: 6px; }
+  .curation-list .icon-button { width: 26px; }
+  .curation-list .status { padding-inline: 4px; }
+  .curation-choice { grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; }
+  .curation-choice small { grid-column: 2; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

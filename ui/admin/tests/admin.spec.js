@@ -39,7 +39,7 @@ test('settings and export update through their visible controls', async ({ page 
   await page.goto('/#/settings');
   await page.getByLabel('网站名称').fill('我的创作站');
   await page.getByRole('button', { name: '保存网站设置' }).click();
-  await expect(page.getByRole('status')).toHaveText('网站设置已保存');
+  await expect(page.locator('#toast')).toHaveText('网站设置已保存');
   await page.reload();
   await expect(page.getByLabel('网站名称')).toHaveValue('我的创作站');
   await page.getByRole('navigation').getByRole('link', { name: '备份与导出' }).click();

@@ -1,6 +1,6 @@
 import { useCascaderAreaData } from '@vant/area-data';
 import { siBilibili, siGithub, siInstagram, siSinaweibo, siTiktok, siX, siXiaohongshu, siYoutube, siZhihu } from 'simple-icons';
-import { button, check, errorBox, esc, icon, input, label, opts, pathId, sizeText, validateUpload } from './ui.js';
+import { button, check, esc, icon, input, label, opts } from './ui.js';
 
 const provinces = useCascaderAreaData();
 const otherLocation = 'other';
@@ -201,87 +201,4 @@ export function parseExperience(values, item) {
   const end = result.endDate?.padEnd(10, '-01');
   if (start && end && end < start) throw new Error('结束时间须晚于或等于开始时间。');
   return { ...result, visible: values.has('visible') };
-}
-
-export function mountProfileUpload(node, { api, current, media, policy, value, kind }) {
-  const avatar = kind === 'avatar';
-  const labelText = avatar ? '头像' : '简历';
-  const compatible = mime => avatar ? !!mime?.startsWith('image/') : mime === 'application/pdf';
-  const items = media.filter(item => item.status === 'ready' && compatible(item.mime));
-  const allowed = (policy?.allowedTypes || policy?.allowedMimeTypes || []).filter(compatible);
-  const max = (avatar ? policy?.maxImageBytes : policy?.maxPdfBytes) || policy?.maxBytes;
-  node.innerHTML = `<div class="profile-dropzone" data-drop-area>
-      <span class="drop-symbol">${icon(avatar ? 'image' : 'file', 23)}</span>
-      <div><strong>拖拽${avatar ? '图片' : 'PDF'}到这里</strong>
-        <small>${max ? '单文件上限 ' + sizeText(max) : (avatar ? '图片文件' : 'PDF 文件')}</small></div>
-      ${button('选择' + (avatar ? '图片' : 'PDF'), 'data-choose-upload', 'upload')}
-    </div>
-    <input type="file" class="file-input" data-upload-input accept="${esc((allowed.length ? allowed : [avatar ? 'image/*' : 'application/pdf']).join(','))}">
-    <div class="profile-upload-feedback" role="status"></div><div data-upload-error></div>
-    <div class="profile-media-selected">${avatar ? '<div class="profile-avatar" data-avatar-preview></div>' : ''}
-      ${label('已选' + labelText, `<select name="${kind}"></select>`)}</div>`;
-  const picker = node.querySelector('select');
-  const fileInput = node.querySelector('[data-upload-input]');
-  const uploadButton = node.querySelector('[data-choose-upload]');
-  const dropArea = node.querySelector('[data-drop-area]');
-  const status = node.querySelector('[role=status]');
-  const errorNode = node.querySelector('[data-upload-error]');
-  let busy = false;
-  function render(selected) {
-    const choices = Object.fromEntries(items.map(item => [item.id, item.name]));
-    picker.innerHTML = opts({ '': '未选择文件', ...(selected && !choices[selected] ? { [selected]: '当前文件' } : {}), ...choices }, selected || '');
-    drawAvatar();
-  }
-  function drawAvatar() {
-    if (!avatar) return;
-    const preview = node.querySelector('[data-avatar-preview]');
-    const item = items.find(item => item.id === picker.value);
-    const url = item?.url || item?.variants?.find(variant => variant.name === 'thumbnail')?.url;
-    preview.innerHTML = url ? `<img src="${esc(url)}" alt="已选头像">` : icon('user', 22);
-  }
-  async function upload(files) {
-    if (busy || !files.length) return;
-    errorNode.innerHTML = '';
-    status.textContent = '';
-    try {
-      if (files.length !== 1) throw new Error('每次请选择一个文件。');
-      const file = files[0];
-      if (!compatible(file.type)) throw new Error(avatar ? '请上传图片文件。' : '请上传 PDF 简历。');
-      validateUpload(file, policy);
-      busy = true;
-      uploadButton.disabled = true;
-      picker.disabled = true;
-      status.textContent = '正在上传 ' + file.name;
-      const body = new FormData();
-      body.set('file', file);
-      let item = (await api('/media', { method: 'POST', body })).data;
-      for (let attempt = 0; current() && item.status === 'processing' && attempt < 30; attempt += 1) {
-        status.textContent = '正在处理 ' + file.name;
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        if (current()) item = (await api('/media/' + pathId(item.id))).data;
-      }
-      if (!current()) return;
-      if (item.status !== 'ready') throw new Error(item.lastError || '文件尚未处理完成，请稍后从媒体库选择。');
-      items.unshift({ name: file.name, mime: file.type, ...item });
-      render(item.id);
-      status.textContent = '已上传 ' + file.name;
-    } catch (error) {
-      status.textContent = '';
-      errorNode.innerHTML = errorBox(error);
-    } finally {
-      busy = false;
-      uploadButton.disabled = false;
-      picker.disabled = false;
-    }
-  }
-  uploadButton.onclick = () => fileInput.click();
-  fileInput.onchange = () => { upload([...fileInput.files]); fileInput.value = ''; };
-  dropArea.ondragover = event => {
-    if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); dropArea.classList.add('drop-active'); }
-  };
-  dropArea.ondragleave = event => { if (!dropArea.contains(event.relatedTarget)) dropArea.classList.remove('drop-active'); };
-  dropArea.ondrop = event => { event.preventDefault(); dropArea.classList.remove('drop-active'); upload([...event.dataTransfer.files]); };
-  picker.onchange = () => { status.textContent = ''; drawAvatar(); };
-  render(value);
-  return { pending: () => busy, value: () => picker.value || null };
 }

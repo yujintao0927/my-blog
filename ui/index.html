@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10191c">
+  <meta name="description" content="博客首页动效原型。雨夜，从工作间的拱窗退到巷口。">
+  <title>雨后街口 · 首页动效原型</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/three.js"></script>
+  <script defer src="vendor/rapier.js"></script>
+  <script defer src="neighborhood-data.js"></script>
+  <script defer src="discovery.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="ceramic.js"></script>
+  <script defer src="districts.js"></script>
+  <script defer src="neighborhood-art.js"></script>
+  <script defer src="rooms.js"></script>
+  <script defer src="street.js"></script>
+  <script defer src="walk.js"></script>
+  <script defer src="foot-camera.js"></script>
+  <script defer src="visitor.js"></script>
+  <script defer src="drive.js"></script>
+  <script defer src="car.js"></script>
+  <script defer src="drive-audio.js"></script>
+  <script defer src="shot.js"></script>
+</head>
+<body>
+  <main class="screen" data-state="ready">
+    <canvas id="street" role="img" aria-label="雨夜街区。方向键或 WASD 行走和开车，靠近标记用 E 进屋或互动，Esc 出屋，L 打开夜访手记。靠近停车的汽车按 Enter 上车。空格刹车，Shift 加速，J 跳跃，R 回到起点，P 重播。"></canvas>
+    <video id="film" hidden muted playsinline preload="none" aria-label="雨夜街道镜头"></video>
+    <header class="masthead"><span aria-hidden="true"></span>我的博客</header>
+    <p id="film-note" hidden>视频预览 · 键盘行走需要 WebGL 2</p>
+    <output class="street-message" id="street-message" aria-live="polite" hidden></output>
+    <section class="room-card" id="room-card" aria-labelledby="room-name" hidden>
+      <h1 id="room-name"></h1>
+      <p id="room-clue"></p>
+      <div class="room-keys">
+        <button type="button" id="room-act"></button>
+        <button type="button" id="room-leave">Esc 返回街道</button>
+      </div>
+    </section>
+    <dialog id="street-book" aria-labelledby="book-title">
+      <div class="book-head">
+        <h1 id="book-title">夜访手记</h1>
+        <button type="button" id="book-close">合上</button>
+      </div>
+      <p id="book-progress"></p>
+      <canvas id="street-map" width="590" height="434" role="img" aria-label="街区地图。南边是巷口，西边是茶巷和渡口，东边是工坊与窑街，北桥连接两侧。"></canvas>
+      <h2>已到访</h2>
+      <p id="book-visits"></p>
+      <h2>已触发</h2>
+      <p id="book-discoveries"></p>
+    </dialog>
+  </main>
+</body>
+</html>

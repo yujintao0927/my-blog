@@ -142,7 +142,7 @@
 
   function render(dt=0, snap=false) {
     if(activeRoom){
-      activeRoom.view.render(renderer,camera.aspect,dt);
+      activeRoom.view.render(renderer,camera.aspect,dt,reduced.matches);
       return;
     }
     const wide=poseAt(desktop,time);
@@ -314,6 +314,7 @@
   }
 
   function queue() {
+    if (activeRoom && reduced.matches) return;
     if (!request && !usingFilm && !document.hidden &&
         (state==='playing' || state==='settled' && (!reduced.matches || mode==='car' || input.size || transfer || liveTail>0))) {
       request=requestAnimationFrame(advance);
@@ -402,6 +403,7 @@
     if(!activeRoom) return;
     document.querySelector('#room-clue').textContent=activeRoom.view.interact();
     sound.chime(432);
+    if(reduced.matches) render();
   }
 
   function leaveRoom() {
@@ -639,6 +641,11 @@
   reduced.addEventListener('change',event=>{
     if (event.matches && state==='playing') {
       if (usingFilm) settleFilm(); else arrive();
+    }
+    if (activeRoom && !usingFilm) {
+      previous=null;
+      render();
+      queue();
     }
   });
   document.addEventListener('visibilitychange',()=>{

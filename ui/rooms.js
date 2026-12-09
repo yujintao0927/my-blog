@@ -162,9 +162,10 @@ function buildNightRoom(art,kit,room) {
 
   const camera=new T.PerspectiveCamera(44,1,.08,36);
   let shadowDirty=true;
-  function render(renderer,aspect,dt){
-    elapsed+=Math.min(dt,.08);
-    update(elapsed);
+  function render(renderer,aspect,dt,reducedMotion){
+    if(!reducedMotion) elapsed+=Math.min(dt,.08);
+    // Show the result of the interaction without running its animation.
+    update(reducedMotion ? .35 : elapsed);
     camera.aspect=aspect;
     const distance=1+Math.max(0,.82-aspect)*1.25;
     camera.position.set(4.61*distance,4.0*distance,6.72*distance);

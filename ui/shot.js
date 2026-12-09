@@ -160,7 +160,8 @@
       wantedAim.set(x-Math.sin(pan)*horizon*5,y+Math.sin(tilt)*5,z-Math.cos(pan)*horizon*5);
     }
     const direct=time<duration || snap;
-    const ease=direct ? 1 : -Math.expm1(-dt*(mode==='car' ? 6.7 : 4.4));
+    const followRate=mode==='car' ? 6.7 : (drag?.looking ? 16 : 4.4);
+    const ease=direct ? 1 : -Math.expm1(-dt*followRate);
     camera.position.lerp(wantedEye,ease);
     currentAim.lerp(wantedAim,ease);
     camera.lookAt(currentAim);
@@ -243,6 +244,7 @@
     const entering=mode==='foot';
     const point=entryPoint(!entering);
     if (!point) return;
+    stopDrag();
     if (entering) sound.enable();
     transfer={...point,entering,age:0,approaching:entering};
   }
@@ -353,11 +355,17 @@
     queue();
   }
 
+  function stopDrag(pointerId=drag?.id) {
+    if (!drag || drag.id!==pointerId) return;
+    drag=null;
+    if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+  }
+
   function clearKeys() {
     input.clear();
     footCamera?.release();
     hop=false;
-    drag=null;
+    stopDrag();
   }
 
   function announce(text) {
@@ -614,16 +622,31 @@
     if (mode==='car' && sound) sound.render(false,drive.pose,0);
   });
   canvas.addEventListener('pointerdown',event=>{
-    if (mode!=='car' || state!=='settled' || event.button!==0) return;
-    drag={id:event.pointerId,x:event.clientX,orbit};
+    if (usingFilm || state!=='settled' || transfer || activeRoom || book.open || drag || event.button!==0) return;
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,orbit,looking:false};
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove',event=>{
-    if (drag && drag.id===event.pointerId) {
-      orbit=T.MathUtils.clamp(drag.orbit-(event.clientX-drag.x)*.006,-.92,.92);
+    if (!drag || drag.id!==event.pointerId) return;
+    const dx=event.clientX-drag.x;
+    if (mode==='car') {
+      orbit=T.MathUtils.clamp(drag.orbit-dx*.006,-.92,.92);
+      return;
     }
+    const dy=event.clientY-drag.y;
+    if (!dx && !dy) return;
+    footCamera.look(-dx*.006,dy*.004);
+    drag.x=event.clientX;
+    drag.y=event.clientY;
+    drag.looking=true;
+    footView=true;
+    liveTail=Math.max(liveTail,1);
+    if (!request) previous=null;
+    queue();
   });
-  canvas.addEventListener('lostpointercapture',()=>{drag=null;});
+  for (const eventType of ['pointerup','pointercancel','lostpointercapture']) {
+    canvas.addEventListener(eventType,event=>stopDrag(event.pointerId));
+  }
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
     sound?.render(false,drive.pose,0);

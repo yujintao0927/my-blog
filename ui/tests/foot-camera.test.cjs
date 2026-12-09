@@ -57,3 +57,32 @@ test('starting to walk at a new location immediately uses that street’s bearin
   const firstMove = camera.input(0,-1);
   assert.ok(firstMove.x > .93 && firstMove.z < 0);
 });
+
+test('manual look turns the camera and held movement in the same direction', () => {
+  const camera = footCamera();
+  const pose = {x:0,z:-5};
+  assert.ok(camera.input(0,-1).z < -.99);
+  camera.look(-Math.PI/2,0);
+
+  for (let i = 0; i < 60; i++) camera.update(pose,1/60);
+  const view = camera.frame(pose,0);
+  assert.ok(view.eye.x < -5 && view.focus.x > 1);
+  assert.ok(camera.input(0,-1).x > .99);
+});
+
+test('manual look keeps elevation in range and reset restores the street framing', () => {
+  const camera = footCamera();
+  const pose = {x:0,z:-5};
+  const initial = camera.frame(pose,0);
+
+  camera.look(0,10);
+  const raised = camera.frame(pose,0);
+  assert.ok(raised.eye.y > initial.eye.y && raised.eye.z > pose.z + 1);
+  camera.look(0,-20);
+  const lowered = camera.frame(pose,0);
+  assert.ok(lowered.eye.y < initial.eye.y && lowered.eye.y > lowered.focus.y);
+
+  camera.look(-1,0);
+  camera.reset(pose);
+  assert.deepEqual(camera.frame(pose,0),initial);
+});

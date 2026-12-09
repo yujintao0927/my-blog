@@ -160,7 +160,7 @@
       wantedAim.set(x-Math.sin(pan)*horizon*5,y+Math.sin(tilt)*5,z-Math.cos(pan)*horizon*5);
     }
     const direct=time<duration || snap;
-    const ease=direct ? 1 : -Math.expm1(-dt*(mode==='car' ? 6.7 : 4.4));
+    const ease=direct ? 1 : -Math.expm1(-dt*(mode==='car' ? 6.7 : 10));
     camera.position.lerp(wantedEye,ease);
     currentAim.lerp(wantedAim,ease);
     camera.lookAt(currentAim);
@@ -296,18 +296,21 @@
     const canDrive=mode==='car' && !transfer;
     const x=direction('KeyD','ArrowRight')-direction('KeyA','ArrowLeft');
     const z=direction('KeyS','ArrowDown')-direction('KeyW','ArrowUp');
+    const boost=input.has('ShiftLeft')||input.has('ShiftRight');
     if (mode==='foot') {
-      footCamera.update(walk.pose,dt);
+      let move;
       if (!transfer) {
-        const move=footCamera.input(x,z);
+        const viewYaw=footView ? Math.atan2(camera.position.x-currentAim.x,camera.position.z-currentAim.z) : footCamera.yaw;
+        move=footCamera.input(x,z,viewYaw);
         walk.update(move.x,move.z,dt,(px,pz)=>
-          freeOfCar(px,pz) && drive.clearForFoot(px,pz,walk.pose.x,walk.pose.z));
+          freeOfCar(px,pz) && drive.clearForFoot(px,pz,walk.pose.x,walk.pose.z),boost);
       }
+      footCamera.update(walk.pose,dt,move);
       if (walk.pose.distance>.05) footView=true;
     }
     drive.step(dt,{
       parked:!canDrive, throttle:canDrive ? -z : 0, steer:canDrive ? x : 0,
-      brake:canDrive && input.has('Space'), boost:canDrive && (input.has('ShiftLeft')||input.has('ShiftRight')),
+      brake:canDrive && input.has('Space'), boost:canDrive && boost,
       hop:canDrive && hop
     });
     hop=false;

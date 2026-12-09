@@ -29,6 +29,19 @@ test('diagonal input does not run faster, and release brings the visitor to a st
   assert.ok(straight.pose.gait < .02);
 });
 
+test('sprint makes forward and diagonal movement faster and release restores walking pace', () => {
+  const visitor = walk();
+  const diagonal = walk();
+  for (let i = 0; i < 36; i++) {
+    visitor.update(0,-1,1/60,undefined,true);
+    diagonal.update(1,-1,1/60,undefined,true);
+  }
+  assert.ok(visitor.pose.speed > 2.1);
+  assert.ok(Math.abs(diagonal.pose.speed - visitor.pose.speed) < .03);
+  step(visitor,0,-1,.4);
+  assert.ok(visitor.pose.speed > 1.3 && visitor.pose.speed < 1.4);
+});
+
 test('the visitor eases into a look up after slowing near the workshop while facing it', () => {
   const visitor = walk();
   step(visitor, 0, -1, 1.65);

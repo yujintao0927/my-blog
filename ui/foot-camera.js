@@ -1,6 +1,9 @@
 function createFootCamera() {
   let yaw = 0;
   let heldYaw = null;
+  let travelYaw = null;
+  let pendingYaw = null;
+  let turnTime = 0;
 
   function streetYaw({x,z}) {
     // Hold a common bearing down the main street. Open the view into each wing
@@ -13,9 +16,20 @@ function createFootCamera() {
     return -Math.sign(x) * turn * 1.27;
   }
 
-  function update(pose, dt) {
-    const target = streetYaw(pose);
-    yaw += (target - yaw) * -Math.expm1(-3.4 * dt);
+  function update(pose, dt, move) {
+    const heading = move && (move.x || move.z) && pose.speed > .18 ? Math.atan2(-move.x, -move.z) : null;
+    if (heading !== pendingYaw) {
+      pendingYaw = heading;
+      turnTime = 0;
+    }
+    if (heading !== null && turnTime < .16) {
+      turnTime += dt;
+      if (turnTime >= .16) travelYaw = heading;
+    }
+
+    const delta = (travelYaw ?? streetYaw(pose)) - yaw;
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+    yaw += turn * -Math.expm1(-7 * dt);
   }
 
   function frame({x,z}, portrait) {
@@ -32,17 +46,21 @@ function createFootCamera() {
     };
   }
 
-  function input(x,z) {
+  function input(x,z,viewYaw = yaw) {
     if (x === 0 && z === 0) return {x,z};
-    if (heldYaw === null) heldYaw = yaw;
+    if (heldYaw === null) heldYaw = viewYaw;
     const cos = Math.cos(heldYaw);
     const sin = Math.sin(heldYaw);
     return {x: x * cos + z * sin, z: z * cos - x * sin};
   }
 
-  function release() { heldYaw = null; }
+  function release() {
+    heldYaw = pendingYaw = null;
+    turnTime = 0;
+  }
   function reset(pose) {
     yaw = pose ? streetYaw(pose) : 0;
+    travelYaw = null;
     release();
   }
 

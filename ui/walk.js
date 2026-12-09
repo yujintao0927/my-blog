@@ -4,6 +4,7 @@ function createStreetWalk(map = createNightMap()) {
   const startZ = 4.70;
   const stride = .73;
   const pace = 1.35;
+  const sprintPace = 2.35;
   const stops = [
     {x: -2.46, z: 1.70, y: 3.15, near: 2.33, pitch: .55},
     {x: 2.09, z: 2.48, y: 1.64, near: 1.59, pitch: .30},
@@ -62,9 +63,9 @@ function createStreetWalk(map = createNightMap()) {
     pose.headPitch = damp(pose.headPitch, pitch, rate, dt);
   }
 
-  function update(xInput, zInput, dt, freeOfCar = () => true) {
+  function update(xInput, zInput, dt, freeOfCar = () => true, sprinting = false) {
     const input = Math.hypot(xInput, zInput);
-    const scale = pace / Math.max(1, input);
+    const scale = (sprinting ? sprintPace : pace) / Math.max(1, input);
     const response = input ? 9.5 : 13;
     vx = damp(vx, xInput * scale, response, dt);
     vz = damp(vz, zInput * scale, response, dt);

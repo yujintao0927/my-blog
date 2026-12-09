@@ -18,6 +18,8 @@
   <script defer src="neighborhood-art.js"></script>
   <script defer src="rooms.js"></script>
   <script defer src="workshop-sailing.js"></script>
+  <script defer src="workshop-bay.js"></script>
+  <script defer src="workshop-objects.js"></script>
   <script defer src="workshop.js"></script>
   <script defer src="workshop-profile.js"></script>
   <script defer src="street.js"></script>
@@ -45,20 +47,37 @@
       </div>
     </section>
     <div id="workshop-controls" hidden>
-      <p class="workshop-keyboard"><kbd>WASD</kbd> 划船 <kbd>Esc</kbd> 返回街道</p>
-      <div class="workshop-touch" aria-label="纸舟方向">
-        <button type="button" data-sail="ArrowLeft" aria-label="左转">←</button>
-        <button type="button" data-sail="ArrowUp" aria-label="前进">↑</button>
-        <button type="button" data-sail="ArrowDown" aria-label="后退">↓</button>
-        <button type="button" data-sail="ArrowRight" aria-label="右转">→</button>
-        <button type="button" id="workshop-leave">返岸</button>
+      <header class="workshop-heading">
+        <span class="workshop-bearing" aria-hidden="true"></span>
+        <div>
+          <h1>拱窗工作间</h1>
+          <p>划向航标，打开航海手记</p>
+        </div>
+      </header>
+      <p class="workshop-keyboard">
+        <span class="workshop-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> 划船
+      </p>
+      <div class="workshop-touch" role="group" aria-label="船只方向">
+        <button type="button" data-sail="ArrowLeft" aria-label="左转"><i aria-hidden="true"></i></button>
+        <button type="button" data-sail="ArrowRight" aria-label="右转"><i aria-hidden="true"></i></button>
+        <button type="button" data-sail="ArrowUp" aria-label="前进"><i aria-hidden="true"></i></button>
+        <button type="button" data-sail="ArrowDown" aria-label="后退"><i aria-hidden="true"></i></button>
       </div>
+      <button type="button" id="workshop-leave"><span aria-hidden="true">↶</span> 返回街道 <kbd>Esc</kbd></button>
     </div>
     <button class="workshop-interact" id="workshop-interact" type="button" hidden><kbd>E</kbd><span></span></button>
-    <section class="workshop-profile" id="workshop-profile" aria-labelledby="workshop-title" hidden>
-      <h1 id="workshop-title" tabindex="-1"></h1>
-      <div class="workshop-copy" id="workshop-copy"></div>
-      <button id="workshop-close" type="button">继续划船 <kbd>Esc</kbd></button>
+    <section class="workshop-profile" id="workshop-profile" role="dialog" aria-modal="true" aria-labelledby="workshop-book-name workshop-title" hidden>
+      <div class="workshop-spread">
+        <div class="workshop-frontispiece">
+          <p id="workshop-book-name">航海手记</p>
+          <div class="workshop-coastal-print" aria-hidden="true"></div>
+        </div>
+        <div class="workshop-leaf">
+          <h1 id="workshop-title" tabindex="-1"></h1>
+          <div class="workshop-copy" id="workshop-copy" tabindex="0" role="region" aria-labelledby="workshop-title"></div>
+          <footer><button id="workshop-close" type="button">合上手记 <kbd>Esc</kbd></button></footer>
+        </div>
+      </div>
     </section>
     <dialog id="street-book" aria-labelledby="book-title">
       <div class="book-head">

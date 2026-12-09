@@ -50,7 +50,7 @@ async function readWorkshopProfile(protocol, request, signal) {
 }
 
 function createWorkshopProfile() {
-  const reflection = document.querySelector('#workshop-profile');
+  const book = document.querySelector('#workshop-profile');
   const title = document.querySelector('#workshop-title');
   const body = document.querySelector('#workshop-copy');
   let pending;
@@ -96,8 +96,11 @@ function createWorkshopProfile() {
       if (row.organization) element(entry,'h2',row.organization);
       if (row.description) element(entry,'p',row.description,'workshop-bio');
       count.textContent=`${index+1} / ${rows.length}`;
+      const active=document.activeElement;
       previous.disabled=index===0;
       next.disabled=index===rows.length-1;
+      if (active===next && next.disabled) previous.focus({preventScroll:true});
+      if (active===previous && previous.disabled) next.focus({preventScroll:true});
       body.scrollTop=0;
     }
     previous.addEventListener('click',()=>turn(-1));
@@ -122,23 +125,24 @@ function createWorkshopProfile() {
   }
   const populate={identity,experiences,contacts};
 
-  function present(profile,mirror) {
+  function present(profile,chapter) {
     body.replaceChildren();
+    if (!populate[chapter.id](profile)) element(body,'p','暂无公开资料。');
     if (profile.sample) element(body,'p','离线示例','workshop-sample');
-    if (!populate[mirror.id](profile)) element(body,'p','暂无公开资料。');
   }
 
   async function load() {
     pending?.abort();
     const controller = new AbortController();
     pending = controller;
-    const mirror=selected;
+    const chapter=selected;
+    if (body.contains(document.activeElement)) body.focus({preventScroll:true});
     body.replaceChildren();
     const status = element(body,'p','正在读取作者资料…');
     status.setAttribute('role','status');
     try {
       const profile = await readWorkshopProfile(location.protocol,fetch,controller.signal);
-      if (!controller.signal.aborted) present(profile,mirror);
+      if (!controller.signal.aborted) present(profile,chapter);
     } catch {
       if (controller.signal.aborted) return;
       status.textContent = '暂时无法读取作者资料。';
@@ -146,24 +150,34 @@ function createWorkshopProfile() {
       retry.addEventListener('click',load);
     }
   }
-  function open(mirror) {
-    selected=mirror;
-    title.textContent=mirror.title;
+  function open(chapter) {
+    selected=chapter;
+    title.textContent=chapter.title;
     body.scrollTop=0;
     load();
   }
-  function place(box) {
-    if (!selected || !box) return;
-    for (const [key,value] of Object.entries(box)) reflection.style.setProperty('--mirror-'+key,value.toFixed(2)+'%');
-    if (reflection.hidden) {
-      reflection.hidden=false;
-      title.focus({preventScroll:true});
-    }
+  function place(ready) {
+    if (!selected || !ready || !book.hidden) return;
+    book.hidden=false;
+    title.focus({preventScroll:true});
   }
+  book.addEventListener('keydown',event=>{
+    if (event.key!=='Tab') return;
+    const items=[...book.querySelectorAll('a[href],button:enabled,[tabindex="0"]')]
+      .filter(item=>item.getClientRects().length);
+    const first=items[0], last=items[items.length-1];
+    if (event.shiftKey && (document.activeElement===first || document.activeElement===title)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement===last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   function hide() {
     pending?.abort();
     selected=null;
-    reflection.hidden=true;
+    book.hidden=true;
     body.replaceChildren();
   }
   return {open,place,hide};

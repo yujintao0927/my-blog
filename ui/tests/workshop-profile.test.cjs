@@ -9,7 +9,7 @@ const { readWorkshopProfile, workshopProfileData } = runInNewContext(
   source + '\n({readWorkshopProfile, workshopProfileData})', {URL},
 );
 
-test('mirrors read the public profile and keep the published experience order', async () => {
+test('logbook chapters read the public profile and keep the published experience order', async () => {
   const calls = [];
   const result = await readWorkshopProfile('https:', async path => {
     calls.push(path);

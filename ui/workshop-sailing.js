@@ -1,7 +1,7 @@
-const workshopMirrors = [
-  {id:'identity', title:'身影', x:1.1,z:-3.2, frame:'#bc8855', enamel:'#30655d'},
-  {id:'experiences', title:'来路', x:-16.8,z:-8.8, frame:'#8fa5b0', enamel:'#334e66'},
-  {id:'contacts', title:'回声', x:15.5,z:-19.4, frame:'#d6a292', enamel:'#6d4657'},
+const workshopBeacons = [
+  {id:'identity', title:'关于我', x:1.1,z:-3.2},
+  {id:'experiences', title:'沿途经历', x:-16.8,z:-8.8},
+  {id:'contacts', title:'联系作者', x:15.5,z:-19.4},
 ];
 
 function createWorkshopSailing() {
@@ -35,7 +35,7 @@ function createWorkshopSailing() {
     const x=pose.x+Math.sin(pose.yaw)*pose.speed*dt;
     const z=pose.z-Math.cos(pose.yaw)*pose.speed*dt;
     if (Math.hypot(x/22,(z+7)/26)<=1 &&
-        !workshopMirrors.some(mirror=>Math.hypot(x-mirror.x,z-mirror.z)<1.55)) {
+        !workshopBeacons.some(beacon=>Math.hypot(x-beacon.x,z-beacon.z)<1.55)) {
       pose.x=x;
       pose.z=z;
     } else {
@@ -56,10 +56,10 @@ function createWorkshopSailing() {
   function nearby() {
     let target=null;
     let distance=3.6;
-    for(const mirror of workshopMirrors) {
-      const gap=Math.hypot(pose.x-mirror.x,pose.z-mirror.z);
+    for(const beacon of workshopBeacons) {
+      const gap=Math.hypot(pose.x-beacon.x,pose.z-beacon.z);
       if (gap>=distance) continue;
-      target=mirror;
+      target=beacon;
       distance=gap;
     }
     return target;

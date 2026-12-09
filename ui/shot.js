@@ -148,15 +148,15 @@
     if(activeRoom){
       const result=activeRoom.view.render(renderer,camera.aspect,dt,reduced.matches);
       if (activeRoom.workshop) {
-        const {hint,reflection,target}=result;
+        const {hint,reading,target}=result;
         activeRoom.target=target;
         workshopHint.hidden=!hint;
         if (hint) {
           workshopHint.style.left=hint.x+'%';
           workshopHint.style.top=hint.y+'%';
-          workshopHint.lastElementChild.textContent='照见'+hint.title;
+          workshopHint.lastElementChild.textContent='翻开 · '+hint.title;
         }
-        workshopProfile.place(reflection);
+        workshopProfile.place(reading);
       }
       return;
     }
@@ -416,6 +416,7 @@
       screen.dataset.room=item.id;
       if (workshop) {
         view.enter();
+        view.ready.then(()=>{if(activeRoom?.view===view && reduced.matches) render();});
         workshopControls.hidden=false;
         canvas.focus({preventScroll:true});
         render();
@@ -453,7 +454,7 @@
     if(reduced.matches) render();
   }
 
-  function closeReflection() {
+  function closeLogbook() {
     if (!activeRoom?.workshop || !activeRoom.view.viewing) return;
     activeRoom.view.close();
     workshopProfile.hide();
@@ -648,7 +649,7 @@
     if (activeRoom) {
       if (!event.repeat && key==='Escape') {
         event.preventDefault();
-        if (activeRoom.workshop && activeRoom.view.viewing) closeReflection();
+        if (activeRoom.workshop && activeRoom.view.viewing) closeLogbook();
         else leaveRoom();
       }
       if (!event.repeat && key==='KeyE') {event.preventDefault();useRoom();}
@@ -683,7 +684,7 @@
   });
   roomAction.addEventListener('click',useRoom);
   workshopHint.addEventListener('click',useRoom);
-  document.querySelector('#workshop-close').addEventListener('click',closeReflection);
+  document.querySelector('#workshop-close').addEventListener('click',closeLogbook);
   document.querySelector('#workshop-leave').addEventListener('click',leaveRoom);
   for (const button of workshopControls.querySelectorAll('[data-sail]')) {
     const buttonActivation=Symbol();

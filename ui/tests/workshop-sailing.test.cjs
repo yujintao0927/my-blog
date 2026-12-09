@@ -5,8 +5,8 @@ const {join} = require('node:path');
 const {runInNewContext} = require('node:vm');
 
 const source = readFileSync(join(__dirname,'..','workshop-sailing.js'),'utf8');
-const {createWorkshopSailing,workshopMirrors} = runInNewContext(
-  source+'\n({createWorkshopSailing,workshopMirrors})',
+const {createWorkshopSailing,workshopBeacons} = runInNewContext(
+  source+'\n({createWorkshopSailing,workshopBeacons})',
 );
 
 function sailTo(sailing, target) {
@@ -19,11 +19,11 @@ function sailTo(sailing, target) {
   assert.fail(`Could not sail to ${target.id}`);
 }
 
-test('the first mirror takes travel and an explicit interaction before reading', () => {
+test('the first beacon takes travel and an explicit interaction before reading', () => {
   const sailing=createWorkshopSailing();
   assert.equal(sailing.nearby(),null);
   assert.equal(sailing.open(),null);
-  sailTo(sailing,workshopMirrors[0]);
+  sailTo(sailing,workshopBeacons[0]);
   assert.equal(sailing.nearby().id,'identity');
   assert.equal(sailing.viewing,null);
   assert.equal(sailing.open().id,'identity');
@@ -36,11 +36,11 @@ test('the first mirror takes travel and an explicit interaction before reading',
   assert.equal(sailing.pose.z,stop.z);
 });
 
-test('the visitor can reach the other mirrors without first reading the identity mirror', () => {
-  for (const mirror of workshopMirrors.slice(1)) {
+test('the visitor can reach the other beacons without first reading the identity beacon', () => {
+  for (const beacon of workshopBeacons.slice(1)) {
     const sailing=createWorkshopSailing();
-    sailTo(sailing,mirror);
-    assert.equal(sailing.open().id,mirror.id);
+    sailTo(sailing,beacon);
+    assert.equal(sailing.open().id,beacon.id);
   }
 });
 

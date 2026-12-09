@@ -1,6 +1,6 @@
 # 博客改版功能记录
 
-功能范围以 [后端首版需求](../backend/README.md) 为准。接口和字段查阅 [API 契约](../backend/api/README.md) 和 [联调字段约定](../backend/api/integration-shapes.md)。需求、契约与实际行为有差异时，记录差异并确认后再调整。
+功能范围以 [后端首版需求](../backend/README.md) 为准。接口和字段查阅 [API 契约](../backend/api/README.md) 和 [联调字段约定](../backend/api/integration-shapes.md)。需求、契约与实际行为有差异时，写入 [API 对接记录](api-integration.md) 并确认后再调整。
 
 ## 本轮确认的功能
 

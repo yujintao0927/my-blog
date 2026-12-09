@@ -113,9 +113,10 @@ function table(rows, categories, tags) {
     const meta = [types[item.type], categories[categoryId], ...tagIds.map(id => tags[id])].filter(Boolean).filter((value, index, all) => all.indexOf(value) === index);
     const title = item.title || item.workingCopy?.project?.name || item.workingCopy?.title || '无标题';
     const artwork = artworkKeys.has(item.artwork) ? item.artwork : { article: 'paper', note: 'rain', project: 'blue' }[item.type] || 'paper';
+    const cover = !item.artwork && item.workingCopy?.coverMediaId ? `/api/v1/media/${pathId(item.workingCopy.coverMediaId)}/file?variant=thumbnail` : '';
     const schedule = item.schedule?.status;
     const planned = item.status !== 'published' && ['pending', 'running', 'needs_confirmation', 'failed'].includes(schedule);
-    return `<tr><td><a class="entry" href="${entryRoute(item.id)}"><span class="thumb ${artwork}">${artwork === 'street' ? `<img src="${streetImage}" alt="">` : icon(typeIcon[item.type], 21)}</span><span class="entry-title"><strong>${esc(title)}</strong><small>${esc(meta.join(' · '))}</small></span></a></td>
+    return `<tr><td><a class="entry" href="${entryRoute(item.id)}"><span class="thumb ${artwork}">${artwork === 'street' || cover ? `<img src="${artwork === 'street' ? streetImage : cover}" alt="">` : icon(typeIcon[item.type], 21)}</span><span class="entry-title"><strong>${esc(title)}</strong><small>${esc(meta.join(' · '))}</small></span></a></td>
       <td>${planned ? badge(schedule, planLabels[schedule]) : badge(item.status)}${item.hasUnpublishedChanges && item.status === 'published' ? '<small class="change-hint">有未发布修改</small>' : ''}</td>
       <td>${item.accessMode ? `<span class="access">${icon(item.accessMode === 'password' ? 'lock' : 'globe', 15)}${item.accessMode === 'password' ? '密码' : '公开'}</span>` : '—'}</td>
       <td class="date-cell">${esc(textDate(item.updatedAt || item.savedAt || item.publishedAt || item.createdAt))}</td>

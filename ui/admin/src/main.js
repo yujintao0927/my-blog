@@ -9,6 +9,7 @@ import { button, confirm, errorBox, esc, icon, input, label, loading } from './u
 const app = document.querySelector('#app');
 const mode = new URLSearchParams(location.search).get('mode');
 const demo = mode === 'demo' || (mode !== 'live' && import.meta.env.DEV);
+const publicSite = import.meta.env.VITE_PUBLIC_SITE_URL || (import.meta.env.PROD ? '../' : '');
 const api = demo ? createDemoApi(localStorage) : createHttpApi();
 const groups = [
   ['创作', [['contents', '内容管理', 'file'], ['schedules', '发布计划', 'clock'], ['trash', '回收站', 'trash']]],
@@ -58,7 +59,7 @@ function render() {
          <div class="breadcrumbs"><span>博客管理</span>${icon('right', 13)}<span>${current[1]}</span>${view === 'edit' ? `${icon('right', 13)}<span>编辑</span>` : ''}</div>
          <div class="window-actions">${demo ? '<span class="demo-label">演示模式</span>' : ''}
            ${demo ? `<a class="visit" href="?mode=live" aria-label="连接真实后台">${icon('lock', 15)}<span>真实登录</span></a>` :
-             `<a class="visit" href="../" target="_blank" rel="noopener" aria-label="访问博客">${icon('globe', 15)}<span>访问博客</span></a>`}
+             publicSite ? `<a class="visit" href="${esc(publicSite)}" target="_blank" rel="noopener" aria-label="访问博客">${icon('globe', 15)}<span>访问博客</span></a>` : ''}
          </div>
        </div><main class="main" id="workspace" tabindex="-1">${loading()}</main></div>
     </div>`;

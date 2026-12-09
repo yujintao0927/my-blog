@@ -88,7 +88,11 @@ export function createDemoApi(storage) {
         (!query.get('contentId') || item.targetId === query.get('contentId')) &&
         (!query.get('from') || item.occurredAt >= query.get('from')) &&
         (!query.get('to') || item.occurredAt <= query.get('to'))), query);
-      if (resource === 'backups') return paginate(data.backups, query);
+      if (resource === 'backups') {
+        const result = paginate(data.backups, query);
+        result.data.lastSuccessAt = data.backups.find(item => item.status === 'succeeded')?.createdAt ?? null;
+        return result;
+      }
       if (resource === 'operations') {
         const item = data.operations.find(entry => entry.id === id);
         if (item) return respond(item);

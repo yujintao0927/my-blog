@@ -15,9 +15,12 @@ const labels = {
   maintenance: ['备份与导出', '查看自动备份，恢复数据，或导出 Markdown 和关联文件。'],
   account: ['账号安全', '修改当前管理员密码。']
 };
-const auditActions = { publish: '发布', withdraw: '撤下', trash: '移入回收站', restore: '恢复', purge: '彻底删除', access: '访问设置变更',
-  'admin.password.change': '管理员改密', 'content.publish': '发布', 'content.withdraw': '撤下', 'content.trash': '移入回收站',
-  'content.restore': '恢复', 'content.purge': '彻底删除', 'content.access': '访问设置变更', 'backup.restore': '恢复备份' };
+const auditActions = { publish: '发布', withdraw: '撤下', trash: '移入回收站', restore: '恢复备份', purge: '彻底删除', access: '访问设置变更',
+  'admin.password_changed': '管理员改密', 'content.create': '新建草稿', 'content.publish': '发布', 'content.withdraw': '撤下',
+  'content.trash': '移入回收站', 'content.restore': '恢复内容', 'content.purge': '彻底删除', 'content.access': '访问设置变更',
+  'content.schedule': '设置发布计划', 'content.schedule.cancel': '取消发布计划', 'content.schedule.failed': '定时发布失败',
+  'content.schedule.retry': '重试发布计划', 'content.version': '手动存版', 'content.version.restore': '恢复历史版本',
+  'content.links': '修改稳定地址', 'backup.restore': '恢复备份' };
 const backupScope = { contents: '内容', siteSettings: '网站设置', uploads: '上传文件', profile: '个人资料', database: '数据库' };
 const operationStates = { pending: '等待执行', running: '执行中', succeeded: '已完成', failed: '失败' };
 const titleLink = (item, id = item.id) => `<a href="${entryRoute(id)}">${esc(item.title || getTitle(item))}</a>`;
@@ -58,6 +61,8 @@ async function paged({ api, current, container, page }, config) {
     try {
       const response = await api(config.path + '?' + query);
       if (!current() || counter !== stamp) return;
+      if (config.prepare) await config.prepare(response);
+      if (!current() || counter !== stamp) return;
       results.innerHTML = config.body(response);
       attachPages(results, load);
       config.bind?.(results, response, load);
@@ -80,6 +85,16 @@ async function schedules(context) {
   const { api, demo } = context;
   await paged(context, {
     path: '/schedules',
+    prepare: ({ data }) => Promise.all(data.items.map(async item => {
+      if (item.title || item.contentTitle) return;
+      try {
+        const response = await api('/contents/' + pathId(item.contentId));
+        item.title = getTitle(response.data);
+      } catch (error) {
+        if (error.status === 404) return;
+        throw error;
+      }
+    })),
     filters: filters(selectFilter('status', '计划状态', { '': '全部', ...planLabels })),
     body: ({ data, page }) => tabular(['内容', '计划时间（北京时间）', '状态', '尝试次数', '操作'], data.items.map(item => [
       titleLink({ title: item.title || item.contentTitle || item.contentId }, item.contentId), textDate(item.publishAt, true),
@@ -284,7 +299,20 @@ async function tryDialog(task) {
 }
 
 function mediaFile(item) {
-  return item.url || '/api/v1/media/' + pathId(item.id) + '/file';
+  return item.url || item.variants?.find(variant => variant.name === 'original')?.url ||
+    '/api/v1/media/' + pathId(item.id) + '/file';
+}
+
+function mediaThumbnail(item) {
+  return item.variants?.find(variant => variant.name === 'thumbnail')?.url || mediaFile(item);
+}
+
+function validateUpload(file, policy) {
+  const allowed = policy?.allowedTypes || policy?.allowedMimeTypes;
+  if (file.type.startsWith('video/')) throw new Error('视频请使用外部链接。');
+  if (file.type && allowed?.length && !allowed.includes(file.type)) throw new Error('文件类型超出后端的上传范围。');
+  const maxSize = (file.type === 'application/pdf' ? policy?.maxPdfBytes : policy?.maxImageBytes) || policy?.maxBytes;
+  if (maxSize && file.size > maxSize) throw new Error('此类文件的大小上限为 ' + sizeText(maxSize) + '。');
 }
 
 async function media(context) {
@@ -315,21 +343,24 @@ async function media(context) {
     });
   }
   await paged(context, {
-    path: '/media', action: button('上传文件', 'data-upload-media', 'upload', 'primary'),
+    path: '/media', action: button('上传文件', 'data-upload-media disabled', 'upload', 'primary'),
     filters: filters(label('文件名或说明', input('q', '', 'type="search"')) + selectFilter('kind', '文件类型', { '': '全部', image: '图片', attachment: '附件' })),
-    body: ({ data, page }) => {
-      policy = data.uploadPolicy;
+    body: ({ data, page, uploadPolicy }) => {
+      policy = uploadPolicy || data.uploadPolicy;
+      context.container.querySelector('[data-upload-media]').disabled = false;
       return (data.items.length ? `<div class="pane media-grid">${data.items.map(item => `<button class="media-item" data-media-id="${esc(item.id)}">
         <span class="media-view">${item.mime?.startsWith('image/') && item.status === 'ready' ?
-          `<img alt="" loading="lazy" src="${esc(mediaFile(item))}">` : icon('file', 28)}</span>
+          `<img alt="" loading="lazy" src="${esc(mediaThumbnail(item))}">` : icon('file', 28)}</span>
         <strong>${esc(item.name)}</strong><small>${sizeText(item.size)} · ${esc(({ processing: '处理中', failed: '处理失败' })[item.status] ||
           (item.visibility === 'public' ? '公开' : '非公开'))}</small></button>`).join('')}</div>` : empty('媒体库为空', '上传图片或附件后，可以在编辑器中复用。', 'image')) + pagination(page);
     },
     init: (container, refresh) => container.querySelector('[data-upload-media]').onclick = () => dialog('上传媒体',
-      `${label('选择文件', `<input name="file" type="file" required accept="${esc((policy?.allowedMimeTypes || ['image/*', 'application/pdf']).join(','))}">`)}
-      ${label('文件说明', input('description', ''))}<p class="hint">${policy?.maxBytes ? '单个文件上限 ' + sizeText(policy.maxBytes) : '支持图片和附件。'}</p>`, {
+      `${label('选择文件', `<input name="file" type="file" required accept="${esc((policy?.allowedTypes || policy?.allowedMimeTypes || ['image/*', 'application/pdf']).join(','))}">`)}
+      ${label('文件说明', input('description', ''))}<p class="hint">${policy?.maxImageBytes && policy?.maxPdfBytes ?
+        '图片上限 ' + sizeText(policy.maxImageBytes) + '，PDF 上限 ' + sizeText(policy.maxPdfBytes) :
+        policy?.maxBytes ? '单个文件上限 ' + sizeText(policy.maxBytes) : '支持图片和附件。'}</p>`, {
         submit: '上传文件', onSubmit: async values => {
-          if (values.get('file').type.startsWith('video/')) throw new Error('视频请使用外部链接。');
+          validateUpload(values.get('file'), policy);
           const response = await api('/media', { method: 'POST', body: values });
           toast(response.data.status === 'processing' ? '文件已上传，正在处理' : '文件已上传'); refresh();
         }
@@ -354,12 +385,16 @@ async function audit(context) {
 
 async function maintenance(context) {
   const { api, current, container, demo } = context;
-  let operationId;
+  const operationKey = 'my-blog-admin:operation:' + (demo ? 'demo' : 'live');
+  let operationId = sessionStorage.getItem(operationKey);
+  let operationRequest = 0;
   await paged(context, {
     path: '/backups',
     action: button('导出内容', 'data-export', 'download', 'primary'),
     filters: `<div class="stack"><div class="section-actions"><p class="hint">每日自动备份 · 保留最近 7 天与最近 4 周</p><div class="toolbar">${button('刷新', 'data-refresh', 'backup')}</div></div><div data-operation hidden></div></div>`,
-    body: ({ data, page }) => `${data.lastFailure ? `<div class="pane">${errorBox(new Error(data.lastFailure.message || data.lastFailure.lastError || '最近一次备份失败。'))}</div>` : ''}
+    body: ({ data, page }) => `<div class="pane backup-summary">
+      <span class="hint">${data.lastSuccessAt ? '最近成功备份 ' + textDate(data.lastSuccessAt, true) : '尚无成功备份记录。'}</span>
+      ${data.lastFailure ? errorBox(new Error(data.lastFailure.message || data.lastFailure.lastError || '最近一次备份失败。')) : ''}</div>
       ${tabular(['备份时间（北京时间）', '范围', '状态', '大小', '操作'], data.items.map(item => [
         textDate(item.createdAt, true), esc((Array.isArray(item.scope) ? item.scope : Object.keys(item.scope || {})).map(key => backupScope[key] || key).join('、') || '—'),
         badge(item.status, operationStates[item.status]), sizeText(item.size),
@@ -367,6 +402,7 @@ async function maintenance(context) {
       ]), page)}`,
     init: (root, refresh) => {
       root.querySelector('[data-refresh]').onclick = () => { refresh(); if (operationId) showOperation(operationId); };
+      if (operationId) showOperation(operationId);
       root.querySelector('[data-export]').onclick = () => tryDialog(async () => {
         const entries = await collect(api, '/contents');
         dialog('导出内容', `<p>导出 Markdown、元信息和关联媒体。</p>
@@ -407,24 +443,28 @@ async function maintenance(context) {
   });
   function startOperation(id) {
     operationId = id;
+    sessionStorage.setItem(operationKey, id);
     showOperation(id);
   }
   async function showOperation(id) {
     const node = container.querySelector('[data-operation]');
     if (!node || !id) return;
+    const request = ++operationRequest;
+    const isCurrent = () => current() && request === operationRequest && operationId === id;
     node.hidden = false;
     node.innerHTML = '<div class="info">请求已受理，正在查询执行结果。</div>';
     try {
       let item;
-      for (let attempt = 0; current() && operationId === id && attempt < 40; attempt += 1) {
+      for (let attempt = 0; isCurrent() && attempt < 40; attempt += 1) {
         item = (await api('/operations/' + pathId(id))).data;
         if (!['pending', 'running'].includes(item.status)) break;
         await new Promise(resolve => setTimeout(resolve, 1500));
       }
-      if (!current() || operationId !== id) return;
+      if (!isCurrent()) return;
       node.innerHTML = `<div class="info section-actions"><span>${item.kind === 'restore' ? '备份恢复' : '内容导出'}：${esc(operationStates[item.status] || item.status)}
         ${item.lastError ? ' · ' + esc(typeof item.lastError === 'string' ? item.lastError : item.lastError.message || item.lastError.code) : ''}</span>
-        ${item.downloadAvailable && item.status === 'succeeded' ? button('下载 ZIP', 'data-download', 'download') : ''}</div>`;
+        ${item.downloadAvailable && item.status === 'succeeded' ? button('下载 ZIP', 'data-download', 'download') : ''}</div>
+        ${item.missingMediaIds?.length ? `<p class="hint">导出缺少文件：${esc(item.missingMediaIds.join('、'))}</p>` : ''}`;
       const download = node.querySelector('[data-download]');
       if (download) {
         const errors = document.createElement('div');
@@ -440,7 +480,12 @@ async function maintenance(context) {
         });
       }
     } catch (error) {
-      if (current() && operationId === id) node.innerHTML = errorBox(error);
+      if (!isCurrent()) return;
+      node.innerHTML = errorBox(error);
+      if (error.status === 404) {
+        operationId = null;
+        sessionStorage.removeItem(operationKey);
+      }
     }
   }
 }

@@ -15,7 +15,15 @@ npm run dev
 
 ## 连接本地后端
 
-配置已隔离的后端，使它允许浏览器源 `http://127.0.0.1:4178`。例如，现有本地启动脚本支持传入 `-PublicOrigin http://127.0.0.1:4178`。在启动 Vite 前设置 `ADMIN_API_ORIGIN` 为本地 API 源，例如 `http://127.0.0.1:18080`。然后访问 [真实登录入口](http://127.0.0.1:4178/?mode=live)。请求走同源 `/api/v1`，Vite 只代理该前缀，Cookie 由后端管理。
+本工作区用独立的本地 MySQL 库，管理页面监听 `127.0.0.1:4178`，后端监听 `127.0.0.1:18178`。
+
+从仓库根目录启动已完成构建和初始化的本地后端。
+
+```powershell
+.\backend\scripts\start-local.ps1 -Port 18178 -PublicOrigin http://127.0.0.1:4178
+```
+
+在 `ui/admin/.env.local` 设置 `ADMIN_API_ORIGIN=http://127.0.0.1:18178`，再启动 Vite。访问 [真实登录入口](http://127.0.0.1:4178/?mode=live)，使用 `backend/.local/development/admin-credentials.json` 中的本地账号。请求走同源 `/api/v1`，Vite 代理该前缀，Cookie 由后端管理。若本机另有访客前端，可在 `.env.local` 设置 `VITE_PUBLIC_SITE_URL` 以显示「访问博客」入口。
 
 `npm run build` 生成 `dist/`。构建后的默认入口走真实登录，静态站点需要提供同源 `/api/v1`。可添加 `?mode=demo` 打开演示入口。
 
@@ -29,4 +37,4 @@ npm run test:browser
 npm run build
 ```
 
-浏览器测试使用本机 Microsoft Edge，并在独立浏览器上下文验证。演示测试覆盖主要交互，还需使用真实后端核对鉴权与写入行为。
+浏览器测试使用本机 Microsoft Edge。配置好上述独立联调库后，`node tests/live-smoke.mjs` 会用真实登录打开后台，创建一条短记录，验证预览、定时计划、发布、历史和删除，然后移除该记录。联调结论见 [后台 API 对照](api-audit.md)。

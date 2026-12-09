@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10191c">
+  <meta name="description" content="博客首页动效原型。雨夜，从工作间的拱窗退到巷口。">
+  <title>雨后街口 · 首页动效原型</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/three.js"></script>
+  <script defer src="street.js"></script>
+  <script defer src="shot.js"></script>
+</head>
+<body>
+  <main class="screen" data-state="ready">
+    <canvas id="street" role="img" aria-label="雨夜的街道。左侧是暖光拱窗和通往阅览室的外楼梯，右侧是短记录公告栏。"></canvas>
+    <video id="film" hidden muted playsinline preload="none" aria-label="雨夜街道镜头"></video>
+    <header class="masthead"><span aria-hidden="true"></span>我的博客</header>
+    <section class="title">
+      <h1>雨后街口</h1>
+      <p>这里收着我的项目、文章和短记录。</p>
+    </section>
+    <p id="fallback" hidden role="status">实时画面暂不可用，已显示街景定帧。</p>
+    <div class="controls" aria-label="镜头播放">
+      <button id="still" type="button">看定帧</button>
+      <button id="playback" type="button" aria-label="暂停">
+        <span class="glyph" aria-hidden="true"></span><span id="action">暂停</span>
+      </button>
+      <output id="progress" aria-hidden="true"></output>
+    </div>
+    <noscript><p id="no-script">已显示街景定帧。启用 JavaScript 可播放镜头。</p></noscript>
+  </main>
+</body>
+</html>

@@ -58,21 +58,31 @@ class SmokeChecks(unittest.TestCase):
 
         def response(url, **kwargs):
             paths.append(url)
+            if url.endswith(("/admin/login", "/blog", "/articles")):
+                raise urllib.error.HTTPError(url, 404, "retired", {}, None)
             if url.endswith("/admin/session"):
                 raise urllib.error.HTTPError(url, 401, "unauthenticated", {}, None)
+            if url == "https://139.224.75.93/":
+                return Response(b'<canvas id="street"></canvas>')
             return Response(json.dumps({"data": {}}).encode())
 
         with patch.object(smoke_module.urllib.request, "urlopen", side_effect=response):
             smoke_module.smoke("https://139.224.75.93")
-        self.assertEqual(len(paths), 5)
+        self.assertEqual(len(paths), 9)
 
     def test_rejects_missing_api_data(self):
-        with patch.object(smoke_module.urllib.request, "urlopen", side_effect=lambda *a, **k: Response(b"{}")):
+        def response(url, **kwargs):
+            return Response(b'<canvas id="street"></canvas>' if url.endswith("/") else b"{}")
+        with patch.object(smoke_module.urllib.request, "urlopen", side_effect=response):
             with self.assertRaisesRegex(RuntimeError, "Missing API envelope"):
                 smoke_module.smoke("https://139.224.75.93")
 
     def test_rejects_anonymous_admin_success(self):
-        with patch.object(smoke_module.urllib.request, "urlopen", side_effect=lambda *a, **k: Response(b'{"data":{}}')):
+        def response(url, **kwargs):
+            if url.endswith(("/admin/login", "/blog", "/articles")):
+                raise urllib.error.HTTPError(url, 404, "retired", {}, None)
+            return Response(b'<canvas id="street"></canvas>' if url.endswith("/") else b'{"data":{}}')
+        with patch.object(smoke_module.urllib.request, "urlopen", side_effect=response):
             with self.assertRaisesRegex(RuntimeError, "unexpectedly accepted"):
                 smoke_module.smoke("https://139.224.75.93")
 

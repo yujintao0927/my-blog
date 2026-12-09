@@ -1,5 +1,7 @@
 # Local backend data, credentials and build/test output
 .idea/
+# Retired source tree: preserve any private local leftovers without re-adding them.
+/frontend/
 backend/.local/
 backend/server/target/
 backend/server/.env

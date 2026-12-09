@@ -32,7 +32,7 @@ class ProductionValidation(unittest.TestCase):
                 ("backend", "SPRING_DATASOURCE_URL", "jdbc:mysql://evil/db"), ("backend", "SPRING_CONFIG_IMPORT", "optional:file:/tmp/config")]:
             with self.subTest(service=service, key=key):
                 model = copy.deepcopy(self.model)
-                model["services"][service]["environment"][key] = value
+                model["services"][service].setdefault("environment", {})[key] = value
                 with self.assertRaises(ValueError):
                     validation.validate_model(model, SETTINGS)
 

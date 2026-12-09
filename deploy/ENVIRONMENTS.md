@@ -1,6 +1,6 @@
 # 环境配置、迁移与审阅入口
 
-本文最初对应环境配置整理。PR #10 合并后，用户已另行授权首次生产部署，当前网站已上线，执行记录与续期修复见 [首次生产部署记录](FIRST-PRODUCTION.md)。`DEPLOY_ENABLED` 仍为 false，后续自动部署尚未开启。
+本文最初对应环境配置整理。首次上线与续期修复见 [首次生产部署记录](FIRST-PRODUCTION.md)。用户随后开启了 `DEPLOY_ENABLED`。本分支将前端改为静态夜街，生产切换待审，当前契约和回滚见 [夜街部署](NIGHT-STREET-DEPLOYMENT.md)。
 
 ## 文件职责
 
@@ -13,15 +13,16 @@
 | `backend/server/local.properties.example` | 无真实密码的本地模板 |
 | `backend/.local/development/backend.properties` | 忽略的个人配置，Spring 原生 datasource 属性；不随镜像打包 |
 | `.run/BlogLocal.run.xml` | IDEA 主类、server 模块、仓库根工作目录与 local Profile，无个人路径或密码 |
-| `frontend/app/.env.example` / `.env.local` | 示例 / 忽略的本机实际配置；API 8080、站点 3000 |
-| `frontend/app/src/lib/server-config.ts` | 只允许服务端导入，集中校验 Origin 和受信入口头；按请求读取运行配置 |
+| `ui/index.html`、脚本与本地媒体 | 静态夜街入口；不读取 API_ORIGIN/SITE_ORIGIN，不包含管理页面 |
+| `deploy/nginx/frontend.conf` | 非 root 静态 Nginx，3000 端口，不包含业务代理或数据库连接 |
+| `deploy/nginx/site.conf.template` | HTTPS 入口，PUBLIC_IP 与精确 Origin 校验、直接代理内部 API |
 | `deploy/compose.yml` | 生产四服务、内网、挂载、内存与日志限制、健康检查、显式 prod / production |
 | `/opt/my-blog/shared/deploy.env` | 该服务器普通配置，无数据库密码、无应用镜像版本 |
 | `/opt/my-blog/shared/secrets/mysql_app_password` | 原应用数据库密码；root:10001，0440 |
 | `/opt/my-blog/shared/secrets/mysql_root_password` | 原 root 密码；root:root，0400，仅挂给 MySQL |
 | `/opt/my-blog/releases/<SHA>/release.env` | 只含前后端 GHCR digest，与 shared 分开显式加载 |
 
-Spring 配置按标准优先级覆盖；不要保留旧的全局 `BLOG_*` / `SPRING_*` 环境变量，否则可能覆盖本地私有文件。生产部署前会拒绝与文件同名的 shell 变量及 Compose/Spring 配置覆盖，校验最终模型，避免静默连错环境。不要使用 `NODE_ENV=prod`、`NEXT_PUBLIC_API_ORIGIN` 或 Next `env` 构建注入地址。
+Spring 配置按标准优先级覆盖；不要保留旧的全局 `BLOG_*` / `SPRING_*` 环境变量，否则可能覆盖本地私有文件。生产部署前会拒绝与文件同名的 shell 变量及 Compose/Spring 配置覆盖，校验最终模型，避免静默连错环境。静态前端不配置 Node、Next 或数据库环境变量。
 
 ## 本地首次准备与启动
 
@@ -52,7 +53,7 @@ mvn -f backend/server/pom.xml package -DskipTests
 
 管理员命令拒绝覆盖已有管理员，凭据保存在忽略且受 ACL 保护的 `backend/.local/development/admin-credentials.json`。该文件不是修改密码后的同步记录。开发运行/备份仍位于 `backend/.local/development/runtime`、`backups`，不移动或删除原目录。
 
-前端复制 `frontend/app/.env.example` 为 `.env.local`，在前端目录 `npm ci; npm run dev`。默认前端 3000、后端 8080。若继续使用 3173，可将私有后端文件的 `blog.public-origin` 与前端 `SITE_ORIGIN` 都设为 `http://127.0.0.1:3173`，前端运行 `npm run dev -- --port 3173`；脚本入口另显式传 `-PublicOrigin http://127.0.0.1:3173`。修改后端监听端口时同步私有 `server.port` 和前端 `API_ORIGIN`；脚本另传 `-Port`。不要停止别的工作区服务来腾端口。
+夜街可直接打开 `ui/index.html`，或在仓库根用 `python -m http.server 3000 --bind 127.0.0.1 --directory ui` 做纯静态预览；它不提供 API 代理。HTTPS/API 联调使用夜街部署文档的独立 Compose 验收。后端本地仍可通过私有 `server.port` 或脚本 `-Port` 调整端口，调用来源需同步 `blog.public-origin`；不要停止别的工作区服务来腾端口。
 
 ## 现有服务器密码迁移（仅供用户审阅后手工执行）
 

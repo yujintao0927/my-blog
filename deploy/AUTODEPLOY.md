@@ -1,4 +1,4 @@
-> 当前配置职责、已有服务器迁移和手工命令以 [ENVIRONMENTS.md](ENVIRONMENTS.md) 为准。用户已完成证书初始化，不能重建数据库或重复生成密码；DEPLOY_ENABLED 保持 false。
+> 当前静态夜街接入与旧前端退役见 [夜街部署](NIGHT-STREET-DEPLOYMENT.md)。用户已开启 DEPLOY_ENABLED，合并 main 将实际部署，须先完成 UI 和主工作区审查。不能重建已有数据库或重复生成密码。
 
 # GitHub Actions 自动部署接续
 
@@ -6,7 +6,7 @@
 
 ## 流程
 
-1. PR 执行前端全部测试（最多 2 worker）、生产构建、类型检查、代理运行时回归；后端在独立 MySQL 8.4.8 服务执行 `mvn verify`；部署配置回归也必须通过。
+1. PR 执行 `node --test ui/tests/*.test.cjs`；后端在独立 MySQL 8.4.8 服务执行 `mvn verify`；部署配置与真实 TLS/API 代理回归也必须通过。不再运行已删除的 frontend/app 或构建 Next。
 2. PR 和 main 都构建两份 amd64 应用镜像并运行隔离完整 Compose 验收；合并 main 后，同样验证通过才加载已验证镜像产物（不重建），发布至 `ghcr.io/yujintao0927/my-blog/frontend` 与 `/backend`。镜像标签是完整提交 SHA，部署引用使用不可变 digest，同时验证 OCI revision 标签。
 3. `DEPLOY_ENABLED=true` 时通过 SSH 部署；关闭时仅验证和发布镜像。首次可在 main 上手动运行 workflow，勾选 `deploy=true`，无需提前开启后续自动部署。
 4. Actions 下载当前提交的 deploy 配置到服务器 release 目录，用本次 GITHUB_TOKEN 临时登录 GHCR。令牌走 SSH stdin，Docker 登录文件结束后删除，不保留 PAT。

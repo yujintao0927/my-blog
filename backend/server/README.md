@@ -36,7 +36,7 @@ IDEA 在仓库根导入 Maven server 模块后选择共享 **BlogLocal**，无�
 ./backend/scripts/start-local.ps1
 ```
 
-默认后端 http://127.0.0.1:8080、前端 http://127.0.0.1:3000。私有配置可覆盖端口/Origin；脚本也可传 `-Port`、`-PublicOrigin`。前端对应设置 API_ORIGIN 与 SITE_ORIGIN，浏览器只请求同源 /api/v1。保留 3173 开发服务时参见环境文档的显式覆盖说明，不终止其他工作区服务。
+默认本地后端 http://127.0.0.1:8080；私有配置可覆盖端口/Origin，脚本也可传 `-Port`、`-PublicOrigin`。旧 Next 前端已在静态夜街部署变更中退役，夜街预览不提供 API 代理；生产同源 `/api/v1/` 由入口 Nginx 直接代理。完整 HTTPS/API 联调参见 `deploy/NIGHT-STREET-DEPLOYMENT.md`，不终止其他工作区服务。
 
 运行/备份目录仍是 `backend/.local/development/runtime`、`backups`。脚本使用 jar 副本避免锁住 Maven 产物。管理员文件为同目录 `admin-credentials.json`，受 ACL 保护；改密码后该文件不会自动同步。原 BLOG_DB_* 环境变量不再充当 local 凭据来源，迁移时清理进程内旧配置，保留数据目录。
 
